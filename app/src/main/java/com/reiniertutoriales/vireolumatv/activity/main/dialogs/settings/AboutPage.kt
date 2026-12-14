@@ -5,7 +5,8 @@ import android.content.Intent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
@@ -15,6 +16,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.unit.dp
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Text
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.painterResource
 import com.reiniertutoriales.vireolumatv.activity.main.compose.LocalChromeMetrics
@@ -52,10 +57,13 @@ class AboutPage(private val context: Context, private val scope: CoroutineScope,
         val metrics = LocalChromeMetrics.current
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(metrics.gap)) {
             Image(painterResource(R.drawable.brand_lockup), contentDescription = null,
-                modifier = Modifier.width(metrics.control * 6).aspectRatio(1024f / 441f))
-            Column {
-                SettingsInfo(stringResource(R.string.app_name), sizeSp = 20)
-                SettingsInfo(stringResource(R.string.about_tagline))
+                modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth(0.5f)
+                    .aspectRatio(960f / 413f).testTag("aboutBrand"))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(metrics.gap)) {
+                Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.semantics { heading() })
+                Text(stringResource(R.string.about_tagline), style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         SettingsValue(stringResource(R.string.about_source), null, "rowProjectSource") { open(SOURCES_URL) }

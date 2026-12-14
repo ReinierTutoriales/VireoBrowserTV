@@ -25,7 +25,7 @@ class BrandImages {
         if (source.getWidth() != 1024 || source.getHeight() != 441)
             throw new IllegalStateException("Unexpected artwork dimensions");
         // This region contains the complete ring and V, before the first wordmark letter at x=340.
-        BufferedImage emblem = source.getSubimage(80, 80, 256, 280);
+        BufferedImage emblem = source.getSubimage(82, 81, 256, 280);
         BufferedImage transparent = new BufferedImage(256, 280, BufferedImage.TYPE_INT_ARGB);
         for (int y = 0; y < 280; y++) for (int x = 0; x < 256; x++) {
             int rgb = emblem.getRGB(x, y);
@@ -40,10 +40,10 @@ class BrandImages {
                 | ((g * 255 + a / 2) / a << 8) | (b * 255 + a / 2) / a);
         }
         emit("drawable-xxxhdpi/brand_logo.png", fit(transparent, 320, 320, 256));
-        emit("drawable-xxxhdpi/brand_symbol.png", fit(transparent, 96, 96, 80));
+        emit("drawable-xxxhdpi/brand_symbol.png", fit(transparent, 104, 104, 96));
         // Keep the source alpha, including the curved contour. Leave 5% clearance on each side.
         emit("mipmap-xxxhdpi/tv_banner.png", fit(source, 640, 360, 576.0 * source.getHeight() / source.getWidth()));
-        emit("drawable-xxxhdpi/brand_lockup.png", fit(source, 640, 276, 640.0 * source.getHeight() / source.getWidth()));
+        emit("drawable-xxxhdpi/brand_lockup.png", fit(source, 960, 413, 413));
         System.out.println(check ? "Artwork pixels and proportions match the approved PNG." : "Lossless PNG resources generated.");
     }
 

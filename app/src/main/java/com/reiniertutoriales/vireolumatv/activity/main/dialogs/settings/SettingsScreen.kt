@@ -18,6 +18,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,7 +41,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -115,11 +115,16 @@ class SettingsScreen(context: Context, model: BrowserSettings) : ComponentDialog
     }
 }
 
-private fun Context.activity(): Activity {
-    var current: Context = this
-    while (current !is Activity) current = (current as ContextWrapper).baseContext
-    return current
+internal fun Context.findActivity(): Activity? {
+    var current: Context? = this
+    while (current is ContextWrapper) {
+        if (current is Activity) return current
+        current = current.baseContext
+    }
+    return current as? Activity
 }
+
+internal fun Context.activity(): Activity = findActivity() ?: error("Activity context required")
 
 /** Tabs on top, the chosen page below with a short fade, inside the overscan-safe area. */
 @Composable
@@ -160,12 +165,14 @@ private fun SettingsTabChip(tab: SettingsTab, selected: Boolean, modifier: Modif
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val hovered by interaction.collectIsHoveredAsState()
+    val pressed by interaction.collectIsPressedAsState()
     val shape = RoundedCornerShape(24.dp)
     val metrics = LocalChromeMetrics.current
     Box(
         modifier.testTag(tab.tag).semantics { this.selected = selected }
             .defaultMinSize(minWidth = 120.dp, minHeight = metrics.row)
-            .background(if (selected && !focused) TvControlColors.Selected else TvControlColors.surface(focused, hovered), shape)
+            .background(if (selected && !focused && !pressed) TvControlColors.Selected
+                else TvControlColors.surface(focused, hovered, pressed), shape)
             .then(if (focused || selected) Modifier.border(if (focused) 2.dp else 1.dp,
                 TvControlColors.border(focused, hovered || selected), shape) else Modifier)
             .clickable(interactionSource = interaction, indication = null, role = Role.Tab, onClick = onClick)
@@ -173,6 +180,7 @@ private fun SettingsTabChip(tab: SettingsTab, selected: Boolean, modifier: Modif
         contentAlignment = Alignment.Center,
     ) {
         Text(stringResource(tab.label), fontSize = metrics.body,
-            color = if (selected || focused) MaterialTheme.colorScheme.onSurface else Color.Gray)
+            color = if (selected || focused) MaterialTheme.colorScheme.onSurface
+                else MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

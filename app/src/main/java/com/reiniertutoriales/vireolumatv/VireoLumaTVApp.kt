@@ -17,6 +17,7 @@ import com.reiniertutoriales.vireolumatv.activity.main.MainActivity
 import com.reiniertutoriales.vireolumatv.model.SiteSettings
 import com.reiniertutoriales.vireolumatv.singleton.AppDatabase
 import com.reiniertutoriales.vireolumatv.singleton.Favicons
+import com.reiniertutoriales.vireolumatv.utils.AppLanguages
 import com.reiniertutoriales.vireolumatv.utils.FrameStats
 import com.reiniertutoriales.vireolumatv.utils.IncognitoWebViewData
 import com.reiniertutoriales.vireolumatv.utils.activemodel.ScreenModels
@@ -88,9 +89,10 @@ class VireoLumaTVApp : Application() {
 
     private fun createDownloadChannel() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val localized = AppLanguages.localized(this)
         getSystemService<NotificationManager>()?.createNotificationChannel(
-            NotificationChannel(DOWNLOAD_CHANNEL, getString(R.string.menu_downloads), NotificationManager.IMPORTANCE_DEFAULT)
-                .apply { description = getString(R.string.downloads_channel_description) })
+            NotificationChannel(DOWNLOAD_CHANNEL, localized.getString(R.string.menu_downloads), NotificationManager.IMPORTANCE_DEFAULT)
+                .apply { description = localized.getString(R.string.downloads_channel_description) })
     }
 
     /** Site icons are stored with the site's settings row. */

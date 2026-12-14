@@ -14816,7 +14816,7 @@ PLcom/reiniertutoriales/vireolumatv/activity/main/dialogs/settings/SettingsContr
 PLcom/reiniertutoriales/vireolumatv/activity/main/dialogs/settings/SettingsControlsKt;->$r8$lambda$lnfU6aZ100OjmUARDWrg_OzUgm8(Landroidx/compose/ui/semantics/SemanticsPropertyReceiver;)Lkotlin/Unit;
 PLcom/reiniertutoriales/vireolumatv/activity/main/dialogs/settings/SettingsControlsKt;-><clinit>()V
 PLcom/reiniertutoriales/vireolumatv/activity/main/dialogs/settings/SettingsControlsKt;->SettingsChoice(Landroid/content/Context;ILjava/lang/String;[Ljava/lang/String;ILkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;I)V
-PLcom/reiniertutoriales/vireolumatv/activity/main/dialogs/settings/SettingsControlsKt;->SettingsInfo(Ljava/lang/String;Landroidx/compose/ui/Modifier;ILandroidx/compose/runtime/Composer;II)V
+PLcom/reiniertutoriales/vireolumatv/activity/main/dialogs/settings/SettingsControlsKt;->SettingsInfo(Ljava/lang/String;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
 PLcom/reiniertutoriales/vireolumatv/activity/main/dialogs/settings/SettingsControlsKt;->SettingsSection$lambda$0$0(Landroidx/compose/ui/semantics/SemanticsPropertyReceiver;)Lkotlin/Unit;
 PLcom/reiniertutoriales/vireolumatv/activity/main/dialogs/settings/SettingsControlsKt;->SettingsSection(ILandroidx/compose/runtime/Composer;I)V
 PLcom/reiniertutoriales/vireolumatv/activity/main/dialogs/settings/SettingsControlsKt;->SettingsSlider$lambda$3$0(IIILkotlin/jvm/functions/Function1;Landroidx/compose/ui/semantics/SemanticsPropertyReceiver;)Lkotlin/Unit;
@@ -14879,8 +14879,8 @@ PLcom/reiniertutoriales/vireolumatv/activity/main/dialogs/settings/SettingsScree
 PLcom/reiniertutoriales/vireolumatv/activity/main/dialogs/settings/SettingsScreenKt;->SettingsTabChip$lambda$3$0(ZLandroidx/compose/ui/semantics/SemanticsPropertyReceiver;)Lkotlin/Unit;
 PLcom/reiniertutoriales/vireolumatv/activity/main/dialogs/settings/SettingsScreenKt;->SettingsTabChip$lambda$5(Lcom/reiniertutoriales/vireolumatv/activity/main/dialogs/settings/SettingsTab;ZLandroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function0;ILandroidx/compose/runtime/Composer;I)Lkotlin/Unit;
 PLcom/reiniertutoriales/vireolumatv/activity/main/dialogs/settings/SettingsScreenKt;->SettingsTabChip(Lcom/reiniertutoriales/vireolumatv/activity/main/dialogs/settings/SettingsTab;ZLandroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;I)V
-PLcom/reiniertutoriales/vireolumatv/activity/main/dialogs/settings/SettingsScreenKt;->access$activity(Landroid/content/Context;)Landroid/app/Activity;
 PLcom/reiniertutoriales/vireolumatv/activity/main/dialogs/settings/SettingsScreenKt;->activity(Landroid/content/Context;)Landroid/app/Activity;
+PLcom/reiniertutoriales/vireolumatv/activity/main/dialogs/settings/SettingsScreenKt;->findActivity(Landroid/content/Context;)Landroid/app/Activity;
 PLcom/reiniertutoriales/vireolumatv/activity/main/dialogs/settings/SettingsScreenKt$$ExternalSyntheticLambda0;-><init>(Z)V
 PLcom/reiniertutoriales/vireolumatv/activity/main/dialogs/settings/SettingsScreenKt$$ExternalSyntheticLambda0;->invoke(Ljava/lang/Object;)Ljava/lang/Object;
 PLcom/reiniertutoriales/vireolumatv/activity/main/dialogs/settings/SettingsScreenKt$$ExternalSyntheticLambda1;-><init>(Lcom/reiniertutoriales/vireolumatv/activity/main/dialogs/settings/SettingsTab;ZLandroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function0;I)V
@@ -14906,15 +14906,15 @@ Lcom/reiniertutoriales/vireolumatv/activity/main/home/HomeShortcuts;
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/home/HomeShortcuts;-><clinit>()V
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/home/HomeShortcuts;-><init>(Ljava/util/List;ZLjava/util/List;)V
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/home/HomeShortcuts;-><init>(Ljava/util/List;ZLjava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-HSPLcom/reiniertutoriales/vireolumatv/activity/main/home/HomeShortcuts;->arrange(Ljava/util/List;Lkotlin/jvm/functions/Function1;)Ljava/util/List;
+HSPLcom/reiniertutoriales/vireolumatv/activity/main/home/HomeShortcuts;->arrange(Ljava/util/List;Lkotlin/jvm/functions/Function1;)V
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/home/HomeShortcuts;->getUrls()Ljava/util/List;
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/home/HomeShortcuts;->getYoutubeHidden()Z
 Lcom/reiniertutoriales/vireolumatv/activity/main/home/HomeShortcuts$Companion;
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/home/HomeShortcuts$Companion;-><init>()V
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/home/HomeShortcuts$Companion;-><init>(Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/home/HomeShortcuts$Companion;->read(Ljava/lang/String;ZLjava/lang/String;)Lcom/reiniertutoriales/vireolumatv/activity/main/home/HomeShortcuts;
-Lcom/reiniertutoriales/vireolumatv/activity/main/home/HomeShortcuts$arrange$$inlined$sortedBy$1;
-HSPLcom/reiniertutoriales/vireolumatv/activity/main/home/HomeShortcuts$arrange$$inlined$sortedBy$1;-><init>(Lcom/reiniertutoriales/vireolumatv/activity/main/home/HomeShortcuts;Lkotlin/jvm/functions/Function1;)V
+Lcom/reiniertutoriales/vireolumatv/activity/main/home/HomeShortcuts$arrange$$inlined$sortBy$1;
+HSPLcom/reiniertutoriales/vireolumatv/activity/main/home/HomeShortcuts$arrange$$inlined$sortBy$1;-><init>(Ljava/util/HashMap;Lkotlin/jvm/functions/Function1;)V
 Lcom/reiniertutoriales/vireolumatv/activity/main/home/NativeHome;
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/home/NativeHome;->$r8$lambda$4G8RLjJ71gXrI21a4OLfiS4Lnzc(Ljava/lang/String;Lcom/reiniertutoriales/vireolumatv/activity/main/home/NativeHome$Tile;Landroidx/compose/ui/semantics/SemanticsPropertyReceiver;)Lkotlin/Unit;
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/home/NativeHome;->$r8$lambda$5ux-JvT00u9f1WX0z1ROqnwvBj8(Landroidx/compose/ui/semantics/SemanticsPropertyReceiver;)Lkotlin/Unit;

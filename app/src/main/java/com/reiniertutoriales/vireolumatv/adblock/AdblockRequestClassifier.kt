@@ -19,11 +19,26 @@ internal object AdblockRequestClassifier {
         return referer?.takeIf { (it.scheme == "https" || it.scheme == "http") && !it.host.isNullOrEmpty() }
     }
 
-    fun classify(url: Uri, headers: Map<String, String>, mainFrame: Boolean): String {
+    private fun String.matchesMimeAt(start: Int, mime: String): Boolean {
+        var index = start
+        while (index < length && this[index].isWhitespace()) index++
+        if (!regionMatches(index, mime, 0, mime.length, ignoreCase = true)) return false
+        index += mime.length
+        while (index < length && this[index].isWhitespace()) index++
+        return index == length || this[index] == ';' || this[index] == ','
+    }
+
+    fun classify(url: Uri, headers: Map<String, String>, mainFrame: Boolean, method: String = "GET"): String {
         if (mainFrame) return "document"
         fun header(name: String): String? = headers.entries.firstOrNull { it.key.equals(name, true) }?.value
         // Explicit destination takes precedence; avoid parsing Accept on the common path.
         val destination = header("Sec-Fetch-Dest")
+        // An HTML hyperlink audit is a POST with Ping-To and text/ping. A generic
+        // empty destination alone also covers fetch and XHR, so it cannot identify a ping.
+        if (method.equals("POST", true) && (destination.isNullOrBlank() || destination.equals("empty", true)) &&
+            header("Content-Type")?.substringBefore(';')?.trim().equals("text/ping", true) &&
+            !header("Ping-To").isNullOrBlank()
+        ) return "ping"
         when (destination?.lowercase(Locale.ROOT)) {
             "document", "iframe", "frame" -> return "subdocument"
             "script", "worker", "sharedworker", "serviceworker" -> return "script"
@@ -36,17 +51,10 @@ internal object AdblockRequestClassifier {
         }
         // Navigation Accept overrides misleading URL extensions without token allocation.
         val acceptHeader = header("Accept")
-        if (destination.isNullOrBlank() && acceptHeader != null) {
-            val firstComma = acceptHeader.indexOf(',')
-            if (firstComma >= 0) {
-                val secondComma = acceptHeader.indexOf(',', firstComma + 1).let {
-                    if (it < 0) acceptHeader.length else it
-                }
-                val first = acceptHeader.substring(0, firstComma).substringBefore(';').trim()
-                val second = acceptHeader.substring(firstComma + 1, secondComma).substringBefore(';').trim()
-                if (first.equals("text/html", true) && second.equals("application/xhtml+xml", true)) {
-                    return "subdocument"
-                }
+        if (destination.isNullOrBlank() && acceptHeader != null && acceptHeader.matchesMimeAt(0, "text/html")) {
+            val comma = acceptHeader.indexOf(',')
+            if (comma >= 0 && acceptHeader.matchesMimeAt(comma + 1, "application/xhtml+xml")) {
+                return "subdocument"
             }
         }
         if (header("X-Requested-With").equals("XMLHttpRequest", true)) return "xhr"
@@ -60,15 +68,23 @@ internal object AdblockRequestClassifier {
             "mp4", "mov", "avi", "webm", "mp3", "m4a", "ogg", "wav", "m3u8", "mpd" -> return "media"
         }
         // Accept can mix HTML, images and wildcards; parse only on ambiguous requests.
-        val accepted = acceptHeader?.split(',')?.map { it.substringBefore(';').trim().lowercase(Locale.ROOT) }
-        val types = accepted?.filter { it != "*/*" }
-        if (types.isNullOrEmpty()) return "unknown"
-        if (types.all { it == "application/json" || it.endsWith("+json") }) return "xhr"
-        if (types.all { it.startsWith("image/") }) return "image"
-        if (types.all { it == "text/css" }) return "style"
-        if (types.all { it == "application/javascript" || it == "text/javascript" }) return "script"
-        if (types.all { it.startsWith("audio/") || it.startsWith("video/") }) return "media"
-        if (types.all { it == "text/html" || it == "application/xhtml+xml" }) return "subdocument"
-        return "unknown"
+        if (acceptHeader == null) return "unknown"
+        var result: String? = null
+        for (entry in acceptHeader.splitToSequence(',')) {
+            val mime = entry.substringBefore(';').trim().lowercase(Locale.ROOT)
+            if (mime == "*/*") continue
+            val type = when {
+                mime == "application/json" || mime.endsWith("+json") -> "xhr"
+                mime.startsWith("image/") -> "image"
+                mime == "text/css" -> "style"
+                mime == "application/javascript" || mime == "text/javascript" -> "script"
+                mime.startsWith("audio/") || mime.startsWith("video/") -> "media"
+                mime == "text/html" || mime == "application/xhtml+xml" -> "subdocument"
+                else -> return "unknown"
+            }
+            if (result != null && result != type) return "unknown"
+            result = type
+        }
+        return result ?: "unknown"
     }
 }

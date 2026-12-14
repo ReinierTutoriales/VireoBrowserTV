@@ -43,7 +43,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
@@ -56,6 +55,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
+import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.reiniertutoriales.vireolumatv.R
 import com.reiniertutoriales.vireolumatv.activity.main.compose.TvDayHeader
@@ -73,7 +73,6 @@ import java.io.File
 import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 
 /**
  * Download list. The normal screen pages through stored downloads and follows running ones; the
@@ -187,8 +186,9 @@ open class DownloadsActivity : ComponentActivity() {
     private fun DownloadsScreen() {
         val rows = list.rows
         val state = rememberLazyListState()
-        val dayFormat = remember { DateFormat.getDateInstance() }
-        val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
+        val locale = AppLanguages.localeOf(this)
+        val dayFormat = remember(locale) { DateFormat.getDateInstance(DateFormat.DEFAULT, locale) }
+        val timeFormat = remember(locale) { SimpleDateFormat("HH:mm", locale) }
         Box(Modifier.semantics { testTagsAsResourceId = true }.fillMaxSize()) {
             if (rows.isEmpty()) {
                 Text(stringResource(R.string.downloads_empty), color = colorResource(R.color.on_surface_variant), fontSize = 22.sp,
@@ -204,11 +204,11 @@ open class DownloadsActivity : ComponentActivity() {
                 // contentType lets the list reuse a header's composition only for headers, a row's for rows.
                 items(rows, key = { rowKey(it) }, contentType = { it.isDayHeader }) { item ->
                     if (item.isDayHeader) {
-                        val dayLabel = remember(item.time) { dayFormat.format(Date(item.time)) }
+                        val dayLabel = remember(item.time, dayFormat) { dayFormat.format(Date(item.time)) }
                         TvDayHeader(dayLabel)
                     } else {
                         val first = item === firstDownload
-                        val timeLabel = remember(item.time) { timeFormat.format(Date(item.time)) }
+                        val timeLabel = remember(item.time, timeFormat) { timeFormat.format(Date(item.time)) }
                         DownloadRow(item, timeLabel, if (first) Modifier.focusRequester(listFocus) else Modifier)
                     }
                 }
@@ -231,7 +231,8 @@ open class DownloadsActivity : ComponentActivity() {
 
     @Composable
     private fun DownloadRow(download: Download, timeLabel: String, modifier: Modifier) {
-        val progress = list.revision.let { DownloadProgress.of(LocalContext.current, download) }
+        val progress = list.rowRevision(download).let { DownloadProgress.of(this, download) }
+        val secondary = MaterialTheme.colorScheme.onSurfaceVariant
         Column(modifier.padding(vertical = 2.dp)) {
             TvListRow(
                 title = download.filename,
@@ -241,9 +242,9 @@ open class DownloadsActivity : ComponentActivity() {
                 modifier = Modifier.testTag("download_row_${download.id}"),
                 trailingContent = {
                     Column(horizontalAlignment = Alignment.End) {
-                        Text(timeLabel, color = Color.Gray, fontSize = 14.sp)
+                        Text(timeLabel, color = secondary, fontSize = 14.sp)
                         Text(progress.text, fontSize = 14.sp,
-                            color = if (progress.error) colorResource(R.color.error) else Color.Gray)
+                            color = if (progress.error) colorResource(R.color.error) else secondary)
                     }
                 },
             )

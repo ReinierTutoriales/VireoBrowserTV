@@ -2,6 +2,7 @@ package com.reiniertutoriales.vireolumatv.activity.downloads
 
 import android.content.Context
 import android.text.format.Formatter
+import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -12,19 +13,24 @@ import com.reiniertutoriales.vireolumatv.utils.withDayHeaders
 
 /**
  * The downloads on screen, with a date header before each day, as Compose state. A progress
- * update changes the matching download in place and bumps [revision]; [rowCount] is the offset
+ * update changes the matching download in place and bumps its row state; [rowCount] is the offset
  * of the next stored page.
  */
 class DownloadList {
     private val realItems = ArrayList<Download>()
+    private val rowRevisions = HashMap<Download, MutableIntState>()
 
     /** Headers and downloads in display order. */
     var rows by mutableStateOf<List<Download>>(emptyList())
         private set
 
-    /** Changes with every progress update; rows read it to redraw. */
+    /** Changes with every progress update; kept for list-wide observers. */
     var revision by mutableIntStateOf(0)
         private set
+
+    /** Observed by one row so progress ticks of a single download do not recompose sibling rows. */
+    fun rowRevision(download: Download): Int =
+        rowRevisions.getOrPut(download) { mutableIntStateOf(0) }.intValue
 
     val rowCount: Long get() = realItems.size.toLong()
 
@@ -40,6 +46,7 @@ class DownloadList {
 
     fun remove(download: Download) {
         realItems.remove(download)
+        rowRevisions.remove(download)
         update()
     }
 
@@ -51,6 +58,7 @@ class DownloadList {
         row.size = info.size
         row.bytesReceived = info.bytesReceived
         normalizeSize(row)
+        rowRevisions.getOrPut(row) { mutableIntStateOf(0) }.intValue++
         revision++
     }
 

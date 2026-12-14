@@ -42,6 +42,14 @@ class AdblockRequestClassifierTest {
             mapOf("Accept" to "text/html;q=0.9, application/json")))
     }
 
+    @Test fun navigationRequiresTwoCompleteMimeTypes() {
+        fun request(accept: String) = classify("/asset.js", mapOf("Accept" to accept))
+        assertEquals("subdocument", request(" TEXT/HTML ;q=1, Application/XHTML+XML "))
+        assertEquals("script", request("text/htmlx,application/xhtml+xml"))
+        assertEquals("script", request("text/html,application/xhtml+xml-extra"))
+        assertEquals("script", request("text/html, ,application/xhtml+xml"))
+    }
+
     @Test fun destinationWinsOverUrlAndHeaderNamesAreCaseInsensitive() {
         assertEquals("script", classify("/ads.png", mapOf("sec-fetch-dest" to "script", "accept" to "image/webp")))
         assertEquals("subdocument", classify("/ads.js", mapOf("Sec-Fetch-Dest" to "iframe")))
@@ -54,10 +62,43 @@ class AdblockRequestClassifierTest {
         assertEquals("image", classify("/icon", mapOf("accept" to "image/avif,image/webp,*/*;q=0.8")))
     }
 
+    @Test fun hyperlinkAuditRequiresPostAndBothPingHeaders() {
+        val url = Uri.parse("https://example.test/click")
+        val headers = mapOf("sec-fetch-dest" to "empty", "PING-TO" to "https://target.test/",
+            "content-type" to "Text/Ping; charset=utf-8")
+        fun type(h: Map<String, String>, method: String = "POST", main: Boolean = false) =
+            AdblockRequestClassifier.classify(url, h, main, method)
+        assertEquals("ping", type(headers))
+        assertEquals("ping", type(headers - "sec-fetch-dest"))
+        assertEquals("xhr", type(headers - "PING-TO"))
+        assertEquals("xhr", type(headers - "content-type"))
+        assertEquals("xhr", type(headers, "GET"))
+        assertEquals("document", type(headers, main = true))
+        assertEquals("script", type(headers + ("sec-fetch-dest" to "script")))
+    }
+
     @Test fun extensionlessJsonRequestsUseXhrRulesWithoutGuessingForMixedAccept() {
         assertEquals("xhr", classify("/youtubei/v1/player", mapOf("Accept" to "application/json")))
         assertEquals("xhr", classify("/api/ads", mapOf("accept" to "application/problem+json")))
         assertEquals("unknown", classify("/api", mapOf("Accept" to "application/json,text/html")))
+    }
+
+    @Test fun ambiguousAcceptPreservesHomogeneousTypesAndRejectsMixedTypes() {
+        val cases = mapOf(
+            "*/*;q=0.8, IMAGE/PNG, image/webp" to "image",
+            "audio/mp4,video/webm,*/*" to "media",
+            "application/javascript,text/javascript" to "script",
+            "application/json,application/problem+json" to "xhr",
+            "text/css,*/*" to "style",
+            "text/html" to "subdocument",
+            "*/*,*/*;q=0.1" to "unknown",
+            "image/png,video/mp4" to "unknown",
+            "image/png," to "unknown",
+            "application/octet-stream,image/png" to "unknown",
+        )
+        for ((accept, expected) in cases) {
+            assertEquals(accept, expected, classify("/resource", mapOf("Accept" to accept)))
+        }
     }
 
     @Test fun navigationUsesItsOwnHostWhileSubresourcesUseTheContainingPage() {

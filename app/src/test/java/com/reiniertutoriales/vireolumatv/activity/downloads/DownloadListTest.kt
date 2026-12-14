@@ -65,12 +65,17 @@ class DownloadListTest {
     @Test
     fun progressUpdateChangesOnlyTheMatchingRow() {
         val a = download(1, day, "a", size = 100)
-        val list = newList().apply { addItems(listOf(a, download(2, day + 1, "b"))) }
+        val b = download(2, day + 1, "b")
+        val list = newList().apply { addItems(listOf(a, b)) }
+        assertEquals(0, list.rowRevision(a))
+        assertEquals(0, list.rowRevision(b))
 
         val update = download(1, day, "a", size = 100).apply { bytesReceived = 50 }
         list.updateDownload(update)
 
         assertEquals(50L, a.bytesReceived)
+        assertEquals(1, list.rowRevision(a))
+        assertEquals(0, list.rowRevision(b))
         assertEquals(listOf("a", "b"), list.names())
     }
 

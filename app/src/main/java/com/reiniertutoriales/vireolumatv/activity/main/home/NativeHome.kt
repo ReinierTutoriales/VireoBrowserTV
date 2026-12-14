@@ -17,6 +17,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -316,15 +317,16 @@ internal class NativeHome(private val browser: MainActivity, private val host: F
 
     private fun render() {
         val active = loaded && !busy
-        val movable = mutableListOf<Tile>()
-        if (!shortcuts.youtubeHidden || editing) movable += Tile("youtube", browser.getString(R.string.home_video_brand), HomeShortcuts.YOUTUBE,
+        val items = ArrayList<Tile>(favorites.size + shortcuts.urls.size + 3)
+        if (!shortcuts.youtubeHidden || editing) items += Tile("youtube", browser.getString(R.string.home_video_brand), HomeShortcuts.YOUTUBE,
             TvSymbol.Video, !editing || active, hidden = shortcuts.youtubeHidden)
-        movable += favorites.map { it.copy(enabled = !editing || active) }
-        val used = favorites.mapNotNull { it.url }.toSet()
-        shortcuts.urls.filter { it !in used }.forEach { url ->
-            movable += Tile("shortcut:$url", label(url), url, TvSymbol.Globe, !editing || active)
+        favorites.mapTo(items) { it.copy(enabled = !editing || active) }
+        val used = favorites.mapNotNullTo(HashSet()) { it.url }
+        for (url in shortcuts.urls) {
+            if (url in used) continue
+            items += Tile("shortcut:$url", label(url), url, TvSymbol.Globe, !editing || active)
         }
-        val items = shortcuts.arrange(movable) { it.key }.toMutableList()
+        shortcuts.arrange(items) { it.key }
         items += Tile("add", browser.getString(R.string.home_add), icon = TvSymbol.Add, enabled = active)
         items += Tile("edit", browser.getString(if (editing) R.string.home_done else R.string.home_edit),
             icon = if (editing) TvSymbol.Done else TvSymbol.Edit, enabled = active, selected = editing)
@@ -524,6 +526,7 @@ internal class NativeHome(private val browser: MainActivity, private val host: F
         val interaction = remember { MutableInteractionSource() }
         val focused by interaction.collectIsFocusedAsState()
         val hovered by interaction.collectIsHoveredAsState()
+        val pressed by interaction.collectIsPressedAsState()
         val shape = RoundedCornerShape(12.dp)
         val hint = stringResource(R.string.home_search)
         val keys = Modifier.onPreviewKeyEvent { event ->
@@ -543,7 +546,7 @@ internal class NativeHome(private val browser: MainActivity, private val host: F
             }
         }
         val frame = modifier.testTag("home_page_search").heightIn(min = 56.dp)
-            .background(TvControlColors.surface(focused || typing, hovered), shape)
+            .background(TvControlColors.surface(focused || typing, hovered, pressed && !typing), shape)
             .border(if (focused || typing) 2.dp else 1.dp, TvControlColors.border(focused || typing, hovered), shape)
         if (typing) {
             var hadFocus by remember { mutableStateOf(false) }
@@ -582,7 +585,8 @@ internal class NativeHome(private val browser: MainActivity, private val host: F
                     .padding(horizontal = 20.dp, vertical = 16.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
-                Text(query.text.toString().ifEmpty { hint }, color = if (query.text.isEmpty()) Color.Gray else Color.White,
+                Text(query.text.toString().ifEmpty { hint },
+                    color = if (query.text.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else Color.White,
                     fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -593,8 +597,9 @@ internal class NativeHome(private val browser: MainActivity, private val host: F
         val interaction = remember { MutableInteractionSource() }
         val focused by interaction.collectIsFocusedAsState()
         val hovered by interaction.collectIsHoveredAsState()
+        val pressed by interaction.collectIsPressedAsState()
         val surface by animateColorAsState(
-            targetValue = TvControlColors.surface(focused, hovered),
+            targetValue = TvControlColors.surface(focused, hovered, pressed),
             label = "home-submit-surface",
         )
         val shape = RoundedCornerShape(28.dp)
@@ -624,7 +629,9 @@ internal class NativeHome(private val browser: MainActivity, private val host: F
                 modifier = Modifier.width(maxWidth / fit * columns).testTag("home_tiles"),
                 contentPadding = PaddingValues(8.dp),
             ) {
-                items(tiles, key = { it.key }) { tile -> HomeTile(tile) }
+                items(tiles, key = { it.key }, contentType = { if (it.key == "youtube") "youtube" else "tile" }) { tile ->
+                    HomeTile(tile)
+                }
             }
         }
     }
@@ -634,8 +641,10 @@ internal class NativeHome(private val browser: MainActivity, private val host: F
         val interaction = remember { MutableInteractionSource() }
         val focused by interaction.collectIsFocusedAsState()
         val hovered by interaction.collectIsHoveredAsState()
+        val pressed by interaction.collectIsPressedAsState()
         val surface by animateColorAsState(
-            targetValue = if (tile.selected && !focused) TvControlColors.Selected else TvControlColors.surface(focused, hovered),
+            targetValue = if (tile.selected && !focused && !pressed) TvControlColors.Selected
+                else TvControlColors.surface(focused, hovered, pressed),
             label = "home-tile-surface",
         )
         val shape = RoundedCornerShape(16.dp)

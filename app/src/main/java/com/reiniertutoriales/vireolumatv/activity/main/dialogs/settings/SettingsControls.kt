@@ -24,6 +24,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -34,6 +35,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.MaterialTheme
@@ -58,8 +60,8 @@ internal fun SettingsSection(@StringRes title: Int) {
 
 /** Read-only text between rows. */
 @Composable
-internal fun SettingsInfo(text: String, modifier: Modifier = Modifier, sizeSp: Int = 16) {
-    Text(text, color = Color.LightGray, fontSize = sizeSp.sp, modifier = modifier.padding(start = 4.dp, bottom = 10.dp))
+internal fun SettingsInfo(text: String, modifier: Modifier = Modifier) {
+    Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge, modifier = modifier.padding(start = 4.dp, bottom = 10.dp))
 }
 
 /** A row that opens or runs something; [value] is shown below the title. */
@@ -125,14 +127,16 @@ private fun SwitchMark(checked: Boolean) {
 }
 
 /**
- * A value in [min]..[max]: D-pad Left and Right change it by [step]; a tap or click on the track sets
- * it at that point. [label] prints the value beside the track.
+ * A value in [min]..[max]: D-pad Left and Right change it by [step] following visual fill order;
+ * a tap or click on the track sets it at that point. [label] prints the value beside the track.
  */
 @Composable
 internal fun SettingsSlider(@StringRes title: Int, tag: String, min: Int, max: Int, value: Int, step: Int,
                             label: (Int) -> String, onChanged: (Int) -> Unit) {
     fun set(next: Int) = next.coerceIn(min, max).let { if (it != value) onChanged(it) }
     val currentSet = rememberUpdatedState<(Int) -> Unit> { set(it) }
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val signedStep = if (rtl) -step else step
     TvListRow(
         title = stringResource(title),
         trailing = label(value),
@@ -140,8 +144,8 @@ internal fun SettingsSlider(@StringRes title: Int, tag: String, min: Int, max: I
         modifier = RowGap.testTag(tag)
             .onKeyEvent { event ->
                 val delta = when (event.key) {
-                    Key.DirectionLeft -> -step
-                    Key.DirectionRight -> step
+                    Key.DirectionLeft -> -signedStep
+                    Key.DirectionRight -> signedStep
                     else -> return@onKeyEvent false
                 }
                 if (event.type == KeyEventType.KeyDown) set(value + delta)
@@ -153,8 +157,11 @@ internal fun SettingsSlider(@StringRes title: Int, tag: String, min: Int, max: I
             },
         trailingContent = {
             val fraction = (value - min).toFloat() / (max - min)
-            Box(Modifier.width(160.dp).height(24.dp).pointerInput(min, max) {
-                detectTapGestures { offset -> currentSet.value(min + Math.round(offset.x / size.width * (max - min))) }
+            Box(Modifier.width(160.dp).height(24.dp).pointerInput(min, max, rtl) {
+                detectTapGestures { offset ->
+                    val ratio = if (rtl) 1f - offset.x / size.width else offset.x / size.width
+                    currentSet.value(min + Math.round(ratio * (max - min)))
+                }
             }, contentAlignment = Alignment.CenterStart) {
                 val shape = RoundedCornerShape(3.dp)
                 Box(Modifier.fillMaxWidth().height(6.dp).background(Color.DarkGray, shape))

@@ -64,4 +64,43 @@ class AppLanguagesTest {
         assertTrue("The old record is read once", !record.exists())
         assertEquals(AppLanguages.TAGS.indexOf("de") + 1, AppLanguages.chosen(app))
     }
+
+    @Test fun everyBundledTranslationDefinesEveryTranslatableResourceAndPlaceholder() {
+        val res = File("src/main/res")
+        val builder = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder()
+        fun parse(file: File): Triple<Map<String, String>, Map<String, Int>, Set<String>> {
+            val doc = builder.parse(file)
+            val strings = HashMap<String, String>()
+            val sNodes = doc.getElementsByTagName("string")
+            for (i in 0 until sNodes.length) {
+                val el = sNodes.item(i) as org.w3c.dom.Element
+                if (el.getAttribute("translatable") != "false") strings[el.getAttribute("name")] = el.textContent
+            }
+            val arrays = HashMap<String, Int>()
+            val aNodes = doc.getElementsByTagName("string-array")
+            for (i in 0 until aNodes.length) {
+                val el = aNodes.item(i) as org.w3c.dom.Element
+                if (el.getAttribute("translatable") != "false") {
+                    arrays[el.getAttribute("name")] = el.getElementsByTagName("item").length
+                }
+            }
+            val plurals = HashSet<String>()
+            val pNodes = doc.getElementsByTagName("plurals")
+            for (i in 0 until pNodes.length) plurals += (pNodes.item(i) as org.w3c.dom.Element).getAttribute("name")
+            return Triple(strings, arrays, plurals)
+        }
+        val specifiers = Regex("%(?:\\d+\\$)?[-#+ 0,(]*\\d*(?:\\.\\d+)?[a-zA-Z]")
+        fun placeholders(text: String) = specifiers.findAll(text.replace("%%", "")).map { it.value }.sorted().toList()
+        val (baseStrings, baseArrays, basePlurals) = parse(File(res, "values/strings.xml"))
+        for (folder in res.list()!!.filter { it.matches(Regex("values-[a-z]{2}(-r[A-Z]{2})?")) }.sorted()) {
+            val (strings, arrays, plurals) = parse(File(res, "$folder/strings.xml"))
+            assertEquals("Missing strings in $folder", emptySet<String>(), baseStrings.keys - strings.keys)
+            assertEquals("Mismatched string-arrays in $folder", baseArrays, arrays)
+            assertEquals("Missing plurals in $folder", emptySet<String>(), basePlurals - plurals)
+            for ((key, baseText) in baseStrings) {
+                assertEquals("Mismatched format placeholders for $key in $folder",
+                    placeholders(baseText), placeholders(strings.getValue(key)))
+            }
+        }
+    }
 }

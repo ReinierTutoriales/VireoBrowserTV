@@ -488,7 +488,8 @@ pub extern "system" fn Java_com_reiniertutoriales_vireolumatv_adblock_RustAdbloc
                 Some(engine) => verdict(engine, &text(env, &url)?, &text(env, &source)?, &text(env, &kind)?, &text(env, &method)?),
                 None => String::new(),
             };
-            env.new_string(answer)
+            // Avoid allocating a Java String for every allowed cache miss.
+            if answer.is_empty() { Ok(JString::null()) } else { env.new_string(answer) }
         })
         .resolve::<ThrowRuntimeExAndDefault>()
 }
@@ -550,7 +551,8 @@ pub extern "system" fn Java_com_reiniertutoriales_vireolumatv_adblock_RustAdbloc
         .with_env(|env| -> jni::errors::Result<JString<'caller>> {
             let (url, classes, ids) = (text(env, &url)?, text(env, &classes)?, text(env, &ids)?);
             let selectors = engine(handle).map_or_else(Vec::new, |engine| hidden_selectors(engine, &url, &classes, &ids));
-            env.new_string(serde_json::Value::from(selectors).to_string())
+            // Serialize the strings directly instead of allocating an intermediate JSON value tree.
+            env.new_string(serde_json::to_string(&selectors).expect("String arrays always serialize"))
         })
         .resolve::<ThrowRuntimeExAndDefault>()
 }

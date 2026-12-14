@@ -8,6 +8,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -109,9 +110,11 @@ fun TvTabStrip(
             val interaction = remember(tab) { MutableInteractionSource() }
             val focused by interaction.collectIsFocusedAsState()
             val hovered by interaction.collectIsHoveredAsState()
+            val pressed by interaction.collectIsPressedAsState()
             val closeInteraction = remember(tab) { MutableInteractionSource() }
             val closeFocused by closeInteraction.collectIsFocusedAsState()
             val closeHovered by closeInteraction.collectIsHoveredAsState()
+            val closePressed by closeInteraction.collectIsPressedAsState()
             LaunchedEffect(focused, index) { if (focused) currentOnFocus(index) }
             // The pill is not a focus target: the title and its X are sibling targets, so D-pad
             // Right moves title -> X -> next title. A nested X lies inside the title's bounds and
@@ -119,8 +122,12 @@ fun TvTabStrip(
             Row(
                 modifier = Modifier.heightIn(min = metrics.control).widthIn(max = metrics.tabMaxWidth)
                     .background(
-                        if (focused || closeFocused) Color(0xFF262626) else if (selected == index) Color(0xFF171717)
-                        else TvControlColors.surface(false, hovered || closeHovered),
+                        when {
+                            pressed -> TvControlColors.Pressed
+                            focused || closeFocused -> Color(0xFF262626)
+                            selected == index -> Color(0xFF171717)
+                            else -> TvControlColors.surface(false, hovered || closeHovered)
+                        },
                         shape,
                     )
                     .border(if (focused || closeFocused) 2.dp else 1.dp,
@@ -152,7 +159,15 @@ fun TvTabStrip(
                             onLongClick = { onOptions(tab) },
                         )
                         .padding(4.dp)
-                        .background(if (closeFocused) Color(0xFF383838) else if (closeHovered) TvControlColors.Hovered else Color.Transparent, CircleShape)
+                        .background(
+                            when {
+                                closePressed -> Color(0xFF4A4A4A)
+                                closeFocused -> Color(0xFF383838)
+                                closeHovered -> TvControlColors.Hovered
+                                else -> Color.Transparent
+                            },
+                            CircleShape,
+                        )
                         .then(if (closeFocused || closeHovered) Modifier.border(
                             if (closeFocused) 2.dp else 1.dp, TvControlColors.border(closeFocused, closeHovered), CircleShape,
                         ) else Modifier),
@@ -170,9 +185,17 @@ fun TvTabStrip(
         val addInteraction = remember { MutableInteractionSource() }
         val addFocused by addInteraction.collectIsFocusedAsState()
         val addHovered by addInteraction.collectIsHoveredAsState()
+        val addPressed by addInteraction.collectIsPressedAsState()
         Box(
             modifier = Modifier.sizeIn(minWidth = metrics.control, minHeight = metrics.control)
-                .background(if (addFocused) Color(0xFF292929) else TvControlColors.surface(false, addHovered), shape)
+                .background(
+                    when {
+                        addPressed -> TvControlColors.Pressed
+                        addFocused -> Color(0xFF292929)
+                        else -> TvControlColors.surface(false, addHovered)
+                    },
+                    shape,
+                )
                 .border(if (addFocused) 2.dp else 1.dp, TvControlColors.border(addFocused, addHovered), shape)
                 .testTag("new_tab_button")
                 .semantics { role = Role.Button; contentDescription = newTab }

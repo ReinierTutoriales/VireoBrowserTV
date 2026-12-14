@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.MaterialTheme
@@ -93,7 +94,7 @@ class TvDialog private constructor(context: Context, private val spec: Spec) :
                 else if (event.keyCode !in confirmKeysDown) return true
             KeyEvent.ACTION_UP -> if (!confirmKeysDown.remove(event.keyCode)) return true
         }
-        return super.dispatchKeyEvent(event)
+        return super.dispatchKeyEvent(event.asComposeConfirm())
     }
 
     init {
@@ -153,7 +154,8 @@ class TvDialog private constructor(context: Context, private val spec: Spec) :
         ) {
             spec.title?.let {
                 Text(it.toString(), color = MaterialTheme.colorScheme.onSurface, fontSize = 22.sp,
-                    modifier = Modifier.padding(bottom = 12.dp))
+                    maxLines = if (spec.items.isEmpty()) Int.MAX_VALUE else 2,
+                    overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 12.dp))
             }
             spec.message?.let {
                 Text(it.toString(), color = Color.LightGray, fontSize = 16.sp,
@@ -274,7 +276,15 @@ private val ButtonOrder = listOf(
     DialogInterface.BUTTON_NEUTRAL, DialogInterface.BUTTON_NEGATIVE, DialogInterface.BUTTON_POSITIVE,
 )
 
-/** The keys Compose's clickable treats as a press: DPAD centre, Enter, numpad Enter and Space. */
-private val ConfirmKeys = setOf(
-    KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_SPACE,
+/** Compose clickable handles D-pad center. Keep the original key for tracking held presses. */
+internal fun KeyEvent.asComposeConfirm(): KeyEvent {
+    if (keyCode != KeyEvent.KEYCODE_BUTTON_A) return this
+    return KeyEvent(downTime, eventTime, action, KeyEvent.KEYCODE_DPAD_CENTER, repeatCount,
+        metaState, deviceId, scanCode, flags, source)
+}
+
+/** The keys Compose's clickable and gamepads treat as a confirm press. */
+internal val ConfirmKeys = setOf(
+    KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
+    KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_BUTTON_A,
 )
