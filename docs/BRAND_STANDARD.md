@@ -19,7 +19,7 @@ Keep the installation ID and release certificate stable to preserve Android upda
 compatibility. A differently signed installation cannot be updated in place.
 
 The launcher uses the ring-and-V emblem; the banner and About use the full approved artwork.
-The 640 × 360 px legacy banner is in `drawable-xxxhdpi` (160 × 90 dp).
+The 640 × 360 px transparent banner is in `mipmap-xxxhdpi` (160 × 90 dp).
 Exports retain the original gradients and aspect ratio; see `assets/brand/README.md`.
 Publication screenshots must show an actual build.
 See `ASSET_PROVENANCE.md` for the maintainer's artwork declaration.

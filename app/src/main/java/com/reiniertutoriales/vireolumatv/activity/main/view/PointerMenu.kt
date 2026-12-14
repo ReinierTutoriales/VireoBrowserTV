@@ -39,6 +39,7 @@ import androidx.core.view.isVisible
 import com.reiniertutoriales.vireolumatv.AppContext
 import com.reiniertutoriales.vireolumatv.R
 import com.reiniertutoriales.vireolumatv.activity.main.compose.ConfirmKeys
+import com.reiniertutoriales.vireolumatv.activity.main.compose.asComposeConfirm
 import com.reiniertutoriales.vireolumatv.activity.main.compose.TvControlColors
 import com.reiniertutoriales.vireolumatv.activity.main.compose.TvDialog
 import com.reiniertutoriales.vireolumatv.activity.main.compose.TvSymbol
@@ -91,7 +92,7 @@ class PointerMenu @JvmOverloads constructor(context: Context, attrs: AttributeSe
                 else if (event.keyCode !in confirmKeysDown) return true
             KeyEvent.ACTION_UP -> if (!confirmKeysDown.remove(event.keyCode)) return true
         }
-        return super.dispatchKeyEvent(event)
+        return super.dispatchKeyEvent(event.asComposeConfirm())
     }
 
     fun show(tab: BrowserTab, window: PageWindow, cursor: PointerController, point: PagePoint, back: BackPresses) {

@@ -1,6 +1,9 @@
 package com.reiniertutoriales.vireolumatv.activity.main
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.geometry.Offset
@@ -63,12 +66,16 @@ class MainSettingsFocusTest {
         blocker.clear()
     }
 
-    private fun show() {
+    private fun show(direction: LayoutDirection = LayoutDirection.Ltr) {
         compose.runOnUiThread {
             general = GeneralPage(compose.activity, BrowserSettings(), blocker, MainScope(), onBlockerChanged = {})
         }
         val about = AboutPage(compose.activity, MainScope(), onDone = {})
-        compose.setContent { VireoTvTheme { SettingsContent(general, about) } }
+        compose.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                VireoTvTheme { SettingsContent(general, about) }
+            }
+        }
     }
 
     private fun focusedTag(): String =
@@ -160,7 +167,7 @@ class MainSettingsFocusTest {
         val min = com.reiniertutoriales.vireolumatv.Config.POINTER_PERCENT_MIN
         val max = com.reiniertutoriales.vireolumatv.Config.POINTER_PERCENT_MAX
         blocker.config.pointerSpeedPercent = min
-        show()
+        show(LayoutDirection.Rtl)
         val slider = compose.onNodeWithTag("sbCursorMaxSpeed")
         slider.requestFocus()
         // In RTL the trailing 160 px track starts at the left 16 px row padding and fills right-to-left.

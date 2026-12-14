@@ -1,4 +1,3 @@
-import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.geom.AffineTransform;
@@ -31,27 +30,29 @@ class BrandImages {
         for (int y = 0; y < 280; y++) for (int x = 0; x < 256; x++) {
             int rgb = emblem.getRGB(x, y);
             int r = rgb >> 16 & 255, g = rgb >> 8 & 255, b = rgb & 255;
-            int a = Math.max(r, Math.max(g, b));
+            int peak = Math.max(r, Math.max(g, b));
+            // Fade the faint rectangular glow out of the crop. Keep the dark teal gradient opaque.
+            if (peak <= 32) continue;
+            int a = Math.min(255, Math.max(peak, (peak - 32) * 4));
             // Remove the black matte; compositing on black retains the original channel values.
-            transparent.setRGB(x, y, a == 0 ? 0 : (a << 24)
+            transparent.setRGB(x, y, (a << 24)
                 | ((r * 255 + a / 2) / a << 16)
                 | ((g * 255 + a / 2) / a << 8) | (b * 255 + a / 2) / a);
         }
-        emit("drawable-xxxhdpi/brand_logo.png", fit(transparent, 320, 320, 256, true));
-        emit("drawable-xxxhdpi/brand_symbol.png", fit(transparent, 104, 104, 96, false));
-        // Visible bounds of the approved mark: [86, 914) x [87, 388). Center the ink,
-        // trimming only black margins. At 240 dp the About header needs 960 px at xxxhdpi.
-        BufferedImage lockup = source.getSubimage(20, 28, 960, 413);
-        emit("drawable-xxxhdpi/brand_banner_pixels.png", fit(lockup, 640, 360, 413.0 * 672 / 1024, true));
-        emit("drawable-xxxhdpi/brand_lockup.png", fit(lockup, 960, 413, 413, true));
+        emit("drawable-xxxhdpi/brand_logo.png", fit(transparent, 320, 320, 256));
+        emit("drawable-xxxhdpi/brand_symbol.png", fit(transparent, 104, 104, 96));
+        // Keep the source alpha, including the curved contour. Leave 5% clearance on each side.
+        emit("mipmap-xxxhdpi/tv_banner.png", fit(source, 640, 360, 576.0 * source.getHeight() / source.getWidth()));
+        emit("drawable-xxxhdpi/brand_lockup.png", fit(source, 960, 413, 413));
         System.out.println(check ? "Artwork pixels and proportions match the approved PNG." : "Lossless PNG resources generated.");
     }
 
-    static BufferedImage fit(BufferedImage input, int width, int height, double contentHeight, boolean black) {
+    static BufferedImage fit(BufferedImage input, int width, int height, double contentHeight) {
+        if (contentHeight > height || input.getWidth() * contentHeight / input.getHeight() > width)
+            throw new IllegalArgumentException("Artwork exceeds canvas");
         BufferedImage output = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
         Graphics2D graphics = output.createGraphics();
         try {
-            if (black) { graphics.setColor(Color.BLACK); graphics.fillRect(0, 0, width, height); }
             graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
             graphics.setRenderingHint(RenderingHints.KEY_ALPHA_INTERPOLATION, RenderingHints.VALUE_ALPHA_INTERPOLATION_QUALITY);
             double scale = contentHeight / input.getHeight();
