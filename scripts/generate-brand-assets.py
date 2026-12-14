@@ -17,7 +17,6 @@ def generate():
                 '    </item>\n</layer-list>\n')
 
     result = {"mipmap-anydpi/ic_launcher.xml": legacy("brand_logo", 80, 80),
-              "mipmap-anydpi/tv_banner.xml": legacy("brand_banner_pixels", 160, 90),
               "values/brand.xml": ('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n'
                   '    <color name="brand_background">#000000</color>\n'
                   '    <color name="brand_foreground">#80DEEA</color>\n'
@@ -26,18 +25,16 @@ def generate():
                   '    <color name="brand_container">#004F55</color>\n'
                   '    <color name="brand_on_container">#B2EBF2</color>\n'
                   '    <color name="brand_wordmark">#FFFFFF</color>\n</resources>\n')}
-    for resource, image, margin in [("brand_icon_foreground", "brand_logo", "12.962963%"),
-                                    ("brand_banner_foreground", "brand_banner_pixels", "16.666667%")]:
-        result[f"drawable/{resource}.xml"] = (
-            f'<?xml version="1.0" encoding="utf-8"?>\n'
-            f'<inset xmlns:android="{ANDROID}" android:drawable="@drawable/{image}" '
-            f'android:insetLeft="{margin}" android:insetTop="{margin}" '
-            f'android:insetRight="{margin}" android:insetBottom="{margin}"/>\n')
-    for name, resource in [("ic_launcher", "brand_icon_foreground"), ("tv_banner", "brand_banner_foreground")]:
-        result[f"mipmap-anydpi-v26/{name}.xml"] = (
-            f'<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="{ANDROID}">\n'
-            '    <background android:drawable="@color/brand_background"/>\n'
-            f'    <foreground android:drawable="@drawable/{resource}"/>\n</adaptive-icon>\n')
+    margin = "12.962963%"
+    result["drawable/brand_icon_foreground.xml"] = (
+        f'<?xml version="1.0" encoding="utf-8"?>\n'
+        f'<inset xmlns:android="{ANDROID}" android:drawable="@drawable/brand_logo" '
+        f'android:insetLeft="{margin}" android:insetTop="{margin}" '
+        f'android:insetRight="{margin}" android:insetBottom="{margin}"/>\n')
+    result["mipmap-anydpi-v26/ic_launcher.xml"] = (
+        f'<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="{ANDROID}">\n'
+        '    <background android:drawable="@color/brand_background"/>\n'
+        '    <foreground android:drawable="@drawable/brand_icon_foreground"/>\n</adaptive-icon>\n')
     return {ROOT / "app/src/main/res" / path: text for path, text in result.items()}
 
 

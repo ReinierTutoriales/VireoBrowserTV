@@ -54,12 +54,11 @@ class BrandResourcesTest {
 
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Config(sdk = [26, 28, 33, 37])
-    @Test fun adaptiveIconAndBannerRenderTheApprovedPalette() {
+    @Test fun adaptiveIconAndTransparentArtworkRenderWithSafeBounds() {
         val app = RuntimeEnvironment.getApplication()
         val icon = app.getDrawable(R.mipmap.ic_launcher)!!
         val banner = app.getDrawable(R.mipmap.tv_banner)!!
         assertTrue(icon is AdaptiveIconDrawable)
-        assertTrue(banner is AdaptiveIconDrawable)
         val background = app.getColor(R.color.brand_background)
         fun render(name: String, drawable: Drawable, width: Int, height: Int) {
             val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
@@ -69,7 +68,15 @@ class BrandResourcesTest {
                 val pixels = IntArray(width * height)
                 bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
                 assertTrue("Visible mark in $name", pixels.count { (it shr 8 and 255) > 100 && (it and 255) > 100 && (it shr 16 and 255) < 40 } > width * height / 100)
-                assertTrue("Full-bleed backdrop in $name", pixels.count { it == background } > width * height / 100)
+                if (drawable is AdaptiveIconDrawable) {
+                    assertTrue("Adaptive backdrop", pixels.count { it == background } > width * height / 100)
+                } else {
+                    for (x in listOf(width / 80, width - width / 80 - 1)) {
+                        for (y in listOf(height / 40, height - height / 40 - 1)) {
+                            assertTrue("Transparent corner in $name", (bitmap.getPixel(x, y) ushr 24) < 8)
+                        }
+                    }
+                }
                 val output = File("build/reports/ui/brand-$name-api-${Build.VERSION.SDK_INT}.png")
                 output.parentFile!!.mkdirs()
                 output.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -77,6 +84,7 @@ class BrandResourcesTest {
         }
         render("icon", icon, 320, 320)
         render("banner", banner, 640, 360)
+        render("favicon", app.getDrawable(R.drawable.brand_symbol)!!, 96, 96)
         render("internal", app.getDrawable(R.drawable.brand_logo)!!, 320, 320)
         render("about", app.getDrawable(R.drawable.brand_lockup)!!, 640, 276)
     }

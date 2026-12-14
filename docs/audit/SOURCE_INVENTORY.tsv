@@ -586,14 +586,14 @@ rust-toolchain.toml	PROPIO
 .claude/settings.json	PROPIO
 app/src/test/java/com/reiniertutoriales/vireolumatv/webengine/webview/FileChooserTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireolumatv/webengine/webview/PrivilegedPageActionsTest.kt	PROPIO
-app/src/main/res/drawable/brand_banner_foreground.xml	REGENERADO
+app/src/main/res/drawable/brand_banner_foreground.xml	ELIMINADO
 app/src/main/res/drawable/brand_icon_foreground.xml	REGENERADO
 app/src/main/res/drawable/brand_logo.xml	ELIMINADO
 app/src/main/res/drawable/brand_symbol.xml	ELIMINADO
 app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml	REGENERADO
-app/src/main/res/mipmap-anydpi-v26/tv_banner.xml	REGENERADO
+app/src/main/res/mipmap-anydpi-v26/tv_banner.xml	ELIMINADO
 app/src/main/res/mipmap-anydpi/ic_launcher.xml	REGENERADO
-app/src/main/res/mipmap-anydpi/tv_banner.xml	REGENERADO
+app/src/main/res/mipmap-anydpi/tv_banner.xml	ELIMINADO
 app/src/main/res/values/brand.xml	REGENERADO
 assets/brand/README.md	PROPIO
 assets/brand/approved-source.png	PROPIO
@@ -626,5 +626,6 @@ app/src/main/res/drawable-nodpi/home_youtube_icon.png	IDENTICO_BLOB
 scripts/BrandImages.java	PROPIO
 app/src/main/res/drawable-xxxhdpi/brand_logo.png	REGENERADO
 app/src/main/res/drawable-xxxhdpi/brand_symbol.png	REGENERADO
-app/src/main/res/drawable-xxxhdpi/brand_banner_pixels.png	REGENERADO
+app/src/main/res/drawable-xxxhdpi/brand_banner_pixels.png	ELIMINADO
 app/src/main/res/drawable-xxxhdpi/brand_lockup.png	REGENERADO
+app/src/main/res/mipmap-xxxhdpi/tv_banner.png	REGENERADO
