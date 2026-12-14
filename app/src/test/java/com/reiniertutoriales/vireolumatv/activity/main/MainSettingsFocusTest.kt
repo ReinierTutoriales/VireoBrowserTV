@@ -154,4 +154,25 @@ class MainSettingsFocusTest {
         compose.waitForIdle()
         assertEquals(min, blocker.config.pointerSpeedPercent)
     }
+
+    @Config(qualifiers = "ldrtl-w960dp-h540dp-mdpi")
+    @Test fun rtlSliderFollowsVisualDirectionForKeysAndPointer() {
+        val min = com.reiniertutoriales.vireolumatv.Config.POINTER_PERCENT_MIN
+        val max = com.reiniertutoriales.vireolumatv.Config.POINTER_PERCENT_MAX
+        blocker.config.pointerSpeedPercent = min
+        show()
+        val slider = compose.onNodeWithTag("sbCursorMaxSpeed")
+        slider.requestFocus()
+        // In RTL the trailing 160 px track starts at the left 16 px row padding and fills right-to-left.
+        slider.performTouchInput { click(Offset(176f - 0.1f, centerY)) }
+        compose.waitForIdle()
+        assertEquals(min, blocker.config.pointerSpeedPercent)
+        slider.performKeyInput { pressKey(Key.DirectionLeft) }
+        assertEquals(min + 5, blocker.config.pointerSpeedPercent)
+        slider.performKeyInput { pressKey(Key.DirectionRight) }
+        assertEquals(min, blocker.config.pointerSpeedPercent)
+        slider.performTouchInput { click(Offset(16f + 0.1f, centerY)) }
+        compose.waitForIdle()
+        assertEquals(max, blocker.config.pointerSpeedPercent)
+    }
 }

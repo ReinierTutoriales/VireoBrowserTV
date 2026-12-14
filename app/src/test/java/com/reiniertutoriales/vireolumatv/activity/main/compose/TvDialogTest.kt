@@ -143,6 +143,7 @@ class TvDialogTest {
     @Test fun heldEnterChoosesNothingUntilANewPress() = heldKeyChoosesNothing(KeyEvent.KEYCODE_ENTER)
     @Test fun heldNumpadEnterChoosesNothingUntilANewPress() = heldKeyChoosesNothing(KeyEvent.KEYCODE_NUMPAD_ENTER)
     @Test fun heldSpaceChoosesNothingUntilANewPress() = heldKeyChoosesNothing(KeyEvent.KEYCODE_SPACE)
+    @Test fun heldButtonAChoosesNothingUntilANewPress() = heldKeyChoosesNothing(KeyEvent.KEYCODE_BUTTON_A)
 
     private fun heldKeyChoosesNothing(code: Int) {
         val chosen = mutableListOf<Int>()

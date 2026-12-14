@@ -28,7 +28,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
@@ -37,6 +36,7 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
+import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.reiniertutoriales.vireolumatv.R
 import com.reiniertutoriales.vireolumatv.activity.main.compose.TvDayHeader
@@ -54,7 +54,6 @@ import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 
 /**
  * Visited pages, newest first. OK hands the address back through [PickAddress]. A long press
@@ -137,8 +136,9 @@ class HistoryActivity : ComponentActivity() {
     private fun HistoryScreen() {
         val rows = list.rows
         val state = rememberLazyListState()
-        val dayFormat = remember { DateFormat.getDateInstance() }
-        val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
+        val locale = AppLanguages.localeOf(this)
+        val dayFormat = remember(locale) { DateFormat.getDateInstance(DateFormat.DEFAULT, locale) }
+        val timeFormat = remember(locale) { SimpleDateFormat("HH:mm", locale) }
         Column(
             Modifier.semantics { testTagsAsResourceId = true }.fillMaxSize()
                 .padding(start = dimensionResource(R.dimen.safe_horizontal), end = dimensionResource(R.dimen.safe_horizontal),
@@ -164,11 +164,11 @@ class HistoryActivity : ComponentActivity() {
                 items(rows, key = { if (it.isDayHeader) "day:${it.time}" else "visit:${it.id}" },
                     contentType = { it.isDayHeader }) { item ->
                     if (item.isDayHeader) {
-                        val dayLabel = remember(item.time) { dayFormat.format(Date(item.time)) }
+                        val dayLabel = remember(item.time, dayFormat) { dayFormat.format(Date(item.time)) }
                         TvDayHeader(dayLabel, Modifier.testTag("history_day_${item.time}"))
                     } else {
                         val first = item === firstVisit
-                        val timeLabel = remember(item.time) { timeFormat.format(Date(item.time)) }
+                        val timeLabel = remember(item.time, timeFormat) { timeFormat.format(Date(item.time)) }
                         HistoryRow(item, timeLabel, if (first) Modifier.focusRequester(listFocus) else Modifier)
                     }
                 }
@@ -206,7 +206,7 @@ class HistoryActivity : ComponentActivity() {
                         if (selected) TvSymbolIcon(TvSymbol.Done, Modifier.size(22.dp))
                     }
                 }
-                Text(timeLabel, color = Color.Gray, fontSize = 14.sp, modifier = Modifier.width(48.dp))
+                Text(timeLabel, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp, modifier = Modifier.width(48.dp))
             },
         )
     }

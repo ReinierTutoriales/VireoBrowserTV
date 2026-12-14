@@ -6,12 +6,9 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.util.Log
-import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.webkit.MimeTypeMap
-import android.widget.FrameLayout
-import android.widget.PopupMenu
 import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -21,6 +18,7 @@ import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import com.reiniertutoriales.vireolumatv.Config
 import com.reiniertutoriales.vireolumatv.R
+import com.reiniertutoriales.vireolumatv.activity.main.compose.TvDialog
 import com.reiniertutoriales.vireolumatv.model.Download
 import com.reiniertutoriales.vireolumatv.model.SiteSettings
 import com.reiniertutoriales.vireolumatv.model.PopupGuard
@@ -351,13 +349,11 @@ internal class TabWindow(private val browser: MainActivity, private val tab: Bro
     /** The link actions menu at the pointer: what applies depends on whether a web link is under it. */
     override fun openLinkActions(target: PagePoint) {
         val url = target.link?.removeSurrounding("\"")
-        val anchor = View(browser)
-        vb.pageContainer.addView(anchor, FrameLayout.LayoutParams(1, 1).apply { setMargins(target.x, target.y, 0, 0) })
-        PopupMenu(browser, anchor, Gravity.BOTTOM).apply {
-            val actions = LinkAction.available(url)
-            actions.forEachIndexed { index, action -> menu.add(0, index, index, action.label) }
-            setOnMenuItemClickListener { item ->
-                when (actions[item.itemId]) {
+        val actions = LinkAction.available(url)
+        TvDialog.Builder(browser)
+            .setTitle(url?.takeIf { it.isNotBlank() } ?: tab.title.ifBlank { tab.url })
+            .setItems(actions.map { browser.getString(it.label) }.toTypedArray()) { _, which ->
+                when (actions[which]) {
                     LinkAction.RELOAD -> tab.engine.reload()
                     LinkAction.OPEN_TAB -> url?.let { openInNewTab(it, load = true) }
                     LinkAction.OPEN_APP -> url?.let(browser.external::openInApp)
@@ -365,11 +361,15 @@ internal class TabWindow(private val browser: MainActivity, private val tab: Bro
                     LinkAction.COPY -> url?.let(browser.external::copyToClipboard)
                     LinkAction.SHARE -> url?.let(browser.external::share)
                 }
-                true
             }
-            setOnDismissListener { vb.pageContainer.removeView(anchor) }
-            show()
-        }
+            .setNegativeButton(android.R.string.cancel, null)
+            .setOnDismissListener {
+                if (isShownTab && !vb.controlsOverlay.isVisible && browser.nativeHome?.isVisible != true) {
+                    tab.engine.view?.requestFocus()
+                    vb.pageContainer.pointerController.fadeIn()
+                }
+            }
+            .show()
     }
 
     private companion object {

@@ -1,6 +1,5 @@
 package com.reiniertutoriales.vireolumatv.activity.main.dialogs.settings
 
-import android.app.Activity
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.layout.Column
@@ -29,7 +28,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 
 /**
  * General settings. Choices and switches apply at once; the text values (search address, custom
@@ -127,7 +125,7 @@ class GeneralPage(
             SettingsSection(R.string.settings_section_display)
             SettingsChoice(context, R.string.settings_language, "spAppLanguage",
                 AppLanguages.names(context.getString(R.string.language_system)), AppLanguages.chosen(context)) { position ->
-                (context as? Activity)?.let {
+                context.findActivity()?.let {
                     // Changing locales recreates the activity without closing this dialog first.
                     save()
                     AppLanguages.choose(it, position)
@@ -142,12 +140,12 @@ class GeneralPage(
             SettingsToggle(R.string.settings_youtube_cast, "llYouTubeCastReceiver", youtubeCast) {
                 youtubeCast = it
                 config.youtubeCastEnabled = it
-                (context as? MainActivity)?.syncYouTubeCastState(requestPermissionIfBlocked = it)
+                (context.findActivity() as? MainActivity)?.syncYouTubeCastState(requestPermissionIfBlocked = it)
             }
             SettingsToggle(R.string.settings_dlna_renderer, "llDlnaRenderer", dlnaRenderer) {
                 dlnaRenderer = it
                 config.dlnaRendererEnabled = it
-                (context as? MainActivity)?.syncDlnaRendererState(requestPermissionIfBlocked = it)
+                (context.findActivity() as? MainActivity)?.syncDlnaRendererState(requestPermissionIfBlocked = it)
             }
             // Read by the document-start script from the next page load. Automatic follows what the
             // hardware decoders handle; no limit keeps only the codecs the TV has no decoder for out.
@@ -222,7 +220,7 @@ class GeneralPage(
     private fun blockerState(): String {
         val loading = adBlocker.listLoading.value
         val lastUpdate = if (config.blockListUpdatedAt == 0L) context.getString(R.string.blocker_never)
-            else SimpleDateFormat("hh:mm dd MMMM yyyy", Locale.getDefault()).format(Date(config.blockListUpdatedAt))
+            else SimpleDateFormat("HH:mm dd MMMM yyyy", AppLanguages.localeOf(context)).format(Date(config.blockListUpdatedAt))
         val lists = if (config.blockListUrl.value == Config.DEFAULT_ADBLOCK_LIST_URL)
             adBlocker.configuredListNames().joinToString(" · ") else config.blockListUrl.value
         val state = if (loading) R.string.blocker_updating else when (adBlocker.updateResult.value) {

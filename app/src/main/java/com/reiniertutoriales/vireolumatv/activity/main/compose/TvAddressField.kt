@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -22,6 +23,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.res.stringResource
+import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.text.style.TextOverflow
@@ -173,8 +175,9 @@ fun TvAddressField(
         val interaction = remember { MutableInteractionSource() }
         val focused by interaction.collectIsFocusedAsState()
         val hovered by interaction.collectIsHoveredAsState()
+        val pressed by interaction.collectIsPressedAsState()
         val surface by animateColorAsState(
-            targetValue = TvControlColors.surface(focused, hovered),
+            targetValue = TvControlColors.surface(focused, hovered, pressed),
             label = "tv-address-surface",
         )
         Box(
@@ -200,7 +203,7 @@ fun TvAddressField(
             Text(
                 text = if (builtInHome) stringResource(R.string.home_title) else address.ifBlank { hint },
                 color = when {
-                    address.isBlank() -> Color.Gray
+                    address.isBlank() -> MaterialTheme.colorScheme.onSurfaceVariant
                     // The page is the certificate warning for this address.
                     warning -> CertificateWarningColor
                     else -> Color.White

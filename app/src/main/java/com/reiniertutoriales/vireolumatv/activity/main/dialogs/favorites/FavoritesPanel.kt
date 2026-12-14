@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -172,7 +173,7 @@ internal fun FavoritesContent(
                     modifier = Modifier.align(Alignment.Center).padding(24.dp).testTag("favorites_empty"))
             }
             LazyColumn(Modifier.fillMaxSize().testTag("favorites_list")) {
-                items(items.orEmpty(), key = { it.id }) { item ->
+                items(items.orEmpty(), key = { it.id }, contentType = { "favorite" }) { item ->
                     FavoriteRow(item, editMode, onOpen, onEdit, onDelete)
                 }
             }
@@ -203,10 +204,11 @@ private fun DeleteButton(modifier: Modifier, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val hovered by interaction.collectIsHoveredAsState()
+    val pressed by interaction.collectIsPressedAsState()
     val label = stringResource(R.string.action_delete)
     Box(
         modifier.size(48.dp)
-            .background(TvControlColors.surface(focused, hovered), CircleShape)
+            .background(TvControlColors.surface(focused, hovered, pressed), CircleShape)
             .border(if (focused) 2.dp else 1.dp, TvControlColors.border(focused, hovered), CircleShape)
             .semantics { contentDescription = label }
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick),

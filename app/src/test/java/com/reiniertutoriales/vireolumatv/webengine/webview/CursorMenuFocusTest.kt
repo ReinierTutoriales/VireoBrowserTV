@@ -113,4 +113,28 @@ class CursorMenuFocusTest {
             assertEquals("pointer_move_page", focusedTag())
         }
     }
+
+    @Test fun heldKeyThatOpenedTheMenuDoesNotStartGrabModeOnRelease() {
+        open()
+        assertEquals("pointer_move_page", focusedTag())
+        for (code in listOf(android.view.KeyEvent.KEYCODE_DPAD_CENTER, android.view.KeyEvent.KEYCODE_BUTTON_A)) {
+            compose.runOnUiThread {
+                val now = android.os.SystemClock.uptimeMillis()
+                menu.dispatchKeyEvent(android.view.KeyEvent(now, now, android.view.KeyEvent.ACTION_DOWN, code, 3))
+                menu.dispatchKeyEvent(android.view.KeyEvent(now, now, android.view.KeyEvent.ACTION_UP, code, 0))
+            }
+            compose.waitForIdle()
+            assertEquals(View.VISIBLE, menu.visibility)
+            assertFalse(cursor.pointerController.canGoBackInPage())
+        }
+        compose.runOnUiThread {
+            val now = android.os.SystemClock.uptimeMillis()
+            menu.dispatchKeyEvent(android.view.KeyEvent(now, now, android.view.KeyEvent.ACTION_DOWN,
+                android.view.KeyEvent.KEYCODE_DPAD_CENTER, 0))
+            menu.dispatchKeyEvent(android.view.KeyEvent(now, now, android.view.KeyEvent.ACTION_UP,
+                android.view.KeyEvent.KEYCODE_DPAD_CENTER, 0))
+        }
+        compose.waitForIdle()
+        assertTrue(cursor.pointerController.canGoBackInPage())
+    }
 }

@@ -274,7 +274,8 @@ private val ButtonOrder = listOf(
     DialogInterface.BUTTON_NEUTRAL, DialogInterface.BUTTON_NEGATIVE, DialogInterface.BUTTON_POSITIVE,
 )
 
-/** The keys Compose's clickable treats as a press: DPAD centre, Enter, numpad Enter and Space. */
-private val ConfirmKeys = setOf(
-    KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_SPACE,
+/** The keys Compose's clickable and gamepads treat as a confirm press. */
+internal val ConfirmKeys = setOf(
+    KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
+    KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_BUTTON_A,
 )

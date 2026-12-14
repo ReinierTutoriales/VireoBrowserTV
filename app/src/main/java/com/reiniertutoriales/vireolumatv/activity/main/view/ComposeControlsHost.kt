@@ -9,9 +9,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import com.reiniertutoriales.vireolumatv.activity.main.compose.BrowserCommandActions
-import com.reiniertutoriales.vireolumatv.activity.main.compose.ProvideChromeMetrics
 import com.reiniertutoriales.vireolumatv.activity.main.compose.TabChip
 import com.reiniertutoriales.vireolumatv.activity.main.compose.TvBrowserShell
+import com.reiniertutoriales.vireolumatv.activity.main.compose.VireoTvTheme
 import com.reiniertutoriales.vireolumatv.model.BrowserTab
 
 /**
@@ -71,7 +71,7 @@ class ComposeControlsHost @JvmOverloads constructor(
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
             setContent {
                 val currentActions = actions.value ?: return@setContent
-                ProvideChromeMetrics {
+                VireoTvTheme {
                 TvBrowserShell(
                     address = address.value,
                     addressWarning = addressWarning.value,

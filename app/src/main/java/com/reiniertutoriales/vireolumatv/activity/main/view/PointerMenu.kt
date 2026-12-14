@@ -2,6 +2,7 @@ package com.reiniertutoriales.vireolumatv.activity.main.view
 
 import android.content.Context
 import android.util.AttributeSet
+import android.view.KeyEvent
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.annotation.StringRes
@@ -11,6 +12,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.padding
@@ -36,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.isVisible
 import com.reiniertutoriales.vireolumatv.AppContext
 import com.reiniertutoriales.vireolumatv.R
+import com.reiniertutoriales.vireolumatv.activity.main.compose.ConfirmKeys
 import com.reiniertutoriales.vireolumatv.activity.main.compose.TvControlColors
 import com.reiniertutoriales.vireolumatv.activity.main.compose.TvDialog
 import com.reiniertutoriales.vireolumatv.activity.main.compose.TvSymbol
@@ -66,6 +69,7 @@ class PointerMenu @JvmOverloads constructor(context: Context, attrs: AttributeSe
     )
 
     private val centre = FocusRequester()
+    private val confirmKeysDown = HashSet<Int>()
     private val panel = ComposeView(context).apply {
         layoutParams = LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         setContent { VireoTvTheme { Cross() } }
@@ -76,9 +80,24 @@ class PointerMenu @JvmOverloads constructor(context: Context, attrs: AttributeSe
         addView(panel)
     }
 
+    /**
+     * A long press on the pointer opens this menu while OK is still held: ignore repeats and
+     * release until a fresh confirm press starts inside the menu.
+     */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.keyCode in ConfirmKeys) when (event.action) {
+            KeyEvent.ACTION_DOWN ->
+                if (event.repeatCount == 0) confirmKeysDown += event.keyCode
+                else if (event.keyCode !in confirmKeysDown) return true
+            KeyEvent.ACTION_UP -> if (!confirmKeysDown.remove(event.keyCode)) return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
     fun show(tab: BrowserTab, window: PageWindow, cursor: PointerController, point: PagePoint, back: BackPresses) {
         val shown = Target(tab, window, cursor, point, back)
         target = shown
+        confirmKeysDown.clear()
         panel.animate().cancel()
         isVisible = true
         panel.post {
@@ -123,6 +142,7 @@ class PointerMenu @JvmOverloads constructor(context: Context, attrs: AttributeSe
     private fun hide(restoreFocus: Boolean = true) {
         val closed = target
         target = null
+        confirmKeysDown.clear()
         panel.animate().cancel()
         isVisible = false
         panel.alpha = 1f
@@ -189,10 +209,11 @@ class PointerMenu @JvmOverloads constructor(context: Context, attrs: AttributeSe
         val interaction = remember { MutableInteractionSource() }
         val focused by interaction.collectIsFocusedAsState()
         val hovered by interaction.collectIsHoveredAsState()
+        val pressed by interaction.collectIsPressedAsState()
         val description = stringResource(label)
         Box(
             modifier.align(alignment).testTag(tag).size(48.dp)
-                .background(TvControlColors.surface(focused, hovered), CircleShape)
+                .background(TvControlColors.surface(focused, hovered, pressed), CircleShape)
                 .then(if (focused) Modifier.border(2.dp, TvControlColors.border(focused, hovered), CircleShape) else Modifier)
                 .semantics { contentDescription = description }
                 .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick),
