@@ -1,3 +1,13 @@
+# VireoLumaTV 3.1.6
+
+- El banner de Android TV y el logo de Acerca de conservan las esquinas transparentes. El logo de Acerca de también tiene mayor resolución.
+- Los controles muestran cuándo se pulsa un botón del mando. Al abrir el menú del puntero con una pulsación larga, soltar el botón evita que se active una opción por accidente.
+- El botón A permite confirmar acciones en los diálogos y el menú del puntero. Los enlaces largos ocupan hasta dos líneas en el título del menú.
+- Los ajustes mejoran el contraste del texto secundario y adaptan los controles deslizantes a los idiomas que se leen de derecha a izquierda.
+- El bloqueador reconoce las solicitudes de seguimiento de clics para aplicar las reglas `$ping`. Se actualizan las siete listas incluidas para el primer inicio sin conexión.
+
+Compatible con Android 7.0 o superior. El modo incógnito requiere Android 9 o superior. Instala el APK de tu arquitectura sobre la versión existente para conservar los datos.
+
 # VireoLumaTV 3.1.5
 
 Actualiza dependencias y herramientas de compilación a sus últimas versiones estables.
