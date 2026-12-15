@@ -80,6 +80,12 @@ class BrandResourcesTest {
                 assertTrue("Visible mark in $name", pixels.count { (it shr 8 and 255) > 100 && (it and 255) > 100 && (it shr 16 and 255) < 40 } > width * height / 100)
                 if (drawable is AdaptiveIconDrawable) {
                     assertTrue("Adaptive backdrop", pixels.count { it == background } > width * height / 100)
+                } else if (name == "banner") {
+                    for (x in listOf(0, width - 1)) {
+                        for (y in listOf(0, height - 1)) {
+                            assertEquals("Opaque black corner in $name", background, bitmap.getPixel(x, y))
+                        }
+                    }
                 } else {
                     for (x in listOf(width / 80, width - width / 80 - 1)) {
                         for (y in listOf(height / 40, height - height / 40 - 1)) {

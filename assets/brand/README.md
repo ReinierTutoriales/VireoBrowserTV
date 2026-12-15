@@ -8,7 +8,7 @@ Run `python scripts/generate-brand-assets.py` with a JDK (21+) to export PNG res
 
 - Legacy launcher: 80 × 80 dp; emblem height 64 dp.
 - Adaptive launcher: 108 × 108 dp layer; emblem fits inside the centered 66 dp safe circle.
-- TV banner on all API levels: 160 × 90 dp static PNG with 5% horizontal clearance. Preserve the original alpha contour.
+- TV banner on all API levels: 160 × 90 dp static PNG (`640 × 360 px` at `xxxhdpi`) on a full-bleed opaque `#000000` canvas with 5% horizontal artwork clearance so TV launchers apply their own rounded corner mask without grey borders.
 - About: 960 × 413 px complete artwork with its original aspect ratio.
 - In-app favicon: 26 dp isolated emblem with the faint background glow removed.
 

@@ -1,3 +1,4 @@
+import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.geom.AffineTransform;
@@ -39,20 +40,25 @@ class BrandImages {
                 | ((r * 255 + a / 2) / a << 16)
                 | ((g * 255 + a / 2) / a << 8) | (b * 255 + a / 2) / a);
         }
-        emit("drawable-xxxhdpi/brand_logo.png", fit(transparent, 320, 320, 256));
-        emit("drawable-xxxhdpi/brand_symbol.png", fit(transparent, 104, 104, 96));
-        // Keep the source alpha, including the curved contour. Leave 5% clearance on each side.
-        emit("mipmap-xxxhdpi/tv_banner.png", fit(source, 640, 360, 576.0 * source.getHeight() / source.getWidth()));
-        emit("drawable-xxxhdpi/brand_lockup.png", fit(source, 960, 413, 413));
+        emit("drawable-xxxhdpi/brand_logo.png", fit(transparent, 320, 320, 256, null));
+        emit("drawable-xxxhdpi/brand_symbol.png", fit(transparent, 104, 104, 96, null));
+        // Full-bleed opaque black canvas so TV launchers apply their card mask without grey borders; 5% side clearance.
+        emit("mipmap-xxxhdpi/tv_banner.png", fit(source, 640, 360, 576.0 * source.getHeight() / source.getWidth(), Color.BLACK));
+        emit("drawable-xxxhdpi/brand_lockup.png", fit(source, 960, 413, 413, null));
         System.out.println(check ? "Artwork pixels and proportions match the approved PNG." : "Lossless PNG resources generated.");
     }
 
-    static BufferedImage fit(BufferedImage input, int width, int height, double contentHeight) {
+    static BufferedImage fit(BufferedImage input, int width, int height, double contentHeight, Color backdrop) {
         if (contentHeight > height || input.getWidth() * contentHeight / input.getHeight() > width)
             throw new IllegalArgumentException("Artwork exceeds canvas");
-        BufferedImage output = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        BufferedImage output = new BufferedImage(width, height,
+            backdrop != null ? BufferedImage.TYPE_INT_RGB : BufferedImage.TYPE_INT_ARGB);
         Graphics2D graphics = output.createGraphics();
         try {
+            if (backdrop != null) {
+                graphics.setColor(backdrop);
+                graphics.fillRect(0, 0, width, height);
+            }
             graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
             graphics.setRenderingHint(RenderingHints.KEY_ALPHA_INTERPOLATION, RenderingHints.VALUE_ALPHA_INTERPOLATION_QUALITY);
             double scale = contentHeight / input.getHeight();
