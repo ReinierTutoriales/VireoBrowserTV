@@ -1,3 +1,9 @@
+# VireoLumaTV 3.1.7
+
+- El banner del lanzador de Android TV rellena el lienzo de 640 × 360 px con fondo negro opaco para evitar el borde gris alrededor de los márgenes. Los iconos internos y el logotipo de Acerca de conservan su transparencia.
+
+Compatible con Android 7.0 o superior. El modo incógnito requiere Android 9 o superior. Instala el APK de tu arquitectura sobre la versión existente para conservar los datos.
+
 # VireoLumaTV 3.1.6
 
 - El banner de Android TV y el logo de Acerca de conservan las esquinas transparentes. El logo de Acerca de también tiene mayor resolución.

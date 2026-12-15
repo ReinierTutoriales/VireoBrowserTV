@@ -100,8 +100,8 @@ android {
         applicationId = "com.reiniertutoriales.vireolumatv"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 140
-        versionName = "3.1.6"
+        versionCode = 141
+        versionName = "3.1.7"
     }
 
     // Release keys come from the environment (CI secrets); without them the release is unsigned,
