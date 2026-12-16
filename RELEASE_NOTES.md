@@ -1,3 +1,12 @@
+# VireoLumaTV 3.1.8
+
+- Bloqueador: Quick fixes se reintenta sin adelantar la descarga completa. Si las reglas activas no cambiaron, el navegador evita releer y recompilar las otras listas.
+- Ajustes: cambiar el bloqueador no interrumpe el uso del mando. La opción de recargar aparece al salir solo si quedó un cambio pendiente en la página.
+- Certificados: el navegador rechaza los certificados no válidos. Si no hay historial, «Volver» abre el Inicio local.
+- Navegación y descargas: se conserva el foco al actualizar los datos de otra pestaña, y las descargas incompletas tienen reintentos acotados.
+
+Compatible con Android 7.0 o superior. El modo incógnito requiere Android 9 o superior.
+
 # VireoLumaTV 3.1.7
 
 - El banner del lanzador de Android TV rellena el lienzo de 640 × 360 px con fondo negro opaco para evitar el borde gris alrededor de los márgenes. Los iconos internos y el logotipo de Acerca de conservan su transparencia.
