@@ -243,7 +243,7 @@ val copyDuplicatedAssets = tasks.register<Sync>("copyDuplicatedAssets") {
     into(duplicatedAssetsDir)
     from(rootProject.file("LICENSE.md")) { into("licenses"); rename { "APP-LICENSE.txt" } }
     from(rootProject.file("NOTICE.md")) { into("licenses") }
-    from(rootProject.file("licenses")) { include("Apache-2.0.txt", "MPL-2.0.txt", "GPL-3.0.txt"); into("licenses") }
+    from(rootProject.file("licenses")) { include("Apache-2.0.txt", "MPL-2.0.txt", "GPL-3.0.txt", "rust-crates.txt"); into("licenses") }
 }
 
 android.sourceSets.getByName("main").assets.directories.add(duplicatedAssetsDir.get().asFile.absolutePath)

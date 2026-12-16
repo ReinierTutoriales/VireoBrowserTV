@@ -599,6 +599,7 @@ assets/brand/README.md	PROPIO
 assets/brand/approved-source.png	PROPIO
 assets/brand/logo.svg	ELIMINADO
 scripts/generate-brand-assets.py	PROPIO
+scripts/generate-rust-notices.py	PROPIO
 assets/brand/logo-readme-light.svg	ELIMINADO
 assets/brand/logo-readme-dark.svg	ELIMINADO
 app/src/main/java/com/reiniertutoriales/vireolumatv/activity/main/LocalNetworkPrompt.kt	PROPIO

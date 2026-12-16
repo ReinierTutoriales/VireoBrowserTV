@@ -74,6 +74,7 @@ jobs:
       - name: Validate source inventory and bundled assets
         run: |
           python scripts/check-source-inventory.py
+          python scripts/generate-rust-notices.py --check
           python scripts/generate-brand-assets.py --check
           python scripts/refresh-bundled-filters.py
       - name: Test scripts and WebView policies

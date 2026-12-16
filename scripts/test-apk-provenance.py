@@ -37,12 +37,7 @@ class PackageAuditTest(unittest.TestCase):
         with zipfile.ZipFile(package, 'w') as apk:
             apk.writestr('classes.dex', dex_with_class(class_name))
             for path in audit.PACKAGED_SOURCES:
-                license_sources = {
-                    'licenses/APP-LICENSE.txt': 'LICENSE.md',
-                    'licenses/NOTICE.md': 'NOTICE.md',
-                    'licenses/GPL-3.0.txt': 'licenses/GPL-3.0.txt',
-                }
-                source = (root / license_sources[path] if path in license_sources
+                source = (root / audit.GENERATED_SOURCES[path] if path in audit.GENERATED_SOURCES
                           else root / 'app/src/main/assets' / path)
                 source.parent.mkdir(parents=True, exist_ok=True)
                 if source != root / 'LICENSE.md': source.write_bytes(b'reviewed source')
