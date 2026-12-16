@@ -9,6 +9,9 @@ import java.util.zip.GZIPOutputStream
 import java.util.concurrent.atomic.AtomicInteger
 
 class AdblockListDownloaderTest {
+    private fun download(urls: List<String>, requiresAdblockHeader: Boolean): String =
+        (AdblockListDownloader.fetch(urls, requiresAdblockHeader, null) as AdblockListDownloader.Result.Downloaded).text
+
     @Test fun aPartialListCannotReplaceTheCompleteMirror() {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         val partial = "[Adblock Plus 2.0]\n" + (1..120).joinToString("\n") { "||ads$it.test^" }
@@ -27,9 +30,9 @@ class AdblockListDownloaderTest {
         server.start()
         try {
             val base = "http://127.0.0.1:${server.address.port}"
-            assertEquals(complete, AdblockListDownloader.download(listOf("$base/partial", "$base/complete"), true))
+            assertEquals(complete, download(listOf("$base/partial", "$base/complete"), true))
             assertThrows(java.io.IOException::class.java) {
-                AdblockListDownloader.download(listOf("$base/partial"), true)
+                download(listOf("$base/partial"), true)
             }
         } finally { server.stop(0) }
     }
@@ -45,7 +48,7 @@ class AdblockListDownloaderTest {
         try {
             val url = "http://127.0.0.1:${server.address.port}/redirect"
             val error = assertThrows(java.io.IOException::class.java) {
-                AdblockListDownloader.download(listOf(url), true)
+                download(listOf(url), true)
             }
             assertTrue(error.message!!.contains("No usable filter list endpoint"))
         } finally { server.stop(0) }
@@ -53,7 +56,7 @@ class AdblockListDownloaderTest {
 
     @Test fun externalCleartextFilterEndpointsAreRejected() {
         assertThrows(java.io.IOException::class.java) {
-            AdblockListDownloader.download(listOf("http://example.test/list.txt"), true)
+            download(listOf("http://example.test/list.txt"), true)
         }
     }
 
@@ -70,7 +73,7 @@ class AdblockListDownloaderTest {
         val previous = System.clearProperty(AdblockListDownloader.TEST_LOOPBACK_PROPERTY)
         try {
             assertThrows(java.io.IOException::class.java) {
-                AdblockListDownloader.download(listOf("http://127.0.0.1:${server.address.port}/list"), true)
+                download(listOf("http://127.0.0.1:${server.address.port}/list"), true)
             }
             assertEquals(0, calls.get())
         } finally {
@@ -102,7 +105,7 @@ class AdblockListDownloaderTest {
         try {
             val base = "http://127.0.0.1:${server.address.port}"
             repeat(2) {
-                assertEquals(rules, AdblockListDownloader.download(listOf("$base/primary", "$base/mirror"), true))
+                assertEquals(rules, download(listOf("$base/primary", "$base/mirror"), true))
                 rejectPrimary = false
             }
             assertEquals(2, primaryCalls.get())
@@ -154,7 +157,7 @@ class AdblockListDownloaderTest {
         server.start()
         try {
             val url = "http://127.0.0.1:${server.address.port}/gzip"
-            assertEquals(rules, AdblockListDownloader.download(listOf(url), true))
+            assertEquals(rules, download(listOf(url), true))
         } finally { server.stop(0) }
     }
 
@@ -177,7 +180,7 @@ class AdblockListDownloaderTest {
         server.start()
         try {
             val base = "http://127.0.0.1:${server.address.port}"
-            assertEquals(rules, AdblockListDownloader.download(listOf("$base/oversized", "$base/mirror"), true))
+            assertEquals(rules, download(listOf("$base/oversized", "$base/mirror"), true))
         } finally { server.stop(0) }
     }
 
@@ -198,7 +201,7 @@ class AdblockListDownloaderTest {
         server.start()
         try {
             val base = "http://127.0.0.1:${server.address.port}"
-            assertEquals(rules, AdblockListDownloader.download(listOf("$base/unsupported", "$base/mirror"), true))
+            assertEquals(rules, download(listOf("$base/unsupported", "$base/mirror"), true))
         } finally { server.stop(0) }
     }
 

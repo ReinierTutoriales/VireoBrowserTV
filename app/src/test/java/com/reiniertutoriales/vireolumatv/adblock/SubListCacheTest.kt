@@ -54,6 +54,19 @@ class SubListCacheTest {
         assertTrue(composed.contains("||a.test^"))
     }
 
+    @Test fun composedBudgetRejectsASubListBeforeRewritingItsValidators() {
+        val old = "||a.test^\n"
+        store().refresh(main, base) { url, _ -> downloaded(url, old) }
+        val file = File(folder.root, "$prefix.inc.sub.txt")
+        assertThrows(IOException::class.java) {
+            store().refresh(main, base, main.length + 1 + old.length) { url, _ ->
+                downloaded(url, "||longer.test^\n", "\"v2\"")
+            }
+        }
+        assertEquals(old, file.readText())
+        assertEquals("\"v1\"", File(file.path + ".meta").readLines()[1])
+    }
+
     @Test fun nestedIncludesStopAtTheDepthLimit() {
         val texts = mapOf(
             "a.txt" to "!#include b.txt\n||a.test^\n",

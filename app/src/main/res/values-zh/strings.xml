@@ -25,6 +25,7 @@
     <string name="nav_reload">重新加载</string>
     <string name="nav_home">主页</string>
     <string name="nav_menu">菜单</string>
+    <string name="blocker_reload_document">重新加载网页以将更改应用到页面元素和脚本。重新加载可能会中断播放。</string>
     <string name="blocker_toggle">广告拦截</string>
     <string name="tabs_new">新标签页</string>
     <string name="tabs_title">标签页</string>

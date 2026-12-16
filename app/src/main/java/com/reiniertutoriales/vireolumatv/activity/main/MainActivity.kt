@@ -34,7 +34,9 @@ import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.webkit.WebViewCompat
 import com.reiniertutoriales.vireolumatv.AppContext
 import com.reiniertutoriales.vireolumatv.R
@@ -155,6 +157,14 @@ open class MainActivity : ComponentActivity() {
         browserSettings = ScreenModels.get(BrowserSettings::class, this)
         adBlocker = ScreenModels.get(AdBlocker::class, this)
         val filters = adBlocker
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                while (isActive) {
+                    delay(15 * 60_000L)
+                    filters.updateIfDue()
+                }
+            }
+        }
         WebViewPageEngine.pageFiltersProvider = { url -> filters.pageFilters(url) }
         WebViewPageEngine.hiddenSelectorsProvider = { url, classes, ids -> filters.hiddenSelectors(url, classes, ids) }
         tabStore = ScreenModels.get(TabStore::class, this)
@@ -937,12 +947,21 @@ open class MainActivity : ComponentActivity() {
             .show()
     }
 
-    /** Applies a change of the ad blocking setting to the shown tab. */
+    /** Network decisions change now; an open page needs a reload to reset document scripts. */
     fun refreshAdblockSettings() {
-        tabStore.currentTab.value?.let { tab ->
-            tab.engine.setAdBlocking(tab.adblock ?: config.adBlockEnabled)
-            onPageViewChanged(tab)
-        }
+        val tab = tabStore.currentTab.value ?: return
+        if (tab.adblock != null) return
+        tab.engine.setAdBlocking(config.adBlockEnabled)
+        onPageViewChanged(tab)
+        if (nativeHome?.isVisible == true || !tab.url.startsWith("http://") && !tab.url.startsWith("https://")) return
+        TvDialog.Builder(this)
+            .setTitle(R.string.blocker_toggle)
+            .setMessage(R.string.blocker_reload_document)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.nav_reload) { _, _ ->
+                if (tabStore.currentTab.value === tab) refresh()
+            }
+            .show()
     }
 
     /** Flips ad blocking for the shown tab only and reloads it; the lists load if this needs them. */

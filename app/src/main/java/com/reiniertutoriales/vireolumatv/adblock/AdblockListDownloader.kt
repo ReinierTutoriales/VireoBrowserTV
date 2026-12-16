@@ -8,7 +8,6 @@ import java.util.zip.GZIPInputStream
 
 /** A rejected primary must not disable blocking when a verified list mirror is available. */
 internal object AdblockListDownloader {
-    private const val MAX_TEXT_CHARS = 8 * 1024 * 1024
 
     /** HTTP cache validators of the copy saved on disk, sent only to the URL that produced it. */
     data class Validators(val url: String, val etag: String?, val lastModified: String?)
@@ -18,13 +17,6 @@ internal object AdblockListDownloader {
         class Downloaded(val text: String, val validators: Validators?, val url: String) : Result()
         /** HTTP 304: the saved copy is still the current list. */
         object NotModified : Result()
-    }
-
-    fun download(urls: List<String>, requiresAdblockHeader: Boolean): String {
-        return when (val result = fetch(urls, requiresAdblockHeader, null)) {
-            is Result.Downloaded -> result.text
-            Result.NotModified -> throw IOException("Unexpected HTTP 304 without validators")
-        }
     }
 
     /** Disallow cross-protocol redirects and redirects to cleartext from HTTPS sources. */
@@ -77,7 +69,7 @@ internal object AdblockListDownloader {
                         else -> throw IOException("Unsupported filter list encoding: $encoding")
                     }
                     val text = BoundedReader(textStream.bufferedReader(Charsets.UTF_8),
-                        MAX_TEXT_CHARS).use { it.readText() }
+                        AdblockCache.MAX_LIST_CHARS).use { it.readText() }
                     if (!AdblockFilterListValidator.isValid(text, requiresAdblockHeader)) {
                         throw IOException("Server did not return a valid filter list")
                     }

@@ -5,7 +5,7 @@ import org.junit.Test
 
 class FilterListPreprocessorTest {
     @Test fun popupRulesBecomeDocumentRulesForTheSeparateEngine() {
-        val result = FilterListPreprocessor.extract("""
+        val result = StringBuilder().also { FilterListPreprocessor.appendPopupRules("""
             [Adblock Plus 2.0]
             ! comment ${'$'}popup
             ||popads.test^${'$'}popup
@@ -22,7 +22,7 @@ class FilterListPreprocessorTest {
             @@/regex${'$'}popup/
             /^https?:\/\/([a-z0-9]+\.)?evil\.test\/.*${'$'}/${'$'}popup,domain=foo.test
             @@/^https?:\/\/ok\.evil\.test\/.*${'$'}/${'$'}popup,domain=foo.test
-        """.trimIndent())
+        """.trimIndent(), it) }.toString()
         assertEquals(listOf(
             "||popads.test^${'$'}document",
             "||pop.test^${'$'}document,third-party",
@@ -33,7 +33,7 @@ class FilterListPreprocessorTest {
             "||network.test/#anchor${'$'}document",
             "/^https?:\\/\\/([a-z0-9]+\\.)?evil\\.test\\/.*${'$'}/${'$'}document,domain=foo.test",
             "@@/^https?:\\/\\/ok\\.evil\\.test\\/.*${'$'}/${'$'}document,domain=foo.test",
-        ), result.popupRules.lines().filter { it.isNotEmpty() })
+        ), result.lines().filter { it.isNotEmpty() })
         val combined = StringBuilder()
         FilterListPreprocessor.appendPopupRules("||one.test^\$popup", combined)
         FilterListPreprocessor.appendPopupRules("||two.test^\$popunder,3p", combined)

@@ -25,6 +25,7 @@
     <string name="nav_reload">Tải lại</string>
     <string name="nav_home">Trang chủ</string>
     <string name="nav_menu">Menu</string>
+    <string name="blocker_reload_document">Tải lại trang để áp dụng thay đổi cho các thành phần và tập lệnh. Việc tải lại có thể làm gián đoạn phát video.</string>
     <string name="blocker_toggle">Chặn quảng cáo</string>
     <string name="tabs_new">Thẻ mới</string>
     <string name="tabs_title">Thẻ</string>

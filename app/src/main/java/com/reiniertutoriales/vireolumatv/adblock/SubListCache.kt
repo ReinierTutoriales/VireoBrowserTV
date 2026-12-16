@@ -20,12 +20,15 @@ internal class SubListCache(private val dir: File, private val prefix: String) {
     fun refresh(
         main: String,
         base: String,
+        maxChars: Int = AdblockCache.MAX_LIST_CHARS,
         fetch: (String, AdblockListDownloader.Validators?) -> AdblockListDownloader.Result
     ): String {
+        if (main.length > maxChars) throw IOException("Main filter list exceeds the remaining budget")
         val text = FilterListPreprocessor.applyDirectives(main)
-        val out = StringBuilder(text.length * 2).append(text)
+        if (text.length > maxChars) throw IOException("Expanded filter list exceeds the remaining budget")
+        val out = StringBuilder(text)
         val kept = HashSet<String>()
-        expand(text, 0, base, fetch, out, kept)
+        expand(text, 0, base, fetch, out, kept, maxChars)
         pruneUnused(kept)
         return out.toString()
     }
@@ -36,28 +39,34 @@ internal class SubListCache(private val dir: File, private val prefix: String) {
         base: String,
         fetch: (String, AdblockListDownloader.Validators?) -> AdblockListDownloader.Result,
         out: StringBuilder,
-        kept: MutableSet<String>
+        kept: MutableSet<String>,
+        maxChars: Int
     ) {
         for (name in FilterListPreprocessor.includes(text)) {
             if (depth >= MAX_DEPTH || !kept.add(name)) continue
-            val body = fetchOne(name, base, fetch)
+            val remaining = maxChars - out.length - 1
+            if (remaining < 1) throw IOException("Composed filter list exceeds the remaining budget")
+            val body = fetchOne(name, base, fetch, remaining)
             out.append('\n').append(body)
-            expand(body, depth + 1, base, fetch, out, kept)
+            expand(body, depth + 1, base, fetch, out, kept, maxChars)
         }
     }
 
     private fun fetchOne(
         name: String,
         base: String,
-        fetch: (String, AdblockListDownloader.Validators?) -> AdblockListDownloader.Result
+        fetch: (String, AdblockListDownloader.Validators?) -> AdblockListDownloader.Result,
+        remaining: Int
     ): String {
-        val saved = readText(name)
+        val saved = readText(name, remaining)
         val validators = if (saved != null) readValidators(validatorsFile(name)) else null
         return when (val result = fetch(base + name, validators)) {
             AdblockListDownloader.Result.NotModified ->
                 saved ?: throw IOException("Sub-list not modified without a saved copy: $name")
             is AdblockListDownloader.Result.Downloaded -> {
+                if (result.text.length > remaining) throw IOException("Sub-list exceeds the remaining budget")
                 val text = FilterListPreprocessor.applyDirectives(result.text)
+                if (text.length > remaining) throw IOException("Expanded sub-list exceeds the remaining budget")
                 // Same content: only the validators move on, the saved text stays as it is.
                 val written = text == saved || AdblockCache.writeText(textFile(name), text)
                 writeValidators(validatorsFile(name), if (written) result.validators else null)
@@ -77,11 +86,11 @@ internal class SubListCache(private val dir: File, private val prefix: String) {
 
     private fun validatorsFile(name: String) = File(textFile(name).path + ".meta")
 
-    private fun readText(name: String): String? {
+    private fun readText(name: String, remaining: Int): String? {
         val file = textFile(name)
         if (!file.exists()) return null
         return try {
-            BoundedReader(file.bufferedReader(), MAX_TEXT_CHARS).use { it.readText() }
+            BoundedReader(file.bufferedReader(), remaining).use { it.readText() }
         } catch (e: Exception) {
             null
         }
@@ -89,7 +98,6 @@ internal class SubListCache(private val dir: File, private val prefix: String) {
 
     private companion object {
         const val MAX_DEPTH = 3
-        const val MAX_TEXT_CHARS = 8 * 1024 * 1024
         val UNSAFE_NAME_CHARS = Regex("[^A-Za-z0-9._-]")
     }
 }

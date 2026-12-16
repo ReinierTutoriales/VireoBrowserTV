@@ -25,6 +25,7 @@
     <string name="nav_reload">Ricarica</string>
     <string name="nav_home">Home</string>
     <string name="nav_menu">Menu</string>
+    <string name="blocker_reload_document">Ricarica la pagina per applicare la modifica agli elementi e agli script. La riproduzione potrebbe interrompersi.</string>
     <string name="blocker_toggle">Blocco annunci</string>
     <string name="tabs_new">Nuova scheda</string>
     <string name="tabs_title">Scheda</string>

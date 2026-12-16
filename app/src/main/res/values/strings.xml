@@ -28,6 +28,7 @@
     <string name="nav_reload">Reload</string>
     <string name="nav_home">Home</string>
     <string name="nav_menu">Menu</string>
+    <string name="blocker_reload_document">Reload this page to apply the change to page elements and scripts. Reloading may interrupt playback.</string>
     <string name="blocker_toggle">Ad blocking</string>
     <string name="tabs_new">New tab</string>
     <string name="tabs_title">Tab</string>

@@ -25,6 +25,7 @@
     <string name="nav_reload">Odśwież</string>
     <string name="nav_home">Strona główna</string>
     <string name="nav_menu">Menu</string>
+    <string name="blocker_reload_document">Odśwież stronę, aby zastosować zmianę do jej elementów i skryptów. Może to przerwać odtwarzanie.</string>
     <string name="blocker_toggle">Blokowanie reklam</string>
     <string name="tabs_new">Nowa karta</string>
     <string name="tabs_title">Karta</string>

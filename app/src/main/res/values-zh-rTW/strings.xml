@@ -25,6 +25,7 @@
     <string name="nav_reload">重新載入</string>
     <string name="nav_home">首頁</string>
     <string name="nav_menu">選單</string>
+    <string name="blocker_reload_document">重新載入網頁以將變更套用至頁面元素和指令碼。重新載入可能會中斷播放。</string>
     <string name="blocker_toggle">廣告封鎖</string>
     <string name="tabs_new">新分頁</string>
     <string name="tabs_title">分頁</string>

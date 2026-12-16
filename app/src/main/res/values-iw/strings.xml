@@ -25,6 +25,7 @@
     <string name="nav_reload">רענון</string>
     <string name="nav_home">דף הבית</string>
     <string name="nav_menu">תפריט</string>
+    <string name="blocker_reload_document">כדי להחיל את השינוי על רכיבי הדף והסקריפטים, יש לטעון את הדף מחדש. הטעינה מחדש עלולה להפריע להפעלה.</string>
     <string name="blocker_toggle">חסימת פרסומות</string>
     <string name="tabs_new">כרטיסייה חדשה</string>
     <string name="tabs_title">כרטיסייה</string>

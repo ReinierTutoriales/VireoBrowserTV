@@ -11,8 +11,6 @@ package com.reiniertutoriales.vireolumatv.adblock
  *   `$document` and compiled into a separate small engine that only screens new windows.
  */
 object FilterListPreprocessor {
-    class Result(val popupRules: String)
-
     /** Environment of an Android WebView browser for uBO `!#if` expressions. */
     private val environment = mapOf(
         "env_chromium" to true,
@@ -29,12 +27,6 @@ object FilterListPreprocessor {
         "false" to false,
         "true" to true
     )
-
-    fun extract(text: String): Result {
-        val popup = StringBuilder()
-        appendPopupRules(text, popup)
-        return Result(popup.toString())
-    }
 
     internal fun appendPopupRules(text: String, out: StringBuilder) {
         forEachLine(text) { line ->

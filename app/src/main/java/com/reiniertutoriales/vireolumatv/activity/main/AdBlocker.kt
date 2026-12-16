@@ -42,9 +42,9 @@ class AdBlocker @JvmOverloads constructor(
     companion object {
         const val TAG: String = "AdBlocker"
 
-        // uBlock "Quick fixes" expire in 8 hours, the others in 4-5 days. With conditional
-        // requests an unchanged list costs one HTTP 304, and adblock-rust recompiles in about a second.
         const val BLOCK_LIST_REFRESH_MINUTES = 60 * 24
+        private const val QUICK_REFRESH_MS = 8 * 60 * 60_000L
+        private const val QUICK_LIST = "adblock_list_ubo_quick-fixes.txt"
         // Some lists failed or could not be cached: retry the same day, not the next one.
         private const val PARTIAL_UPDATE_RETRY_MINUTES = 60 * 6
         // No server reached (TV started before Wi-Fi, DNS down): retry soon. Regaining the network
@@ -80,17 +80,19 @@ class AdBlocker @JvmOverloads constructor(
         DOWNLOAD,
         /** HTTP 304: the server confirmed the saved copy is current. */
         NOT_MODIFIED,
+        NOT_REQUESTED,
         CACHE
     }
 
     private data class ResolvedFilterList(
         val filterList: FilterList,
         val content: String,
-        val source: FilterListSource
+        val source: FilterListSource,
+        val persisted: Boolean = true
     )
 
     private data class DecisionKey(val url: String, val type: String?, val baseHost: String, val method: String)
-    private class InstalledClient(val blocker: ContentBlocker, val source: String) {
+    private class InstalledClient(val blocker: ContentBlocker, val source: String, val generation: String?) {
         val lock = Any()
         // A broken native matcher can fail for every resource on a busy page.
         val failureLogged = AtomicBoolean(false)
@@ -112,20 +114,20 @@ class AdBlocker @JvmOverloads constructor(
     // Installs from the IO loader and onClear() on Main: nothing may be installed after clearing.
     private val installLock = Any()
     @Volatile private var cleared = false
-    private fun installClient(value: ContentBlocker, source: String) = synchronized(installLock) {
+    private fun installClient(value: ContentBlocker, source: String, generation: String?) = synchronized(installLock) {
         val current = installedClient
         if (cleared) {
             if (current?.blocker !== value) value.release()
             return@synchronized
         }
         if (current == null || current.blocker !== value || current.source != source) {
-            installedClient = InstalledClient(value, source)
+            installedClient = InstalledClient(value, source, generation)
             // Native rules are freed once in-flight checks on them have finished.
             if (current != null && current.blocker !== value) current.blocker.release()
         }
     }
     /** `$popup` rules, compiled into their own small engine (no popup request type exists). */
-    private class Auxiliary(val source: String, val popup: ContentBlocker?) {
+    private class Auxiliary(val source: String, val popup: ContentBlocker?, val generation: String?) {
         val lock = Any()
     }
     @Volatile private var auxiliary: Auxiliary? = null
@@ -162,33 +164,50 @@ class AdBlocker @JvmOverloads constructor(
     fun updateIfDue(networkRestored: Boolean = false) {
         if (listLoading.value) return
         val retryNow = networkRestored && lastAttemptUnreachable
-        if (retryNow || isUpdateDue(System.currentTimeMillis())) loadBlockList(retryNow)
+        val now = System.currentTimeMillis()
+        if (retryNow || isFullUpdateDue(now) || isQuickUpdateDue(now)) loadBlockList(retryNow)
     }
 
-    private fun isUpdateDue(now: Long): Boolean {
+    private fun isFullUpdateDue(now: Long): Boolean {
         val retryAt = config.blockListRetryAt
+        val last = config.blockListUpdatedAt
         return if (retryAt != 0L) now >= retryAt
-        else now >= config.blockListUpdatedAt + BLOCK_LIST_REFRESH_MINUTES * 60_000L
+        else now < last || now - last >= BLOCK_LIST_REFRESH_MINUTES * 60_000L
+    }
+
+    private fun isQuickUpdateDue(now: Long): Boolean {
+        val last = config.blockQuickCheckedAt
+        return config.blockListRetryAt == 0L && config.blockListUrl.value == Config.DEFAULT_ADBLOCK_LIST_URL &&
+            (last == 0L || now < last || now - last >= QUICK_REFRESH_MS)
     }
 
     fun loadBlockList(forceReload: Boolean): Job = workScope.launch {
         if (listLoading.value) return@launch
         val configuredUrl = config.blockListUrl.value
         val now = System.currentTimeMillis()
-        val needUpdate = forceReload || isUpdateDue(now)
+        val fullUpdate = forceReload || isFullUpdateDue(now)
+        val quickDue = !fullUpdate && isQuickUpdateDue(now)
+        val needUpdate = fullUpdate || quickDue
         listLoading.value = true
         var loadedClient: ContentBlocker? = null
+        var loadedGeneration: String? = null
         var downloadAttempted = false
         var updated = false
         var partialUpdate = false
         var reachedServer = false
+        var quickOnly = false
+        var quickReachedServer = false
         var unavailable: List<String> = emptyList()
         try {
             withContext(Dispatchers.IO) ioContext@ {
                 val filesDir = VireoLumaTVApp.instance.filesDir
                 val cachedList = AdblockCache.fileFor(filesDir, engine, configuredUrl)
                 val filterLists = getConfiguredFilterLists(configuredUrl)
-                loadedClient = restoreLocalRules(configuredUrl, filterLists, filesDir, cachedList)
+                restoreLocalRules(configuredUrl, filterLists, filesDir, cachedList)
+                installedClient?.takeIf { it.source == configuredUrl }?.let {
+                    loadedClient = it.blocker
+                    loadedGeneration = it.generation
+                }
                 initialRulesReady.complete(Unit)
                 if (!needUpdate && loadedClient != null) {
                     Log.i(TAG, "Loaded cached adblock list")
@@ -197,8 +216,14 @@ class AdBlocker @JvmOverloads constructor(
                 if (!needUpdate && hasCurrentClient(configuredUrl)) return@ioContext
                 downloadAttempted = true
                 try {
-                    val resolvedLists = resolveFilterLists(filterLists)
-                    reachedServer = resolvedLists.any { it.source != FilterListSource.CACHE }
+                    quickOnly = quickDue && hasCurrentClient(configuredUrl) &&
+                        filterLists.all { File(filesDir, it.cacheFileName).isFile }
+                    val resolvedLists = resolveFilterLists(filterLists, quickOnly)
+                    val verifiedOnline = resolvedLists.filter {
+                        it.source == FilterListSource.DOWNLOAD || it.source == FilterListSource.NOT_MODIFIED
+                    }
+                    reachedServer = verifiedOnline.isNotEmpty()
+                    quickReachedServer = verifiedOnline.any { it.filterList.cacheFileName == QUICK_LIST }
                     val missingLists = resolvedLists.size < filterLists.size
                     val usedCacheFallback = resolvedLists.any { it.source == FilterListSource.CACHE }
                     unavailable = filterLists.filter { list ->
@@ -213,38 +238,31 @@ class AdBlocker @JvmOverloads constructor(
                     if (resolvedLists.isEmpty()) {
                         Log.w(TAG, "No usable adblock filter list text available")
                     } else {
-                        // Nothing new (HTTP 304 or failed downloads): keep the compiled rules.
-                        if (resolvedLists.none { it.source == FilterListSource.DOWNLOAD }) {
-                            val cachedClient = loadedClient ?: if (hasCurrentClient(configuredUrl)) null else deserializeCachedList(cachedList)
-                            if (cachedClient != null || hasCurrentClient(configuredUrl)) {
-                                loadedClient = cachedClient
-                                updated = true
-                                partialUpdate = missingLists || usedCacheFallback
-                                if (!hasAuxiliary(configuredUrl)) {
-                                    buildAuxiliary(configuredUrl, resolvedLists.map { it.content })
-                                }
-                                Log.i(TAG, "Adblock lists unchanged. Not modified: " +
-                                        "${resolvedLists.namesFrom(FilterListSource.NOT_MODIFIED)}; " +
-                                        "cached: ${resolvedLists.namesFrom(FilterListSource.CACHE)}")
-                                return@ioContext
-                            }
-                            Log.w(TAG, "Serialized adblock list unavailable; compiling saved filter list text")
+                        val texts = resolvedLists.map { it.content }
+                        val trusted = resolvedLists.map { it.filterList.isTrusted }
+                        val generation = AdblockCache.generation(texts, trusted)
+                        val active = installedClient?.takeIf {
+                            it.source == configuredUrl && it.generation == generation
                         }
-                        val freshClient = engine.compile(filterTexts(resolvedLists), resolvedLists.map { it.filterList.isTrusted })
+                        val freshClient = active?.blocker ?: engine.compile(texts, trusted)
                         if (freshClient != null) {
-                            val cacheWritten = AdblockCache.write(cachedList, freshClient)
+                            loadedClient = freshClient
+                            loadedGeneration = generation
+                            val cacheWritten = AdblockCache.readGeneration(cachedList) == generation ||
+                                AdblockCache.writeGeneration(cachedList, generation) {
+                                    AdblockCache.write(cachedList, freshClient)
+                                }
                             if (!cacheWritten) Log.w(TAG, "Compiled rules active but cache write failed; will retry")
                             else deleteLegacyCaches(filterLists)
-                            loadedClient = freshClient
+                            val popupReady = auxiliary?.let { it.source == configuredUrl && it.generation == generation } == true ||
+                                buildAuxiliary(configuredUrl, texts, generation)
                             updated = true
-                            partialUpdate = !cacheWritten || missingLists || usedCacheFallback
-                            buildAuxiliary(configuredUrl, resolvedLists.map { it.content })
-                            Log.i(
-                                TAG,
-                                "Compiled adblock lists. Downloaded: ${resolvedLists.namesFrom(FilterListSource.DOWNLOAD)}; " +
-                                        "not modified: ${resolvedLists.namesFrom(FilterListSource.NOT_MODIFIED)}; " +
-                                        "cached: ${resolvedLists.namesFrom(FilterListSource.CACHE)}"
-                            )
+                            partialUpdate = !cacheWritten || !popupReady || missingLists ||
+                                usedCacheFallback || resolvedLists.any { !it.persisted }
+                            Log.i(TAG, "Adblock rules ready. Downloaded: " +
+                                "${resolvedLists.namesFrom(FilterListSource.DOWNLOAD)}; not modified: " +
+                                "${resolvedLists.namesFrom(FilterListSource.NOT_MODIFIED)}; cached: " +
+                                resolvedLists.namesFrom(FilterListSource.CACHE))
                             return@ioContext
                         }
                         Log.w(TAG, "Adblock engine rejected filter lists: ${resolvedLists.joinToString { it.filterList.name }}")
@@ -255,7 +273,10 @@ class AdBlocker @JvmOverloads constructor(
                     Log.w(TAG, "Can not prepare adblock filter lists", e)
                 }
                 //update failed: keep blocking with the last serialized list that worked
-                loadedClient = loadedClient ?: if (hasCurrentClient(configuredUrl)) null else deserializeCachedList(cachedList)
+                if (loadedClient == null && !hasCurrentClient(configuredUrl)) {
+                    loadedClient = deserializeCachedList(cachedList)
+                    loadedGeneration = AdblockCache.readGeneration(cachedList)
+                }
                 if (loadedClient != null) {
                     Log.i(TAG, "Using cached adblock list after update failure")
                 } else if (hasCurrentClient()) {
@@ -268,10 +289,11 @@ class AdBlocker @JvmOverloads constructor(
             if (config.blockListUrl.value != configuredUrl) return@launch
             //if nothing could be loaded keep the current client (if any) instead of replacing it with an empty one
             loadedClient?.let {
-                installClient(it, configuredUrl)
+                installClient(it, configuredUrl, loadedGeneration)
             }
             // HTTP 304 is a successful check: the saved copy is the current list.
-            if (updated && reachedServer) config.blockListUpdatedAt = now
+            if (updated && reachedServer && !quickOnly) config.blockListUpdatedAt = now
+            if (updated && quickReachedServer) config.blockQuickCheckedAt = now
             if (downloadAttempted) {
                 lastAttemptUnreachable = !reachedServer
                 config.blockListRetryAt = when {
@@ -306,66 +328,62 @@ class AdBlocker @JvmOverloads constructor(
         filterLists: List<FilterList>,
         filesDir: File,
         cachedList: File
-    ): ContentBlocker? {
-        var loadedClient: ContentBlocker? = null
-        // The same text serves network and popup recovery; do not read/decompress it twice.
-        val savedLists by lazy {
-            filterLists.mapNotNull { list ->
-                val file = File(filesDir, list.cacheFileName)
-                val text = readCachedFilterList(list, file) ?: if (configuredUrl == Config.DEFAULT_ADBLOCK_LIST_URL) {
-                    try {
-                        bundledList(list.cacheFileName)?.takeIf { isValidFilterList(list, it) }?.also {
-                            AdblockCache.writeText(file, it)
-                        }
-                    } catch (error: Exception) {
-                        Log.w(TAG, "Can not read bundled filters: ${list.name}", error)
-                        null
-                    }
-                } else null
-                text?.let { list to it }
-            }
-        }
-        val savedTexts by lazy { savedLists.map { it.second } }
-        // Protect initial page requests while expired lists download in the background.
-        // A refresh of an already active blocker does not allocate another cached native client.
+    ) {
         if (!hasCurrentClient(configuredUrl)) {
-            loadedClient = deserializeCachedList(cachedList)
-            loadedClient?.let { cached ->
+            val cached = deserializeCachedList(cachedList)
+            if (cached != null) {
                 if (config.blockListUrl.value == configuredUrl) {
-                    installClient(cached, configuredUrl)
-                }
+                    installClient(cached, configuredUrl, AdblockCache.readGeneration(cachedList))
+                } else cached.release()
             }
         }
-        // An engine upgrade can invalidate the binary cache. Recover from saved text
-        // before waiting on any server, so existing rules protect the initial page.
-        if (!hasCurrentClient(configuredUrl)) {
-            val saved = savedTexts
-            if (saved.isNotEmpty()) {
-                require(saved.sumOf { it.length.toLong() } <= 16L * 1024 * 1024)
-                loadedClient = try {
-                    engine.compile(saved, savedLists.map { it.first.isTrusted })
-                } catch (error: CancellationException) {
-                    throw error
+        val needsClient = !hasCurrentClient(configuredUrl)
+        val needsPopup = !hasAuxiliary(configuredUrl) && restoreAuxiliary(configuredUrl) == null
+        if (!needsClient && !needsPopup) return
+
+        // Decode local sources only when a compiled engine was unavailable.
+        var remaining = AdblockCache.MAX_GENERATION_CHARS
+        val saved = filterLists.mapNotNull { list ->
+            val file = File(filesDir, list.cacheFileName)
+            val text = readCachedFilterList(list, file, remaining) ?: if (configuredUrl == Config.DEFAULT_ADBLOCK_LIST_URL) {
+                try {
+                    bundledList(list.cacheFileName)?.takeIf { it.length <= remaining && isValidFilterList(list, it) }?.also {
+                        AdblockCache.writeText(file, it)
+                    }
                 } catch (error: Exception) {
-                    Log.w(TAG, "Local filter compilation failed; trying the normal update", error)
+                    Log.w(TAG, "Can not read bundled filters: ${list.name}", error)
                     null
                 }
-                loadedClient?.let { recovered ->
-                    if (config.blockListUrl.value == configuredUrl) {
-                        installClient(recovered, configuredUrl)
-                        AdblockCache.write(cachedList, recovered)
-                    }
+            } else null
+            text?.also { remaining -= it.length }?.let { list to it }
+        }
+        if (saved.isEmpty() || config.blockListUrl.value != configuredUrl) return
+        val texts = saved.map { it.second }
+        val trusted = saved.map { it.first.isTrusted }
+        val generation = AdblockCache.generation(texts, trusted)
+        if (needsClient) {
+            val recovered = try {
+                engine.compile(texts, trusted)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.w(TAG, "Local filter compilation failed; trying the normal update", error)
+                null
+            }
+            if (recovered != null) {
+                if (config.blockListUrl.value != configuredUrl) {
+                    recovered.release()
+                    return
                 }
+                val stored = AdblockCache.writeGeneration(cachedList, generation) { AdblockCache.write(cachedList, recovered) }
+                if (!stored) Log.w(TAG, "Local rules recovered but cache was not saved")
+                installClient(recovered, configuredUrl, generation)
             }
         }
-        // Popup and element hiding rules: from their own caches, or once from the saved list text.
-        if (!hasAuxiliary(configuredUrl)) {
-            restoreAuxiliary(configuredUrl) ?: run {
-                val texts = savedTexts
-                if (texts.isNotEmpty()) buildAuxiliary(configuredUrl, texts)
-            }
+        // Never install popup rules from newly downloaded text while an older main engine is active.
+        if (needsPopup && installedClient?.let { it.source == configuredUrl && it.generation == generation } == true) {
+            buildAuxiliary(configuredUrl, texts, generation)
         }
-        return loadedClient
     }
 
     private fun getConfiguredFilterLists(configuredUrl: String): List<FilterList> {
@@ -421,16 +439,23 @@ class AdBlocker @JvmOverloads constructor(
     internal var fetchList: (List<String>, Boolean, AdblockListDownloader.Validators?) -> AdblockListDownloader.Result =
         AdblockListDownloader::fetch
 
-    private fun resolveFilterLists(filterLists: List<FilterList>): List<ResolvedFilterList> {
+    private fun resolveFilterLists(filterLists: List<FilterList>, quickOnly: Boolean): List<ResolvedFilterList> {
+        var remaining = AdblockCache.MAX_GENERATION_CHARS
         return filterLists.mapNotNull { filterList ->
+            val budget = minOf(AdblockCache.MAX_LIST_CHARS, remaining)
             val cacheFile = File(VireoLumaTVApp.instance.filesDir, filterList.cacheFileName)
             val validatorsFile = File(cacheFile.path + ".meta")
             val mainFile = mainFileFor(cacheFile)
+            if (quickOnly && filterList.cacheFileName != QUICK_LIST) {
+                val saved = readCachedFilterList(filterList, cacheFile, budget) ?: return@mapNotNull null
+                remaining -= saved.length
+                return@mapNotNull ResolvedFilterList(filterList, saved, FilterListSource.NOT_REQUESTED)
+            }
             var previous: String? = null
-            try {
+            val resolved = try {
                 Log.i(TAG, "Downloading adblock list: ${filterList.name}")
                 // The last complete generation (composed text). It stays in place until a new one is saved.
-                previous = readCachedFilterList(filterList, cacheFile)
+                previous = readCachedFilterList(filterList, cacheFile, budget)
                 // Validators are only sent together with the un-composed main text they describe.
                 val savedValidators = readValidators(validatorsFile)
                 val savedMain = if (previous != null && savedValidators != null) readCachedFilterList(filterList, mainFile) else null
@@ -440,13 +465,13 @@ class AdBlocker @JvmOverloads constructor(
                     AdblockListDownloader.Result.NotModified -> {
                         // The main list is current; its sub-lists are still checked against their own validators.
                         val main = checkNotNull(savedMain)
-                        val composed = composeSubLists(filterList, cacheFile, main, checkNotNull(validators).url)
+                        val composed = composeSubLists(filterList, cacheFile, main, checkNotNull(validators).url, budget)
                         Log.i(TAG, "Adblock list not modified: ${filterList.name}")
                         if (composed == previous) {
                             ResolvedFilterList(filterList, composed, FilterListSource.NOT_MODIFIED)
                         } else {
-                            saveGeneration(mainFile, cacheFile, validatorsFile, main, composed, validators)
-                            ResolvedFilterList(filterList, composed, FilterListSource.DOWNLOAD)
+                            val saved = saveGeneration(mainFile, cacheFile, validatorsFile, main, composed, validators)
+                            ResolvedFilterList(filterList, composed, FilterListSource.DOWNLOAD, saved)
                         }
                     }
                     is AdblockListDownloader.Result.Downloaded -> {
@@ -454,19 +479,22 @@ class AdBlocker @JvmOverloads constructor(
                             throw IllegalArgumentException("Invalid adblock list content: ${filterList.name}")
                         }
                         // Sub-lists first: if one fails, the previous generation and its validators stay untouched.
-                        val composed = composeSubLists(filterList, cacheFile, result.text, result.url)
-                        if (!saveGeneration(mainFile, cacheFile, validatorsFile, result.text, composed, result.validators)) {
+                        val composed = composeSubLists(filterList, cacheFile, result.text, result.url, budget)
+                        val saved = saveGeneration(mainFile, cacheFile, validatorsFile, result.text, composed, result.validators)
+                        if (!saved) {
                             Log.w(TAG, "Valid download available, but the list could not be saved: ${filterList.name}")
                         }
                         Log.i(TAG, "Downloaded valid adblock list: ${filterList.name}")
                         // Same rules as the saved generation: validators moved on, the compiled engine is kept.
                         val source = if (composed == previous) FilterListSource.NOT_MODIFIED else FilterListSource.DOWNLOAD
-                        ResolvedFilterList(filterList, composed, source)
+                        ResolvedFilterList(filterList, composed, source, saved)
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Can not download valid adblock list: ${filterList.name}", e)
-                val cachedText = previous ?: readCachedFilterList(filterList, cacheFile)
+                val cachedText = previous ?: readCachedFilterList(filterList, cacheFile, budget)
                 if (cachedText != null) {
                     Log.i(TAG, "Using cached adblock list text: ${filterList.name}")
                     ResolvedFilterList(filterList, cachedText, FilterListSource.CACHE)
@@ -475,6 +503,8 @@ class AdBlocker @JvmOverloads constructor(
                     null
                 }
             }
+            remaining -= resolved?.content?.length ?: 0
+            resolved
         }
     }
 
@@ -482,13 +512,14 @@ class AdBlocker @JvmOverloads constructor(
     private fun mainFileFor(cacheFile: File) = File(cacheFile.path + ".main")
 
     /** uBO lists get their `!#include` sub-lists, each revalidated; other lists have none. */
-    private fun composeSubLists(filterList: FilterList, cacheFile: File, mainText: String, sourceUrl: String): String {
+    private fun composeSubLists(filterList: FilterList, cacheFile: File, mainText: String, sourceUrl: String, budget: Int): String {
+        if (mainText.length > budget) throw java.io.IOException("Filter list exceeds the remaining budget")
         if (filterList.uboTitle == null) return mainText
         val base = sourceUrl.substringBeforeLast('/') + "/"
         val candidateBases = (listOf(sourceUrl, filterList.url) + filterList.mirrors)
             .map { it.substringBeforeLast('/') + "/" }
             .distinct()
-        return SubListCache(cacheFile.parentFile!!, cacheFile.name).refresh(mainText, base) { url, cached ->
+        return SubListCache(cacheFile.parentFile!!, cacheFile.name).refresh(mainText, base, budget) { url, cached ->
             val urls = if (url.startsWith(base)) {
                 val relative = url.removePrefix(base)
                 candidateBases.map { it + relative }
@@ -526,8 +557,9 @@ class AdBlocker @JvmOverloads constructor(
         val popupFile = popupFileFor(source)
         return try {
             when {
-                popupFile.exists() -> engine.deserialize(popupFile)?.let { Auxiliary(source, it) }
-                noPopupMarkerFor(source).exists() -> Auxiliary(source, null)
+                popupFile.exists() -> engine.deserialize(popupFile)?.let { Auxiliary(source, it, AdblockCache.readGeneration(popupFile)) }
+                AdblockCache.readGeneration(noPopupMarkerFor(source)) != null ->
+                    Auxiliary(source, null, AdblockCache.readGeneration(noPopupMarkerFor(source)))
                 else -> null
             }?.also { installAuxiliary(it) }
         } catch (e: Exception) {
@@ -536,24 +568,34 @@ class AdBlocker @JvmOverloads constructor(
         }
     }
 
-    private fun buildAuxiliary(source: String, texts: List<String>) {
-        try {
+    private fun buildAuxiliary(source: String, texts: List<String>, generation: String): Boolean {
+        return try {
             val popupRules = StringBuilder()
             for (text in texts) FilterListPreprocessor.appendPopupRules(text, popupRules)
-            val popup = if (popupRules.isEmpty()) null else engine.compile(popupRules.toString())
             val popupFile = popupFileFor(source)
             val marker = noPopupMarkerFor(source)
-            if (popup != null && AdblockCache.write(popupFile, popup)) marker.delete()
-            else {
-                popupFile.delete()
-                if (popup == null) AdblockCache.writeText(marker, "\n")
+            val popup = if (popupRules.isEmpty()) null else {
+                engine.compile(popupRules.toString()) ?: return false
             }
-            installAuxiliary(Auxiliary(source, popup))
+            val stored = if (popup == null) {
+                AdblockCache.writeGeneration(marker, generation) { AdblockCache.writeText(marker, "\n") } &&
+                    (!popupFile.exists() || popupFile.delete())
+            } else {
+                AdblockCache.writeGeneration(popupFile, generation) { AdblockCache.write(popupFile, popup) }
+            }
+            if (!stored) {
+                popup?.release()
+                return false
+            }
+            if (popup != null) marker.delete()
+            installAuxiliary(Auxiliary(source, popup, generation))
             Log.i(TAG, "Prepared popup rules: ${popupRules.count { it == '\n' }}")
+            true
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "Can not prepare popup rules", e)
+            false
         }
     }
 
@@ -581,10 +623,12 @@ class AdBlocker @JvmOverloads constructor(
         }
     }
 
-    private fun readCachedFilterList(filterList: FilterList, cacheFile: File): String? {
-        if (!cacheFile.exists()) return null
+    private fun readCachedFilterList(
+        filterList: FilterList, cacheFile: File, budget: Int = AdblockCache.MAX_LIST_CHARS
+    ): String? {
+        if (budget < 1 || !cacheFile.isFile) return null
         return try {
-            val cachedText = BoundedReader(cacheFile.bufferedReader(), 8 * 1024 * 1024).use { it.readText() }
+            val cachedText = BoundedReader(cacheFile.bufferedReader(), minOf(budget, AdblockCache.MAX_LIST_CHARS)).use { it.readText() }
             if (isValidFilterList(filterList, cachedText)) cachedText else null
         } catch (e: Exception) {
             Log.w(TAG, "Can not read cached adblock list text: ${filterList.name}", e)
@@ -599,14 +643,6 @@ class AdBlocker @JvmOverloads constructor(
         val title = filterList.uboTitle ?: return true
         // An error page or a captive portal must not replace a uBlock Origin list.
         return content.lineSequence().take(8).any { it.startsWith("! Title: $title") }
-    }
-
-    /** Each list is handed to the engine on its own: no combined multi-megabyte copy is built. */
-    private fun filterTexts(resolvedLists: List<ResolvedFilterList>): List<String> {
-        require(resolvedLists.sumOf { it.content.length.toLong() } <= 16L * 1024 * 1024) {
-            "Combined adblock text exceeds the low-memory budget"
-        }
-        return resolvedLists.map { it.content }
     }
 
     private fun List<ResolvedFilterList>.namesFrom(source: FilterListSource): String {
@@ -692,7 +728,7 @@ class AdBlocker @JvmOverloads constructor(
         val host = url.host?.lowercase(Locale.ROOT) ?: return false
         val pageHost = page?.host?.lowercase(Locale.ROOT)?.takeIf { it.isNotEmpty() } ?: return false
         if (isSameSite(host, pageHost)) return false
-        val aux = auxiliary ?: return false
+        val aux = auxiliary?.takeIf { it.source == config.blockListUrl.value } ?: return false
         val popup = aux.popup ?: return false
         return try {
             if (popup.isConcurrent) popup.shouldBlock(url, "document", pageHost)
@@ -711,7 +747,7 @@ class AdBlocker @JvmOverloads constructor(
         val host = url.host?.lowercase(Locale.ROOT) ?: return false
         if (url.scheme != "http" && url.scheme != "https") return false
         val openerHost = opener?.host?.lowercase(Locale.ROOT)?.takeIf { it.isNotEmpty() }
-        val aux = auxiliary
+        val aux = auxiliary?.takeIf { it.source == config.blockListUrl.value }
         val popup = aux?.popup
         if (popup != null) {
             val blocked = try {

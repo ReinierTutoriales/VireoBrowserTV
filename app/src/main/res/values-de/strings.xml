@@ -25,6 +25,7 @@
     <string name="nav_reload">Neu laden</string>
     <string name="nav_home">Startseite</string>
     <string name="nav_menu">Menü</string>
+    <string name="blocker_reload_document">Seite neu laden, um die Änderung auf Seitenelemente und Skripte anzuwenden. Die Wiedergabe kann dabei unterbrochen werden.</string>
     <string name="blocker_toggle">Werbeblocker</string>
     <string name="tabs_new">Neuer Tab</string>
     <string name="tabs_title">Tab</string>

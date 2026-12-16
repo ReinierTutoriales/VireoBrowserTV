@@ -70,11 +70,11 @@ class RustAdBlockEngineTest {
     }
 
     @Test fun regexPopupRuleAndExceptionMatchInPopupEngine() {
-        val extracted = FilterListPreprocessor.extract("""
+        val extracted = StringBuilder().also { FilterListPreprocessor.appendPopupRules("""
             /^https?:\/\/([a-z0-9]+\.)?evil\.test\/pop\?id=[0-9]+${'$'}/${'$'}popup,domain=stream.example
             @@/^https?:\/\/ok\.evil\.test\/pop\?id=[0-9]+${'$'}/${'$'}popup,domain=stream.example
-        """.trimIndent())
-        val popupBlocker = engine.compile(extracted.popupRules)!!
+        """.trimIndent(), it) }.toString()
+        val popupBlocker = engine.compile(extracted)!!
         try {
             assertTrue(popupBlocker.shouldBlock(Uri.parse("https://cdn.evil.test/pop?id=42"), "document", "stream.example"))
             assertFalse(popupBlocker.shouldBlock(Uri.parse("https://ok.evil.test/pop?id=42"), "document", "stream.example"))

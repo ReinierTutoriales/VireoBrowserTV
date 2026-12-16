@@ -25,6 +25,7 @@
     <string name="nav_reload">بارگیری دوباره</string>
     <string name="nav_home">خانه</string>
     <string name="nav_menu">منو</string>
+    <string name="blocker_reload_document">برای اعمال تغییر به عناصر و اسکریپت‌های صفحه، آن را دوباره بارگیری کنید. ممکن است پخش قطع شود.</string>
     <string name="blocker_toggle">مسدودسازی تبلیغات</string>
     <string name="tabs_new">زبانهٔ جدید</string>
     <string name="tabs_title">زبانه</string>

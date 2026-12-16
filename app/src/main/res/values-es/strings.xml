@@ -25,6 +25,7 @@
     <string name="nav_reload">Recargar</string>
     <string name="nav_home">Inicio</string>
     <string name="nav_menu">Menú</string>
+    <string name="blocker_reload_document">Recarga esta página para aplicar el cambio a sus elementos y scripts. La recarga puede interrumpir el vídeo.</string>
     <string name="blocker_toggle">Bloqueo de anuncios</string>
     <string name="tabs_new">Nueva pestaña</string>
     <string name="tabs_title">Pestaña</string>

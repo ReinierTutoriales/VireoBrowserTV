@@ -9,14 +9,35 @@ internal object AdblockCache {
      * Bump when the filter lists, their preprocessing or their compile options change: compiled
      * rules are not revalidated. v4: per-list permission for `trusted-*` scriptlets; v5: native
      * container with the `$to=`/`$denyallow=` rules; v6: option-only $popup rules and template
-     * resources no longer count as redirect targets.
+     * resources no longer count as redirect targets. v7: mixed document/popup rules keep the document portion.
      */
-    const val REVISION = "v6"
+    const val REVISION = "v7"
+
+    const val MAX_LIST_CHARS = 8 * 1024 * 1024
+    const val MAX_GENERATION_CHARS = 16 * 1024 * 1024
+    private val STAMP = Regex("[0-9a-f]{64}")
 
     private val HEX = "0123456789abcdef".toCharArray()
 
     fun sourceKey(url: String): String {
-        val digest = MessageDigest.getInstance("SHA-256").digest(url.toByteArray(Charsets.UTF_8))
+        return MessageDigest.getInstance("SHA-256").digest(url.toByteArray(Charsets.UTF_8)).toHex()
+    }
+
+    /** Same ordered text + trust flags and compile policy, independently of HTTP validators. */
+    fun generation(texts: List<String>, trusted: List<Boolean>): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        digest.update(REVISION.toByteArray(Charsets.UTF_8))
+        for ((index, text) in texts.withIndex()) {
+            val bytes = text.toByteArray(Charsets.UTF_8)
+            digest.update(java.nio.ByteBuffer.allocate(4).putInt(bytes.size).array())
+            digest.update(if (trusted[index]) 1.toByte() else 0.toByte())
+            digest.update(bytes)
+        }
+        return digest.digest().toHex()
+    }
+
+    private fun ByteArray.toHex(): String {
+        val digest = this
         val hex = CharArray(digest.size * 2)
         for (i in digest.indices) {
             val value = digest[i].toInt() and 0xff
@@ -28,6 +49,20 @@ internal object AdblockCache {
 
     fun fileFor(directory: File, engine: ContentBlockerEngine, url: String): File =
         File(directory, "$REVISION-${sourceKey(url)}-${engine.cacheFileName}")
+
+    private fun stamp(file: File) = File(file.path + ".generation")
+
+    fun readGeneration(file: File): String? = try {
+        val stamp = stamp(file)
+        if (file.isFile && stamp.length() == 64L) stamp.readText().takeIf(STAMP::matches) else null
+    } catch (_: Exception) { null }
+
+    /** Publish the stamp last; an interruption can force recompilation, never certify the wrong binary. */
+    fun writeGeneration(file: File, generation: String, writeContent: () -> Boolean): Boolean {
+        val stamp = stamp(file)
+        if (stamp.exists() && !stamp.delete()) return false
+        return writeContent() && writeText(stamp, generation)
+    }
 
     /** Serialize away from the good cache: rejection, disk-full or cancellation must not truncate it. */
     fun write(file: File, blocker: ContentBlocker): Boolean = write(file) { blocker.serialize(it) }

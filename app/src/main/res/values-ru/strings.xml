@@ -25,6 +25,7 @@
     <string name="nav_reload">Обновить</string>
     <string name="nav_home">Главная</string>
     <string name="nav_menu">Меню</string>
+    <string name="blocker_reload_document">Перезагрузите страницу, чтобы применить изменение к её элементам и скриптам. Воспроизведение может прерваться.</string>
     <string name="blocker_toggle">Блокировка рекламы</string>
     <string name="tabs_new">Новая вкладка</string>
     <string name="tabs_title">Вкладка</string>
