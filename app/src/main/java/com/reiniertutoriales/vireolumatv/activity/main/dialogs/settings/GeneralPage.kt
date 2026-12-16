@@ -105,11 +105,7 @@ class GeneralPage(
             }
 
             SettingsSection(R.string.settings_section_protection)
-            SettingsToggle(R.string.blocker_toggle, "llAdblock", adBlock) {
-                adBlock = it
-                config.adBlockEnabled = it
-                onBlockerChanged()
-            }
+            SettingsToggle(R.string.blocker_toggle, "llAdblock", adBlock, ::setAdblockEnabled)
             if (adBlock) {
                 BlockerStatus()
                 // Stays in place while busy so focus does not move; a second press is ignored.
@@ -203,12 +199,20 @@ class GeneralPage(
         }
     }
 
+    internal fun setAdblockEnabled(enabled: Boolean) {
+        if (adBlock == enabled) return
+        adBlock = enabled
+        config.adBlockEnabled = enabled
+        onBlockerChanged()
+    }
+
     private fun applyBlockListUrl() {
         val source = listUrl.trim().ifEmpty { Config.DEFAULT_ADBLOCK_LIST_URL }
         if (config.blockListUrl.value != source) {
             config.blockListUpdatedAt = 0L
             config.blockListRetryAt = 0L
             config.blockQuickCheckedAt = 0L
+            config.blockQuickRetryAt = 0L
             config.blockListUrl.value = source
         }
     }

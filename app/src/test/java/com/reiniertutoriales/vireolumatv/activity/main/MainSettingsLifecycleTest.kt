@@ -37,6 +37,39 @@ import org.robolectric.shadows.ShadowDialog
 class MainSettingsLifecycleTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
+    @Test fun blockerAppliesImmediatelyButRequestsReloadOnlyAfterANetChangeOnClose() {
+        val model = AdBlocker(autoLoad = false)
+        val settings = BrowserSettings()
+        val original = model.config.adBlockEnabled
+        val events = mutableListOf<String>()
+        val replace = com.reiniertutoriales.vireolumatv.utils.activemodel.ScreenModels
+            .replaceForTest(AdBlocker::class, model)
+        try {
+            repeat(2) { attempt ->
+                compose.runOnUiThread {
+                    val dialog = com.reiniertutoriales.vireolumatv.activity.main.dialogs.settings.SettingsScreen(
+                        compose.activity, settings,
+                        { events += "apply:${model.config.adBlockEnabled}" },
+                        { events += "reload" },
+                    )
+                    dialog.show()
+                    dialog.general.setAdblockEnabled(!original)
+                    if (attempt == 0) dialog.general.setAdblockEnabled(original)
+                    assertEquals(false, "reload" in events)
+                    dialog.dismiss()
+                }
+                compose.waitForIdle()
+                org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+                assertEquals(attempt, events.count { it == "reload" })
+            }
+            assertEquals(listOf("apply:${!original}", "apply:$original", "apply:${!original}", "reload"), events)
+        } finally {
+            model.config.adBlockEnabled = original
+            replace()
+            model.clear()
+        }
+    }
+
     @Test fun reopeningSettingsReleasesObserversAndKeepsRefreshInTheFocusPath() {
         // A model with networking disabled: this test exercises the real settings content.
         val model = AdBlocker(autoLoad = false)

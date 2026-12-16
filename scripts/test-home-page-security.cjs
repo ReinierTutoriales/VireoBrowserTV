@@ -3,7 +3,19 @@ const assert = require('node:assert/strict');
 const html = fs.readFileSync('app/src/main/assets/pages/home/index.html', 'utf8');
 const warning = fs.readFileSync('app/src/main/assets/pages/warning-certificate.html', 'utf8');
 assert.equal((warning.match(/<button\b/gi) ?? []).length, 1, 'TLS warning must offer only Back');
-assert.match(warning, /id="back" autofocus onclick="history\.back\(\)"/);
+const vm = require('node:vm');
+const back = warning.match(/id="back" autofocus data-home="\{\{homeUrl\}\}" onclick="([^"]+)"/);
+assert.ok(back, 'TLS warning Back needs an internal fallback');
+const config = fs.readFileSync('app/src/main/java/com/reiniertutoriales/vireolumatv/Config.kt', 'utf8');
+const home = config.match(/const val HOME_PAGE_URL = "([^"]+)"/)[1];
+for (const [length, expected] of [[1, [home]], [2, ['back']]]) {
+    const destinations = [];
+    vm.runInNewContext(`(function () { ${back[1]} }).call({ dataset: { home } })`, {
+        home, history: { length, back: () => destinations.push('back') },
+        location: { replace: url => destinations.push(url) },
+    });
+    assert.deepEqual(destinations, expected);
+}
 assert.doesNotMatch(warning, /VireoCertificate|trustCertificateOnce|id="proceed"/i);
 const webviewRoot = 'app/src/main/java/com/reiniertutoriales/vireolumatv/webengine/webview/';
 const client = fs.readFileSync(webviewRoot + 'BrowserWebViewClient.kt', 'utf8');

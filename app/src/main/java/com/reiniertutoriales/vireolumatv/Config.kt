@@ -79,6 +79,7 @@ class Config(val prefs: SharedPreferences) {
     var blockListUpdatedAt by time("adblock_last_update")
     var blockListRetryAt by time("adblock_list_next_retry")
     var blockQuickCheckedAt by time("adblock_quick_checked_at")
+    var blockQuickRetryAt by time("adblock_quick_retry_at")
 
     init {
         // DuckDuckGo became the default search once; later choices are kept.
