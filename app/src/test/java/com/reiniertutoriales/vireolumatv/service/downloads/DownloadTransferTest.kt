@@ -225,6 +225,53 @@ class DownloadTransferTest {
         assertEquals("recovered-payload", File(info.filepath).readText())
     }
 
+    @Test fun startingOverOnTruncatedResponsesNeverResetsTheRetryLimit() {
+        val requests = java.util.concurrent.atomic.AtomicInteger()
+        server.createContext("/truncated") { exchange ->
+            val attempt = requests.incrementAndGet()
+            exchange.responseHeaders.add("Connection", "close")
+            exchange.sendResponseHeaders(200, 20)
+            runCatching { exchange.responseBody.use { it.write(ByteArray(if (attempt % 2 == 0) 6 else 3)) } }
+            exchange.close()
+        }
+        val info = download("truncated.bin", "/truncated")
+        val recorder = Recorder()
+        val retries = mutableListOf<Int>()
+        FileTransfer(info, "test", recorder) { retry, _ ->
+            retries += retry
+            if (retries.size > CONNECT_ATTEMPTS) null else 0L
+        }.run()
+        assertEquals((1..CONNECT_ATTEMPTS).toList(), retries)
+        assertEquals(CONNECT_ATTEMPTS, requests.get())
+        assertEquals(1, recorder.errors)
+        assertEquals(false, recorder.fileAtEnd)
+    }
+
+    @Test fun verifiedPartialResponseAppendsToTheExistingFile() {
+        val sentRange = AtomicReference<Pair<String?, String?>>()
+        server.createContext("/resumable") { exchange ->
+            val range = exchange.requestHeaders.getFirst("Range")
+            exchange.responseHeaders.add("ETag", "\"stable\"")
+            if (range == null) {
+                exchange.responseHeaders.add("Connection", "close")
+                exchange.sendResponseHeaders(200, 6)
+                runCatching { exchange.responseBody.use { it.write("abc".toByteArray()) } }
+                exchange.close()
+            } else {
+                sentRange.set(range to exchange.requestHeaders.getFirst("If-Range"))
+                exchange.responseHeaders.add("Content-Range", "bytes 3-5/6")
+                exchange.reply(206, "def")
+            }
+        }
+        val info = download("resumable.bin", "/resumable")
+        val recorder = Recorder()
+        FileTransfer(info, "test", recorder) { attempt, _ -> if (attempt < CONNECT_ATTEMPTS) 0L else null }.run()
+        assertEquals("bytes=3-" to "\"stable\"", sentRange.get())
+        assertEquals(1, recorder.done)
+        assertEquals(0, recorder.errors)
+        assertEquals("abcdef", File(info.filepath).readText())
+    }
+
     @Test fun cancellingMidTransferRemovesThePartialFileBeforeReporting() {
         val info = download("partial.bin", "/unused")
         val recorder = Recorder()
