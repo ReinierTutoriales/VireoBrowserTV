@@ -7,7 +7,6 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.net.Uri
-import android.net.http.SslError
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -122,14 +121,11 @@ open class BrowserWebView(context: Context, internal val engine: WebViewPageEngi
     private fun loadBlank() = loadDataWithBaseURL(null, "", "text/html", "UTF-8", null)
 
     /** Shows the local warning after WebView has cancelled the failing load. */
-    internal fun showCertificateErrorPage(error: SslError) {
+    internal fun showCertificateErrorPage(url: String, primaryError: Int, details: String) {
         val template = context.assets.open(CERTIFICATE_WARNING_ASSET).bufferedReader().use { it.readText() }
-        val page = CertificateWarningPage.render(
-            AppLanguages.localized(context), template, error.url, error.primaryError,
-            error.certificate?.toString().orEmpty(),
-        )
+        val page = CertificateWarningPage.render(AppLanguages.localized(context), template, url, primaryError, details)
         certificateWarningLoaded = true
-        loadDataWithBaseURL(ASSET_BASE, page, "text/html", "UTF-8", error.url)
+        loadDataWithBaseURL(ASSET_BASE, page, "text/html", "UTF-8", url)
     }
 
     /** One blocked request; a burst is reported to the window once, after [BLOCKED_ADS_REPORT_DELAY_MS]. */

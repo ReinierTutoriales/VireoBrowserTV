@@ -129,9 +129,9 @@ internal class BrowserWebViewClient(private val view: BrowserWebView) : WebViewC
         Log.e(BrowserWebView.TAG, "Certificate error for ${failedUrl?.toUri()?.host}")
         val page = topLevel.loading ?: this.view.currentOriginalUrl
         // The callback has no frame flag. Do not replace the page for a different resource URL.
-        if (CertificateWarningPage.matchesPage(failedUrl, page?.toString())) {
+        if (failedUrl != null && CertificateWarningPage.matchesPage(failedUrl, page?.toString())) {
             topLevel.ended()
-            this.view.showCertificateErrorPage(error)
+            this.view.showCertificateErrorPage(failedUrl, error.primaryError, error.certificate?.toString().orEmpty())
         }
     }
 

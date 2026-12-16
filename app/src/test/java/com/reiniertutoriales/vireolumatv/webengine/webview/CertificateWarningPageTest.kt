@@ -1,6 +1,5 @@
 package com.reiniertutoriales.vireolumatv.webengine.webview
 
-import android.net.http.SslCertificate
 import android.net.http.SslError
 import com.reiniertutoriales.vireolumatv.R
 import com.reiniertutoriales.vireolumatv.VireoLumaTVApp
@@ -13,28 +12,25 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
-import java.util.Date
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = VireoLumaTVApp::class, sdk = [28])
 class CertificateWarningPageTest {
 
-    @Suppress("DEPRECATION") // Fixture models the information handed to the app by WebView.
     @Test fun theAddressWarningTracksOnlyTheActiveCertificatePage() {
         val engine = WebViewPageEngine(BrowserTab())
         val url = "https://example.test/"
         val assetBase = "file:///android_asset/"
-        val certificate = SslCertificate("CN=example.test", "CN=Test CA", Date(0L), Date(1000L))
         try {
             val page = engine.createView(RuntimeEnvironment.getApplication()) as BrowserWebView
             page.onDocumentStarted(assetBase)
             assertFalse("The asset base alone is not a warning", engine.showsCertificateWarning)
-            page.showCertificateErrorPage(SslError(SslError.SSL_UNTRUSTED, certificate, url))
+            page.showCertificateErrorPage(url, SslError.SSL_UNTRUSTED, "Untrusted issuer")
             page.onDocumentStarted(assetBase)
             assertTrue("The toolbar shows the active warning", engine.showsCertificateWarning)
             page.loadUrl(url)
             assertFalse("Starting a new navigation clears the previous warning", engine.showsCertificateWarning)
-            page.showCertificateErrorPage(SslError(SslError.SSL_UNTRUSTED, certificate, url))
+            page.showCertificateErrorPage(url, SslError.SSL_UNTRUSTED, "Untrusted issuer")
             page.onDocumentStarted(assetBase)
             assertTrue(engine.showsCertificateWarning)
             page.onDocumentStarted("https://another.test/")
