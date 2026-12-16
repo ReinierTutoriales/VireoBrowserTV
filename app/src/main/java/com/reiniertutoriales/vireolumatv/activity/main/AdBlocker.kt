@@ -114,7 +114,9 @@ class AdBlocker @JvmOverloads constructor(
     // Installs from the IO loader and onClear() on Main: nothing may be installed after clearing.
     private val installLock = Any()
     @Volatile private var cleared = false
-    private fun installClient(value: ContentBlocker, source: String, generation: String?) = synchronized(installLock) {
+    @androidx.annotation.VisibleForTesting(otherwise = androidx.annotation.VisibleForTesting.PRIVATE)
+    @JvmName("installClient")
+    internal fun installClient(value: ContentBlocker, source: String, generation: String?) = synchronized(installLock) {
         val current = installedClient
         if (cleared) {
             if (current?.blocker !== value) value.release()
