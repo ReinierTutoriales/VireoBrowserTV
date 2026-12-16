@@ -15,7 +15,6 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.core.net.toUri
 import com.reiniertutoriales.vireolumatv.Config
-import com.reiniertutoriales.vireolumatv.R
 import com.reiniertutoriales.vireolumatv.adblock.AdblockSurrogates
 import java.io.IOException
 import java.net.URLConnection
@@ -123,25 +122,17 @@ internal class BrowserWebViewClient(private val view: BrowserWebView) : WebViewC
 
     override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean = engine.onRenderProcessGone(view)
 
-    /**
-     * A certificate error stops the load. Only the certificate the user accepted on the warning page,
-     * for that same host and only once, may proceed. Errors of other hosts' resources are not shown
-     * as a page warning.
-     */
+    // WebView must cancel every certificate error, not ask the user to override it.
     override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
-        Log.e(BrowserWebView.TAG, "Certificate error for ${error.url?.toUri()?.host}")
-        val owner = this.view
-        val trusted = owner.trustedCertificate
-        if (trusted != null && CertificateTrust.mayProceed(trusted, error)) {
-            owner.trustedCertificate = null
-            owner.lastSSLError = null
-            owner.onCertificateProceeded(error.url)
-            handler.proceed()
-            return
-        }
         handler.cancel()
-        val page = owner.currentOriginalUrl ?: return
-        if (error.url?.toUri()?.host == page.host) owner.showCertificateErrorPage(error)
+        val failedUrl = error.url
+        Log.e(BrowserWebView.TAG, "Certificate error for ${failedUrl?.toUri()?.host}")
+        val page = topLevel.loading ?: this.view.currentOriginalUrl
+        // The callback has no frame flag. Do not replace the page for a different resource URL.
+        if (CertificateWarningPage.matchesPage(failedUrl, page?.toString())) {
+            topLevel.ended()
+            this.view.showCertificateErrorPage(error)
+        }
     }
 
     override fun onScaleChanged(view: WebView?, oldScale: Float, newScale: Float) {

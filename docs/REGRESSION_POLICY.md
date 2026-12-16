@@ -229,6 +229,7 @@ en un popup ni romper login/OAuth, pagos o enlaces target=_blank legítimos.
 | Descargas HTTP/blob/data/stream | Acción nativa Descargar o confirmación con origen, nombre y tipo; política decide antes de encolar. No generar un diálogo por cada anuncio: agrupar/rechazar ráfagas. Tokens de blob no sustituyen la política de todos los tipos de descarga. |
 | Instaladores/enlaces externos | No instalar ni abrir aplicaciones por anuncio automáticamente; preservar descarga/acción explícita del usuario y flujo Android de permisos. |
 | Excepciones por sitio | Alcance claro y reversible; no desactivar TLS ni Safe Browsing; preservar login, archivos y reproducción legítimos. |
+| Certificados TLS de WebView | Cancelar siempre el error. El aviso de una navegación coincidente permite volver, no continuar. No reemplazar la página por un recurso con otra URL. [Contrato de Android](https://developer.android.com/reference/android/webkit/WebViewClient#onReceivedSslError(android.webkit.WebView,android.webkit.SslErrorHandler,android.net.http.SslError)). |
 
 El bloqueo de una petición debe dejar UI operativa y mensajes limitados; nunca
 crear un bucle de recargas, diálogos o pruebas JS que consuman CPU para «ganar»

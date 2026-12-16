@@ -72,7 +72,6 @@
     <string name="cert_problem">בעיה</string>
     <string name="cert_details">אישור</string>
     <string name="cert_go_back">חזרה</string>
-    <string name="cert_proceed">להמשיך בכל זאת (לא בטוח)</string>
     <string name="cert_expired">תוקף האישור פג</string>
     <string name="cert_wrong_site">האישור שייך לאתר אחר</string>
     <string name="cert_bad_date">האישור אינו תקף בתאריך הזה</string>

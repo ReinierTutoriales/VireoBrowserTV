@@ -72,7 +72,6 @@
     <string name="cert_problem">مشکل</string>
     <string name="cert_details">گواهی</string>
     <string name="cert_go_back">بازگشت</string>
-    <string name="cert_proceed">به‌هرحال ادامه بده (ناامن)</string>
     <string name="cert_expired">گواهی منقضی شده است</string>
     <string name="cert_wrong_site">گواهی متعلق به سایت دیگری است</string>
     <string name="cert_bad_date">گواهی در این تاریخ معتبر نیست</string>

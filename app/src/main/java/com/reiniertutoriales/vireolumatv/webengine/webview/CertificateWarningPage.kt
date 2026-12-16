@@ -14,8 +14,12 @@ import com.reiniertutoriales.vireolumatv.utils.AppLanguages
 internal object CertificateWarningPage {
     private val PLACEHOLDER = Regex("""\{\{(\w+)\}\}""")
 
+    /** Only the matching navigation can replace the page; a fragment is not sent over TLS. */
+    fun matchesPage(failedUrl: String?, pageUrl: String?): Boolean =
+        !failedUrl.isNullOrBlank() && failedUrl.substringBefore('#') == pageUrl?.substringBefore('#')
+
     /** The page for a [primaryError] at [url]; [details] describes the certificate. */
-    fun render(context: Context, template: String, url: String, primaryError: Int, details: String, canProceed: Boolean = true): String {
+    fun render(context: Context, template: String, url: String, primaryError: Int, details: String): String {
         val locale = AppLanguages.localeOf(context)
         val values = mapOf(
             "lang" to locale.toLanguageTag(),
@@ -28,8 +32,6 @@ internal object CertificateWarningPage {
             "detailsLabel" to context.getString(R.string.cert_details),
             "details" to details,
             "back" to context.getString(R.string.cert_go_back),
-            "proceed" to context.getString(R.string.cert_proceed),
-            "proceedDisabled" to if (canProceed) "" else "disabled",
         )
         return fill(template, values)
     }

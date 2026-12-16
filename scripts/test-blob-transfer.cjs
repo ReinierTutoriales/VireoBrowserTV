@@ -11,7 +11,7 @@ const CHUNK = 512 * 1024;
     const sandbox = {
         document: {addEventListener(name, listener) { events[name] = listener; }},
         addEventListener() {},
-        VireoLumaTVApp: {pageFilters() { return ''; }, trustCertificateOnce() {}},
+        VireoLumaTVApp: {pageFilters() { return ''; }},
         XMLHttpRequest: class { constructor() { requests.push(this); } },
     };
     sandbox.window = sandbox;

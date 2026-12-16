@@ -72,7 +72,6 @@
     <string name="cert_problem">Проблема</string>
     <string name="cert_details">Сертифікат</string>
     <string name="cert_go_back">Повернутися</string>
-    <string name="cert_proceed">Усе одно продовжити (небезпечно)</string>
     <string name="cert_expired">Термін дії сертифіката минув</string>
     <string name="cert_wrong_site">Сертифікат видано іншому сайту</string>
     <string name="cert_bad_date">Сертифікат недійсний на цю дату</string>

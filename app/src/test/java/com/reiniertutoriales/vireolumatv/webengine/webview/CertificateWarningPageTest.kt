@@ -15,11 +15,14 @@ import org.robolectric.annotation.Config
 @Config(application = VireoLumaTVApp::class, sdk = [28])
 class CertificateWarningPageTest {
 
-    @Test fun certificatesWithOnlyMatchingDisplayNamesAreNotTrusted() {
-        assertFalse(CertificateTrust.sameEncoded(null, null))
-        assertFalse(CertificateTrust.sameEncoded(byteArrayOf(1), null))
-        assertFalse(CertificateTrust.sameEncoded(byteArrayOf(1), byteArrayOf(2)))
-        assertTrue(CertificateTrust.sameEncoded(byteArrayOf(1, 2), byteArrayOf(1, 2)))
+    @Test fun warningsMatchTheFailingNavigationNotOtherResourcesOnTheSameHost() {
+        val url = "https://example.test/watch?v=1"
+        assertTrue(CertificateWarningPage.matchesPage(url, "$url#details"))
+        assertFalse(CertificateWarningPage.matchesPage("https://example.test/image.jpg", url))
+        assertFalse(CertificateWarningPage.matchesPage("https://example.test/watch?v=2", url))
+        assertFalse(CertificateWarningPage.matchesPage("https://other.test/watch?v=1", url))
+        assertFalse(CertificateWarningPage.matchesPage(url, "https://example.test:8443/watch?v=1"))
+        assertFalse(CertificateWarningPage.matchesPage(null, null))
     }
 
     @Test fun valuesAreEscapedAndUnknownPlaceholdersEmpty() {
@@ -45,10 +48,7 @@ class CertificateWarningPageTest {
         assertTrue(page.contains(">bad.example<"))
         assertTrue(page.contains(context.getString(R.string.cert_untrusted)))
         assertTrue("Certificate details are escaped", page.contains("&lt;Evil CA&gt;") && !page.contains("<Evil CA>"))
-        assertTrue("Proceeding uses the origin-aware bridge", page.contains("VireoCertificate.postMessage"))
-        assertFalse("Legacy bridge must not approve certificates", page.contains("VireoLumaTVApp.trustCertificateOnce()"))
-        val legacy = CertificateWarningPage.render(context, template, "https://bad.example/", SslError.SSL_UNTRUSTED,
-            "Untrusted", canProceed = false)
-        assertTrue("Legacy warning must disable unsafe bypass", legacy.contains("id=\"proceed\" disabled"))
+        assertTrue("The safe exit stays focusable", page.contains("id=\"back\" autofocus"))
+        assertFalse("A warning cannot approve a certificate", page.contains("VireoCertificate") || page.contains("id=\"proceed\""))
     }
 }

@@ -75,7 +75,6 @@
     <string name="cert_problem">Problem</string>
     <string name="cert_details">Certificate</string>
     <string name="cert_go_back">Go back</string>
-    <string name="cert_proceed">Continue anyway (unsafe)</string>
     <string name="cert_expired">The certificate has expired</string>
     <string name="cert_wrong_site">The certificate belongs to a different site</string>
     <string name="cert_bad_date">The certificate is not valid on this date</string>

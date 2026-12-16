@@ -1,6 +1,18 @@
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
 const html = fs.readFileSync('app/src/main/assets/pages/home/index.html', 'utf8');
+const warning = fs.readFileSync('app/src/main/assets/pages/warning-certificate.html', 'utf8');
+assert.equal((warning.match(/<button\b/gi) ?? []).length, 1, 'TLS warning must offer only Back');
+assert.match(warning, /id="back" autofocus onclick="history\.back\(\)"/);
+assert.doesNotMatch(warning, /VireoCertificate|trustCertificateOnce|id="proceed"/i);
+const webviewRoot = 'app/src/main/java/com/reiniertutoriales/vireolumatv/webengine/webview/';
+const client = fs.readFileSync(webviewRoot + 'BrowserWebViewClient.kt', 'utf8');
+assert.match(client, /override fun onReceivedSslError[^\n]*\{\s*handler\.cancel\(\)/,
+    'Certificate errors must cancel before updating UI or state');
+assert.doesNotMatch(client, /handler\.proceed\(\)/);
+assert.doesNotMatch(fs.readFileSync(webviewRoot + 'BrowserWebView.kt', 'utf8'),
+    /VireoCertificate|approveCertificate/);
+
 // Native Home keeps only a history/storage document in WebView: no DOM UI or startup request.
 assert.match(html, /<body><\/body>/);
 assert.doesNotMatch(html, /<(script|iframe|form|input|button|img|svg|link)\b/i);
@@ -10,7 +22,7 @@ assert.match(csp, /default-src 'none'/);
 assert.match(csp, /form-action 'none'/);
 assert.match(csp, /base-uri 'none'/);
 // Both app-owned documents retain the black, system-font presentation.
-for (const page of [html, fs.readFileSync('app/src/main/assets/pages/warning-certificate.html', 'utf8')]) {
+for (const page of [html, warning]) {
     assert.match(page, /name="color-scheme" content="dark"/);
     assert.doesNotMatch(page, /prefers-color-scheme|color-scheme[^;<>]*light/);
     const body = Array.from(page.match(/<style[^>]*>([\s\S]*?)<\/style>/i)[1].matchAll(/([^{}]+)\{([^{}]*)\}/g)).find(match => match[1].trim() === 'body')[2];

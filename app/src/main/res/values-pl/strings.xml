@@ -72,7 +72,6 @@
     <string name="cert_problem">Problem</string>
     <string name="cert_details">Certyfikat</string>
     <string name="cert_go_back">Wróć</string>
-    <string name="cert_proceed">Kontynuuj mimo to (niebezpieczne)</string>
     <string name="cert_expired">Certyfikat wygasł</string>
     <string name="cert_wrong_site">Certyfikat należy do innej witryny</string>
     <string name="cert_bad_date">Certyfikat nie jest ważny w tym dniu</string>

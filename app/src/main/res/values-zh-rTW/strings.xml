@@ -72,7 +72,6 @@
     <string name="cert_problem">問題</string>
     <string name="cert_details">憑證</string>
     <string name="cert_go_back">返回</string>
-    <string name="cert_proceed">仍要繼續（不安全）</string>
     <string name="cert_expired">憑證已過期</string>
     <string name="cert_wrong_site">憑證屬於其他網站</string>
     <string name="cert_bad_date">憑證在這個日期無效</string>

@@ -16054,7 +16054,6 @@ HSPLcom/reiniertutoriales/vireolumatv/webengine/webview/BrowserWebView;-><init>(
 HSPLcom/reiniertutoriales/vireolumatv/webengine/webview/BrowserWebView;->adblockPage_delegate$lambda$0(Lcom/reiniertutoriales/vireolumatv/webengine/webview/BrowserWebView;)Lcom/reiniertutoriales/vireolumatv/webengine/webview/AdblockPageController;
 HSPLcom/reiniertutoriales/vireolumatv/webengine/webview/BrowserWebView;->consoleLogBudget$lambda$0()J
 PLcom/reiniertutoriales/vireolumatv/webengine/webview/BrowserWebView;->destroy()V
-HSPLcom/reiniertutoriales/vireolumatv/webengine/webview/BrowserWebView;->endCertificateVisit(Ljava/lang/String;)V
 HSPLcom/reiniertutoriales/vireolumatv/webengine/webview/BrowserWebView;->getAdblockPage()Lcom/reiniertutoriales/vireolumatv/webengine/webview/AdblockPageController;
 HSPLcom/reiniertutoriales/vireolumatv/webengine/webview/BrowserWebView;->getConfig$app()Lcom/reiniertutoriales/vireolumatv/Config;
 HSPLcom/reiniertutoriales/vireolumatv/webengine/webview/BrowserWebView;->getConsoleLogBudget$app()Lcom/reiniertutoriales/vireolumatv/webengine/webview/StreamLogBudget;
