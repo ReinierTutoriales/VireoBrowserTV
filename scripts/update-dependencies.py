@@ -304,6 +304,7 @@ def main():
         update_catalog(changes)
         update_settings_plugins(changes)
         update_rust(changes)
+        subprocess.run([sys.executable, "scripts/generate-rust-notices.py"], check=True)
         update_actions(changes)
         update_wrapper(changes)
         subprocess.run(["git", "diff", "--check"], check=True)

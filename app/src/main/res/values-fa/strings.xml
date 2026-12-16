@@ -25,6 +25,7 @@
     <string name="nav_reload">بارگیری دوباره</string>
     <string name="nav_home">خانه</string>
     <string name="nav_menu">منو</string>
+    <string name="blocker_reload_document">برای اعمال تغییر به عناصر و اسکریپت‌های صفحه، آن را دوباره بارگیری کنید. ممکن است پخش قطع شود.</string>
     <string name="blocker_toggle">مسدودسازی تبلیغات</string>
     <string name="tabs_new">زبانهٔ جدید</string>
     <string name="tabs_title">زبانه</string>
@@ -71,7 +72,6 @@
     <string name="cert_problem">مشکل</string>
     <string name="cert_details">گواهی</string>
     <string name="cert_go_back">بازگشت</string>
-    <string name="cert_proceed">به‌هرحال ادامه بده (ناامن)</string>
     <string name="cert_expired">گواهی منقضی شده است</string>
     <string name="cert_wrong_site">گواهی متعلق به سایت دیگری است</string>
     <string name="cert_bad_date">گواهی در این تاریخ معتبر نیست</string>

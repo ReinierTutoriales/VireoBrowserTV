@@ -104,6 +104,55 @@ class AdblockUpdateTest {
         }
     }
 
+    @Test fun reconnectDoesNotBypassTheRetryDelayAfterAnHttpError() =
+        assertReconnectKeepsBackoff(listOf("/backoff.txt"))
+
+    @Test fun reconnectKeepsBackoffWhenA503PrecedesATransportFailure() =
+        assertReconnectKeepsBackoff(listOf("/backoff.txt", "/disconnect"))
+
+    @Test fun reconnectKeepsBackoffWhenATransportFailurePrecedesA503() =
+        assertReconnectKeepsBackoff(listOf("/disconnect", "/backoff.txt"))
+
+    private fun assertReconnectKeepsBackoff(paths: List<String>) {
+        val requests = java.util.concurrent.atomic.AtomicInteger()
+        val release = CountDownLatch(1)
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            if (requests.incrementAndGet() > 1) release.await(5, TimeUnit.SECONDS)
+            exchange.sendResponseHeaders(503, -1)
+            exchange.close()
+        }
+        server.createContext("/disconnect") { it.close() }
+        server.start()
+        val model = AdBlocker(autoLoad = false)
+        val base = "http://127.0.0.1:${server.address.port}"
+        val source = "$base/backoff.txt"
+        model.fetchList = { _, header, validators ->
+            AdblockListDownloader.fetch(paths.map { base + it }, header, validators)
+        }
+        val config = model.config
+        val previousUrl = config.blockListUrl.value
+        val previousRetry = config.blockListRetryAt
+        try {
+            config.blockListUrl.value = source
+            config.blockListRetryAt = 0
+            finish(model.loadBlockList(true))
+            assertEquals(1, requests.get())
+            assertTrue(config.blockListRetryAt > System.currentTimeMillis())
+
+            model.updateIfDue(networkRestored = true)
+            shadowOf(Looper.getMainLooper()).idle()
+            assertFalse("An HTTP response is not a lost connection", model.listLoading.value)
+            assertEquals(1, requests.get())
+        } finally {
+            release.countDown()
+            model.clear()
+            server.stop(0)
+            config.blockListUrl.value = previousUrl
+            config.blockListRetryAt = previousRetry
+        }
+    }
+
     @Test fun incompatibleV6NativeCacheRebuildsFromSavedTextWithoutNetwork() =
         incompatibleCacheRebuildsFromSavedTextWithoutNetwork(useViro1 = false)
 
@@ -276,6 +325,180 @@ class AdblockUpdateTest {
         }
     }
 
+    @Test fun a304StillCompilesNewRulesAfterAnEarlierCompilationFailed() {
+        val source = "https://generation.test/rules.txt"
+        var attempt = 0
+        var compiles = 0
+        val engine = object : ContentBlockerEngine {
+            override val cacheFileName = "generation-retry-test.dat"
+            override fun deserialize(file: File): ContentBlocker? = null
+            override fun compile(filterLists: List<String>): ContentBlocker? {
+                compiles++
+                if (attempt == 1) return null
+                val host = if (filterLists.any { it.contains("new-ad.test") }) "new-ad.test" else "old-ad.test"
+                return object : ContentBlocker {
+                    override fun shouldBlock(url: Uri, type: String?, baseHost: String) = url.host == host
+                    override fun serialize(file: File): Boolean { file.writeText(host); return true }
+                }
+            }
+        }
+        val model = AdBlocker(engine, autoLoad = false)
+        model.config.blockListUrl.value = source
+        val page = Uri.parse("https://page.test/")
+        val dir = VireoLumaTVApp.instance.filesDir
+        model.fetchList = { urls, _, validators ->
+            if (attempt == 2) {
+                assertEquals("new", validators?.etag)
+                AdblockListDownloader.Result.NotModified
+            } else {
+                val label = if (attempt == 0) "old" else "new"
+                AdblockListDownloader.Result.Downloaded("||${label}-ad.test^\n",
+                    AdblockListDownloader.Validators(urls.first(), label, null), urls.first())
+            }
+        }
+        try {
+            finish(model.loadBlockList(true))
+            attempt = 1
+            finish(model.loadBlockList(true))
+            assertTrue(model.isAd(Uri.parse("https://old-ad.test/a"), "script", page))
+            assertEquals(AdBlocker.UpdateResult.CACHED, model.updateResult.value)
+            attempt = 2
+            finish(model.loadBlockList(true))
+            assertEquals(3, compiles)
+            assertFalse(model.isAd(Uri.parse("https://old-ad.test/a"), "script", page))
+            assertTrue(model.isAd(Uri.parse("https://new-ad.test/a"), "script", page))
+            assertEquals(AdBlocker.UpdateResult.UPDATED, model.updateResult.value)
+        } finally {
+            model.clear()
+            val prefix = AdblockCache.sourceKey(source)
+            dir.listFiles()?.filter { it.name.contains(prefix) }?.forEach { it.delete() }
+        }
+    }
+
+    @Test fun popupFailureKeepsOldRulesAndRetriesEvenWithoutANewDownload() {
+        val source = "https://popup-generation.test/rules.txt"
+        var phase = 0
+        var popupAttempts = 0
+        val engine = object : ContentBlockerEngine {
+            override val cacheFileName = "popup-generation-test.dat"
+            override fun deserialize(file: File): ContentBlocker? = null
+            override fun compile(filterLists: List<String>): ContentBlocker? {
+                val popup = filterLists.any { it.contains("\$document") }
+                if (popup) {
+                    popupAttempts++
+                    if (phase == 1) return null
+                }
+                val mainHost = if (filterLists.any { it.contains("ads-0.test") }) "ads-0.test" else "ads-1.test"
+                return object : ContentBlocker {
+                    override fun shouldBlock(url: Uri, type: String?, baseHost: String) =
+                        url.host == if (popup) "popup.test" else mainHost
+                    override fun serialize(file: File): Boolean { file.writeText("fixture"); return true }
+                }
+            }
+        }
+        val model = AdBlocker(engine, autoLoad = false)
+        model.config.blockListUrl.value = source
+        val dir = VireoLumaTVApp.instance.filesDir
+        val popup = Uri.parse("https://popup.test/")
+        val page = Uri.parse("https://page.test/")
+        model.fetchList = { urls, _, _ ->
+            if (phase == 2) AdblockListDownloader.Result.NotModified
+            else AdblockListDownloader.Result.Downloaded("||popup.test^\$popup\n||ads-$phase.test^\n",
+                AdblockListDownloader.Validators(urls.first(), "r$phase", null), urls.first())
+        }
+        try {
+            finish(model.loadBlockList(true))
+            phase = 1
+            finish(model.loadBlockList(true))
+            assertTrue(model.isPopupAd(popup, page))
+            assertTrue(model.isAd(Uri.parse("https://ads-0.test/"), "script", page))
+            assertFalse(model.isAd(Uri.parse("https://ads-1.test/"), "script", page))
+            assertEquals(AdBlocker.UpdateResult.PARTIAL, model.updateResult.value)
+            assertFalse(File(AdblockCache.fileFor(dir, engine, source).path + ".popup.none").exists())
+            phase = 2
+            finish(model.loadBlockList(true))
+            assertEquals(3, popupAttempts)
+            assertTrue(model.isPopupAd(popup, page))
+            assertTrue(model.isAd(Uri.parse("https://ads-1.test/"), "script", page))
+            assertFalse(model.isAd(Uri.parse("https://ads-0.test/"), "script", page))
+            assertEquals(AdBlocker.UpdateResult.UPDATED, model.updateResult.value)
+        } finally {
+            model.clear()
+            val prefix = AdblockCache.sourceKey(source)
+            dir.listFiles()?.filter { it.name.contains(prefix) }?.forEach { it.delete() }
+        }
+    }
+
+    @Test fun offlineRestartRepairsPopupCacheFromAnotherGeneration() = verifyPopupRecovery(false)
+
+    @Test fun offlineRestartRejectsNoPopupMarkerFromAnotherGeneration() = verifyPopupRecovery(true)
+
+    @Test fun offlineRestartRepairsMainCacheFromAnotherGeneration() = verifyPopupRecovery(false, true)
+
+    private fun verifyPopupRecovery(staleMarker: Boolean, staleMain: Boolean = false) {
+        val source = "https://popup-restart.test/rules.txt"
+        val dir = VireoLumaTVApp.instance.filesDir
+        val page = Uri.parse("https://page.test/")
+        val text = "||new-popup.test^\$popup\n||main-ad.test^\n"
+        val generation = AdblockCache.generation(listOf(text), listOf(false))
+        val oldGeneration = AdblockCache.generation(listOf("||old-popup.test^\n"), listOf(false))
+        var popupCompiles = 0
+        fun blocker(host: String) = object : ContentBlocker {
+            override fun shouldBlock(url: Uri, type: String?, baseHost: String) = url.host == host
+            override fun serialize(file: File): Boolean { file.writeText(host); return true }
+        }
+        val engine = object : ContentBlockerEngine {
+            override val cacheFileName = "popup-restart-test.dat"
+            override fun deserialize(file: File) = blocker(file.readText())
+            override fun compile(filterLists: List<String>): ContentBlocker {
+                val rules = filterLists.single()
+                assertTrue(rules.contains("new-popup.test"))
+                if (rules.contains("\$document")) {
+                    popupCompiles++
+                    return blocker("new-popup.test")
+                }
+                return blocker("main-ad.test")
+            }
+        }
+        val main = AdblockCache.fileFor(dir, engine, source)
+        val popup = File(main.path + ".popup")
+        val staleFile = if (staleMarker) File(popup.path + ".none") else popup
+        val prefix = AdblockCache.sourceKey(source)
+        val model = AdBlocker(engine, autoLoad = false)
+        val config = model.config
+        val previousUrl = config.blockListUrl.value
+        val previousUpdate = config.blockListUpdatedAt
+        val previousRetry = config.blockListRetryAt
+        try {
+            config.blockListUrl.value = source
+            config.blockListUpdatedAt = System.currentTimeMillis()
+            config.blockListRetryAt = 0
+            model.fetchList = { _, _, _ -> error("A fresh offline cache needs no request") }
+            assertTrue(AdblockCache.writeGeneration(main, if (staleMain) oldGeneration else generation) {
+                AdblockCache.writeText(main, if (staleMain) "old-main.test" else "main-ad.test")
+            })
+            assertTrue(AdblockCache.writeGeneration(staleFile, if (staleMain) generation else oldGeneration) {
+                val contents = if (staleMarker) "\n" else if (staleMain) "new-popup.test" else "old-popup.test"
+                AdblockCache.writeText(staleFile, contents)
+            })
+            File(dir, "adblock_list_custom_$prefix.txt").writeText(text)
+            finish(model.loadBlockList(false))
+            assertTrue(model.isAd(Uri.parse("https://main-ad.test/"), "script", page))
+            assertFalse(model.isPopupAd(Uri.parse("https://old-popup.test/"), page))
+            assertTrue(model.isPopupAd(Uri.parse("https://new-popup.test/"), page))
+            assertFalse(model.isPopupAd(Uri.parse("https://ordinary.test/"), page))
+            assertEquals(1, popupCompiles)
+            assertEquals(generation, AdblockCache.readGeneration(main))
+            assertEquals(generation, AdblockCache.readGeneration(popup))
+        } finally {
+            model.clear()
+            config.blockListUrl.value = previousUrl
+            config.blockListUpdatedAt = previousUpdate
+            config.blockListRetryAt = previousRetry
+            dir.listFiles()?.filter { it.name.contains(prefix) }?.forEach { it.delete() }
+        }
+    }
+
     @Test fun freshOfflineInstallBlocksBeforeNetworkReturnsAndNextStartReusesItsCache() {
         assertTrue(RustAdblock.isAvailable)
         val native = RustAdBlockEngine { AdblockResources.json(VireoLumaTVApp.instance) }
@@ -345,6 +568,44 @@ class AdblockUpdateTest {
             release.countDown()
             model.clear()
             cleanup()
+        }
+    }
+
+    @Test fun theEightHourCheckOnlyRevalidatesQuickFixes() {
+        val source = com.reiniertutoriales.vireolumatv.Config.DEFAULT_ADBLOCK_LIST_URL
+        val dir = VireoLumaTVApp.instance.filesDir
+        val model = AdBlocker(autoLoad = false)
+        val priorFull = System.currentTimeMillis() - 9 * 60 * 60_000L
+        model.config.blockListUrl.value = source
+        model.config.blockListUpdatedAt = priorFull
+        model.config.blockQuickCheckedAt = priorFull
+        model.config.blockListRetryAt = 0
+        val paths = org.json.JSONObject(VireoLumaTVApp.instance.assets.open("adblock/baseline/manifest.json")
+            .bufferedReader().use { it.readText() }).getJSONArray("lists")
+        val names = (0 until paths.length()).map { paths.getJSONObject(it).getString("cache") }
+        val requests = mutableListOf<String>()
+        try {
+            // Seed a complete small offline generation without a network refresh.
+            val payload = "[Adblock Plus 2.0]\n! Title: uBlock fixture\n" +
+                (1..110).joinToString("\n") { "||ads-$it.test^" }
+            names.forEach { File(dir, it).writeText(payload) }
+            model.fetchList = { urls, _, _ ->
+                requests += urls.first()
+                AdblockListDownloader.Result.Downloaded(payload, null, urls.first())
+            }
+            finish(model.loadBlockList(false))
+            assertEquals(listOf("https://ublockorigin.github.io/uAssets/filters/quick-fixes.txt"), requests)
+            assertEquals(priorFull, model.config.blockListUpdatedAt)
+            assertTrue(model.config.blockQuickCheckedAt > priorFull)
+            finish(model.loadBlockList(false))
+            assertEquals(1, requests.size)
+        } finally {
+            model.clear()
+            val prefixes = names + "${AdblockCache.REVISION}-${AdblockCache.sourceKey(source)}-"
+            dir.listFiles()?.filter { file -> prefixes.any(file.name::startsWith) }?.forEach { it.delete() }
+            model.config.blockListRetryAt = 0
+            model.config.blockListUpdatedAt = 0
+            model.config.blockQuickCheckedAt = 0
         }
     }
 

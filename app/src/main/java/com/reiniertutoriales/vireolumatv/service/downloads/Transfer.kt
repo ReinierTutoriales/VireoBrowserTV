@@ -150,6 +150,7 @@ class FileTransfer internal constructor(
             if (job.cancelled) return Outcome.Cancelled
             val offset = job.bytesReceived
             val resume = offset > 0 && validator != null
+            var appendedToExistingFile = false
             var connection: HttpURLConnection? = null
             try {
                 connection = network { connect(url, if (resume) offset else 0) }
@@ -157,8 +158,10 @@ class FileTransfer internal constructor(
                 keepCookies(url, connection)
                 when {
                     code == HttpURLConnection.HTTP_OK -> return receive(connection, startOver = true)
-                    code == HttpURLConnection.HTTP_PARTIAL && resume && validRange(connection, offset, job.size) ->
+                    code == HttpURLConnection.HTTP_PARTIAL && resume && validRange(connection, offset, job.size) -> {
+                        appendedToExistingFile = true
                         return receive(connection, startOver = false)
+                    }
                     code in REDIRECTS -> {
                         // Followed here so that an http → https redirect works too.
                         val next = redirectTarget(url, connection.getHeaderField("Location"))
@@ -183,8 +186,8 @@ class FileTransfer internal constructor(
                 if (job.cancelled) return Outcome.Cancelled
                 val cause = failure.cause ?: failure
                 if (!isTransient(cause)) return Outcome.Failed(0, cause.toString())
-                // Bytes received since the last attempt prove the connection works: count again from zero.
-                if (job.bytesReceived > offset) retries = 0
+                // Only bytes appended to the same file count as durable progress.
+                if (appendedToExistingFile && job.bytesReceived > offset) retries = 0
                 val delay = retryDelay(++retries, null)
                 if (retries >= CONNECT_ATTEMPTS || delay == null) return Outcome.Failed(0, cause.toString())
                 Log.i(TAG, "Download interrupted at ${job.bytesReceived} bytes, attempt $retries: $cause")

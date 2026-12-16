@@ -74,12 +74,14 @@ jobs:
       - name: Validate source inventory and bundled assets
         run: |
           python scripts/check-source-inventory.py
+          python scripts/generate-rust-notices.py --check
           python scripts/generate-brand-assets.py --check
           python scripts/refresh-bundled-filters.py
       - name: Test scripts and WebView policies
         run: |
           node scripts/test-home-page-security.cjs
           python scripts/test-apk-provenance.py
+          bash scripts/test-release-target.sh
           python scripts/test-memory-capture.py
           python scripts/test-update-dependencies.py
           node scripts/test-blob-transfer.cjs
@@ -262,3 +264,18 @@ jobs:
           name: release-startup-api-${{ matrix.api }}
           path: startup-report/
           retention-days: 7
+
+  # One stable status for branch protection even when the Android API matrix changes.
+  ci-gate:
+    needs: [build, startup]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require build and Android startup
+        env:
+          BUILD_RESULT: ${{ needs.build.result }}
+          STARTUP_RESULT: ${{ needs.startup.result }}
+        run: |
+          printf 'Build: %s\nAndroid startup matrix: %s\n' "$BUILD_RESULT" "$STARTUP_RESULT"
+          test "$BUILD_RESULT" = success && test "$STARTUP_RESULT" = success

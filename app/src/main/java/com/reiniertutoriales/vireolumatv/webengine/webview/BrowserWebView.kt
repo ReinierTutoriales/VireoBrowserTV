@@ -7,7 +7,6 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.net.Uri
-import android.net.http.SslError
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -19,7 +18,6 @@ import android.view.View
 import android.webkit.WebBackForwardList
 import android.webkit.WebSettings
 import android.webkit.WebView
-import androidx.annotation.VisibleForTesting
 import androidx.core.graphics.createBitmap
 import androidx.core.net.toUri
 import androidx.webkit.WebSettingsCompat
@@ -28,7 +26,6 @@ import androidx.webkit.WebViewFeature
 import com.reiniertutoriales.vireolumatv.AppContext
 import com.reiniertutoriales.vireolumatv.Config
 import com.reiniertutoriales.vireolumatv.utils.RemoteInput
-import java.net.URLEncoder
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -52,39 +49,13 @@ open class BrowserWebView(context: Context, internal val engine: WebViewPageEngi
     private val adblockPage by lazy { AdblockPageController(this) }
     private val mediaPolicy by lazy { MediaPolicyController(this, config) }
     private var pointerMode = true
-    internal val usesWebMessageBridge =WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)
 
     /** The address the browser asked for, before redirects; the base for ad and home page rules. */
     @Volatile var currentOriginalUrl: Uri? = null
-    /** The certificate error shown on the warning page. */
-    @Volatile var lastSSLError: SslError? = null
-    /**
-     * The certificate error the user chose to trust once on the warning page: it lets exactly that
-     * certificate through for its own host, and is dropped by the next committed page or by a load
-     * of another host, so an unused approval can never be spent later or elsewhere.
-     */
-    @Volatile internal var trustedCertificate: CertificateTrust.Approval? = null
-    /**
-     * The address whose certificate error WebView now lets through by itself: after proceed() it
-     * remembers that host and error for the whole process, which on a TV can mean days. The visit
-     * ends on a page of another host or when the view goes, and then that memory is cleared.
-     */
-    private var proceededUrl: String? = null
-    @VisibleForTesting internal var forgetProceededCertificates: () -> Unit = { clearSslPreferences() }
 
-    /** WebView was told to proceed past the certificate error of [url]. */
-    internal fun onCertificateProceeded(url: String?) {
-        proceededUrl = url
-    }
-
-    private fun endCertificateVisit(next: String?) {
-        val proceeded = proceededUrl ?: return
-        if (next != null && CertificateTrust.sameHost(proceeded, next)) return
-        proceededUrl = null
-        forgetProceededCertificates()
-    }
-    @Volatile var certificateErrorPageUrl: String? = null
-        private set
+    private var certificateWarningLoaded = false
+    internal val showsCertificateWarning: Boolean
+        get() = certificateWarningLoaded && currentOriginalUrl?.toString() == ASSET_BASE
 
     private val ui = Handler(Looper.getMainLooper())
     private val destroyed = AtomicBoolean(false)
@@ -108,23 +79,13 @@ open class BrowserWebView(context: Context, internal val engine: WebViewPageEngi
         }
         // The synchronous all-frame bridge exposes filters only, never privileged actions.
         addJavascriptInterface(FilterBridge(engine), JS_INTERFACE_NAME)
-        if (usesWebMessageBridge) installWebMessageListeners()
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) installDownloadMessageListener()
         // Before the first navigation, so the first page already sees the codec policy.
         mediaPolicy.refresh()
     }
 
     @SuppressLint("RequiresFeature")
-    private fun installWebMessageListeners() {
-        // Top-level warning only. An embedded frame cannot approve another site's certificate.
-        WebViewCompat.addWebMessageListener(this, "VireoCertificate", setOf("*")) {
-                _, message, _, isMainFrame, _ ->
-            // Ignore callbacks queued for a tab that was destroyed or replaced.
-            if (destroyed.get() || engine.view !== this) return@addWebMessageListener
-            if (mayApproveCertificateMessage(isMainFrame, message.data, url, ASSET_BASE,
-                    shownCertificateError() != null)) {
-                engine.privileged.approveCertificate()
-            }
-        }
+    private fun installDownloadMessageListener() {
         // Blob downloads of the visible page's own main frame; see DownloadMessage.
         WebViewCompat.addWebMessageListener(this, "VireoDownload", setOf("*")) {
                 _, message, sourceOrigin, isMainFrame, reply ->
@@ -140,14 +101,8 @@ open class BrowserWebView(context: Context, internal val engine: WebViewPageEngi
         }
     }
 
-    /**
-     * Loads [url]: "about:home" opens the home page the settings choose, internal warning pages
-     * come from assets, anything else is loaded as it is.
-     */
     override fun loadUrl(url: String) {
-        if (url != certificateErrorPageUrl) certificateErrorPageUrl = null
-        trustedCertificate?.let { if (!CertificateTrust.sameHost(it.url, url)) trustedCertificate = null }
-        if (url.startsWith(APP_SCHEME)) return loadInternal(url.toUri())
+        certificateWarningLoaded = false
         val target = if (url == Config.HOME_URL_ALIAS) homeAddress() else url
         if (target == null) return loadBlank()
         // The address asked for, before any redirect: the base for ad and home page rules.
@@ -165,27 +120,12 @@ open class BrowserWebView(context: Context, internal val engine: WebViewPageEngi
 
     private fun loadBlank() = loadDataWithBaseURL(null, "", "text/html", "UTF-8", null)
 
-    /** The certificate warning is the only internal page, and only for the error being shown. */
-    private fun loadInternal(uri: Uri) {
-        if (uri.authority != WARNING_HOST || uri.getQueryParameter("type") != WARNING_CERT_PATH) return
-        val error = lastSSLError ?: return
+    /** Shows the local warning after WebView has cancelled the failing load. */
+    internal fun showCertificateErrorPage(url: String, primaryError: Int, details: String) {
         val template = context.assets.open(CERTIFICATE_WARNING_ASSET).bufferedReader().use { it.readText() }
-        loadDataWithBaseURL(ASSET_BASE, CertificateWarningPage.render(AppLanguages.localized(context), template, error.url, error.primaryError,
-            error.certificate?.toString().orEmpty(), usesWebMessageBridge), "text/html", "UTF-8",
-            uri.getQueryParameter("url"))
-    }
-
-    /** The error the certificate warning on screen is about; null on any other page. */
-    internal fun shownCertificateError(): SslError? =
-        lastSSLError?.takeIf { BridgePagePolicy.isCertificatePage(currentOriginalUrl, certificateErrorPageUrl, true) }
-
-    /** Replaces the page with the certificate warning, which can offer to trust [error] once. */
-    internal fun showCertificateErrorPage(error: SslError) {
-        lastSSLError = error
-        val url = "$APP_SCHEME$WARNING_HOST?type=$WARNING_CERT_PATH&url=" +
-            URLEncoder.encode(error.url, "UTF-8")
-        certificateErrorPageUrl = url
-        loadUrl(url)
+        val page = CertificateWarningPage.render(AppLanguages.localized(context), template, url, primaryError, details)
+        certificateWarningLoaded = true
+        loadDataWithBaseURL(ASSET_BASE, page, "text/html", "UTF-8", url)
     }
 
     /** One blocked request; a burst is reported to the window once, after [BLOCKED_ADS_REPORT_DELAY_MS]. */
@@ -196,18 +136,13 @@ open class BrowserWebView(context: Context, internal val engine: WebViewPageEngi
     }
 
     internal fun onDocumentStarted(url: String) {
+        if (url != ASSET_BASE) certificateWarningLoaded = false
         chromeClient.cancelFileChooser()
         currentOriginalUrl = url.toUri()
         // Refresh cached policy before the fallback injection, so a changed setting
         // cannot inject the previous document policy on older WebView providers.
         mediaPolicy.refresh()
         mediaPolicy.onPageStarted()
-        if (url != ASSET_BASE) {
-            certificateErrorPageUrl = null
-            // A page committed: the approval was used for it or is no longer needed.
-            trustedCertificate = null
-            endCertificateVisit(url)
-        }
     }
 
     internal fun onDocumentStartReported(url: String) = youtubeAdblock.onPage(url)
@@ -225,8 +160,10 @@ open class BrowserWebView(context: Context, internal val engine: WebViewPageEngi
         ).also { pageScript = it }
     }
 
-    override fun restoreState(inState: Bundle): WebBackForwardList? =
-        super.restoreState(inState).also { currentOriginalUrl = url?.toUri() }
+    override fun restoreState(inState: Bundle): WebBackForwardList? {
+        certificateWarningLoaded = false
+        return super.restoreState(inState).also { currentOriginalUrl = url?.toUri() }
+    }
 
     /** In pointer mode the stick and D-pad drive the pointer, not the page. */
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean =
@@ -278,7 +215,6 @@ open class BrowserWebView(context: Context, internal val engine: WebViewPageEngi
         engine.privileged.invalidateTransfers()
         destroyed.set(true)
         pendingBlockedAds.set(0)
-        endCertificateVisit(null)
         permissions.destroy()
         ui.removeCallbacks(reportBlockedAds)
         youtubeAdblock.destroy()
@@ -290,9 +226,6 @@ open class BrowserWebView(context: Context, internal val engine: WebViewPageEngi
     companion object {
         const val TAG = "BrowserWebView"
         const val LOG_TAG = "VireoLumaTV WebView"
-        const val APP_SCHEME = "internal://"
-        const val WARNING_HOST = "warning"
-        const val WARNING_CERT_PATH = "certificate"
         private const val JS_INTERFACE_NAME = "VireoLumaTVApp"
         private const val ASSET_BASE = "file:///android_asset/"
         private const val CERTIFICATE_WARNING_ASSET = "pages/warning-certificate.html"
@@ -302,13 +235,3 @@ open class BrowserWebView(context: Context, internal val engine: WebViewPageEngi
         @Volatile private var pageScript: String? = null
     }
 }
-
-/** One-way gate for privileged warning-page messages, never trust a web subframe. */
-internal fun mayApproveCertificateMessage(
-    isMainFrame: Boolean,
-    command: String?,
-    documentUrl: String?,
-    warningPageUrl: String,
-    warningActive: Boolean,
-): Boolean = isMainFrame && command == "trustCertificateOnce" &&
-    documentUrl == warningPageUrl && warningActive

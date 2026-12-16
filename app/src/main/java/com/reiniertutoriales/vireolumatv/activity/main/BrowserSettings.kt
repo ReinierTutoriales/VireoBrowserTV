@@ -23,17 +23,21 @@ class BrowserSettings : ScreenModel() {
     }
 
     fun setSearchEngineURL(url: String) {
-        config.searchAddress.value = url
-        if (homePageMode == Config.HomePageMode.SEARCH_ENGINE) homePage = searchHome(url)
+        if (config.searchAddress.value != url) config.searchAddress.value = url
+        if (homePageMode == Config.HomePageMode.SEARCH_ENGINE) {
+            val target = searchHome(url)
+            if (homePage != target) homePage = target
+        }
     }
 
     fun setHomePageProperties(mode: Config.HomePageMode, customHomePageUrl: String?) {
-        homePageMode = mode
-        homePage = when (mode) {
+        if (homePageMode != mode) homePageMode = mode
+        val target = when (mode) {
             Config.HomePageMode.SEARCH_ENGINE -> searchHome(config.searchAddress.value)
             Config.HomePageMode.CUSTOM -> customHomePageUrl ?: Config.HOME_URL_ALIAS
             Config.HomePageMode.HOME_PAGE, Config.HomePageMode.BLANK -> Config.HOME_URL_ALIAS
         }
+        if (homePage != target) homePage = target
     }
 
     /** The search site's start page: its scheme and host, without path or query. */

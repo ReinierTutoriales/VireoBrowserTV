@@ -12,11 +12,12 @@ use adblock::blocker::BlockerResult;
 use adblock::cosmetic_filter_cache::UrlSpecificResources;
 use adblock::lists::{FilterSet, ParseOptions};
 use adblock::request::Request;
-use adblock::resources::{PermissionMask, Resource};
+use adblock::resources::{InMemoryResourceStorage, PermissionMask, Resource, ResourceImpl, ResourceStorageBackend};
 use adblock::Engine;
 use scoped::Scoped;
 use jni::errors::ThrowRuntimeExAndDefault;
 use jni::objects::{JBooleanArray, JClass, JObjectArray, JString};
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs::File;
 use std::io::{self, BufWriter, Write};
@@ -40,6 +41,22 @@ fn text(env: &Env, value: &JString) -> jni::errors::Result<String> {
     value.try_to_string(env)
 }
 
+/// One resource table per generation, shared by the main and auxiliary rule engines.
+#[derive(Clone)]
+struct SharedResources(Arc<InMemoryResourceStorage>);
+
+impl SharedResources {
+    fn new(resources: Vec<Resource>) -> Self {
+        Self(Arc::new(InMemoryResourceStorage::from_resources(resources)))
+    }
+}
+
+impl ResourceStorageBackend for SharedResources {
+    fn get_resource(&self, resource_ident: &str) -> Option<ResourceImpl> {
+        self.0.get_resource(resource_ident)
+    }
+}
+
 /// The list engine and the rules it cannot apply itself (see [scoped]).
 struct Blocker {
     engine: Engine,
@@ -56,7 +73,7 @@ struct MainPriorities {
 }
 
 impl MainPriorities {
-    fn build(source: String, resources: &[Resource]) -> Self {
+    fn build(source: String, resources: &SharedResources) -> Self {
         let mut has_ranked = false;
         let mut has_negative = false;
         let mut rules = Vec::new();
@@ -99,7 +116,7 @@ impl MainPriorities {
             set.add_filter_list(exceptions[1].clone(), options(true));
             set.add_filter_list(exceptions[0].clone(), options(false));
             let mut eng = Engine::new_with_filter_set(set);
-            eng.use_resources(resources.to_vec());
+            eng.use_resource_storage(resources.clone());
             levels.push((imp, prio, eng));
         }
         levels.sort_by_key(|a| std::cmp::Reverse((a.0, a.1)));
@@ -192,10 +209,10 @@ impl Blocker {
         let source = std::str::from_utf8(after_main.get(prio_end..)?).ok()?.to_owned();
         let mut engine = Engine::default();
         engine.deserialize(main).ok()?;
-        let parsed = parse_resources(resources);
-        let main_priorities = MainPriorities::build(prio_source, &parsed);
-        engine.use_resources(parsed.clone());
-        Some(Blocker::new(engine, Scoped::build(source, options, parsed), main_priorities))
+        let storage = SharedResources::new(parse_resources(resources));
+        let main_priorities = MainPriorities::build(prio_source, &storage);
+        engine.use_resource_storage(storage.clone());
+        Some(Blocker::new(engine, Scoped::build(source, options, storage), main_priorities))
     }
 
     /// Main blocks win; exceptions lift scoped rules unless a matching rule is important.
@@ -206,12 +223,12 @@ impl Blocker {
         let Some((scoped, scoped_imp, scoped_prio)) = self.scoped.as_ref().and_then(|s| s.check(request, hostname(source))) else {
             return result;
         };
-        let main_redirect = result.redirect.as_ref().map(|body| {
-            self.main_priorities.best_redirect(request).unwrap_or_else(|| (false, 0, body.clone()))
-        });
+        let ranked_main = |body| {
+            self.main_priorities.best_redirect(request).unwrap_or((false, 0, body))
+        };
         if result.should_block() {
             if let Some(scoped_redirect) = scoped.redirect {
-                result.redirect = Some(match main_redirect {
+                result.redirect = Some(match result.redirect.take().map(ranked_main) {
                     None => scoped_redirect,
                     Some((main_imp, main_prio, main_body)) => {
                         if (scoped_imp, scoped_prio) > (main_imp, main_prio) { scoped_redirect } else { main_body }
@@ -230,7 +247,7 @@ impl Blocker {
             return result;
         }
         let mut out = scoped;
-        if let Some((main_imp, main_prio, main_body)) = main_redirect {
+        if let Some((main_imp, main_prio, main_body)) = result.redirect.map(ranked_main) {
             out.redirect = Some(match out.redirect {
                 None => main_body,
                 Some(scoped_body) => {
@@ -253,7 +270,7 @@ struct Builder {
     scoped: String,
     main_redirects: String,
     resources: Vec<Resource>,
-    /// Names and aliases of the shipped resources, for [without_unknown_redirects].
+    /// Names and aliases of the shipped resources, for [has_shipped_redirect].
     known: HashSet<String>,
 }
 
@@ -269,24 +286,41 @@ impl Builder {
     }
 
     fn add(&mut self, list: String, trusted: bool) {
-        let list = without_unknown_redirects(list, &self.known);
-        let list = scoped::partition(list, trusted, &mut self.scoped);
-        for line in list.lines() {
-            let trimmed = line.trim();
-            if trimmed.contains("redirect") && !trimmed.starts_with('!') && !trimmed.starts_with('[') {
-                self.main_redirects.push(if trusted { 'T' } else { 'U' });
-                self.main_redirects.push_str(trimmed);
-                self.main_redirects.push('\n');
+        // Filter and route each line once. Reuse the JNI string if nothing is moved or dropped.
+        let mut main = None;
+        let flag = if trusted { 'T' } else { 'U' };
+        let mut offset = 0;
+        for original in list.split_inclusive('\n') {
+            let line = main_document_rule(original.trim());
+            let drop = !has_shipped_redirect(&line, &self.known) ||
+                scoped::take_rule(&line, flag, &mut self.scoped);
+            if drop {
+                main.get_or_insert_with(|| list[..offset].to_owned());
+            } else {
+                if matches!(&line, Cow::Owned(_)) {
+                    let keep = main.get_or_insert_with(|| list[..offset].to_owned());
+                    keep.push_str(&line);
+                    keep.push('\n');
+                } else if let Some(ref mut keep) = main {
+                    keep.push_str(original);
+                }
+                if line.contains("redirect") && !line.starts_with('!') && !line.starts_with('[') {
+                    self.main_redirects.push(flag);
+                    self.main_redirects.push_str(&line);
+                    self.main_redirects.push('\n');
+                }
             }
+            offset += original.len();
         }
-        self.set.add_filter_list(list, options(trusted));
+        self.set.add_filter_list(main.unwrap_or(list), options(trusted));
     }
 
     fn finish(self) -> Blocker {
-        let scoped = Scoped::build(self.scoped, options, self.resources.clone());
-        let main_priorities = MainPriorities::build(self.main_redirects, &self.resources);
+        let storage = SharedResources::new(self.resources);
+        let scoped = Scoped::build(self.scoped, options, storage.clone());
+        let main_priorities = MainPriorities::build(self.main_redirects, &storage);
         let mut engine = Engine::new_with_filter_set(self.set);
-        engine.use_resources(self.resources);
+        engine.use_resource_storage(storage);
         Blocker::new(engine, scoped, main_priorities)
     }
 }
@@ -321,6 +355,25 @@ fn load_resources(engine: &mut Engine, resources_json: &str) {
     engine.use_resources(parse_resources(resources_json));
 }
 
+/// 0.13 rejects a document rule entirely when it also names popup/popunder. Preserve
+/// the document portion only when explicitly requested; popup-only rules stay auxiliary.
+fn main_document_rule(line: &str) -> Cow<'_, str> {
+    if !line.contains("popup") && !line.contains("popunder") {
+        return Cow::Borrowed(line);
+    }
+    if line.starts_with('!') || line.starts_with('[') || scoped::is_cosmetic(line) {
+        return Cow::Borrowed(line);
+    }
+    let Some((pattern, options)) = line.rsplit_once('$') else { return Cow::Borrowed(line) };
+    let popup = |option| matches!(option, "popup" | "popunder");
+    if options.split(',').any(popup) &&
+        options.split(',').any(|option| matches!(option, "document" | "doc")) {
+        let kept: Vec<_> = options.split(',').filter(|option| !popup(option)).collect();
+        return Cow::Owned(format!("{pattern}${}", kept.join(",")));
+    }
+    Cow::Borrowed(line)
+}
+
 /// Name of a `redirect=`/`redirect-rule=` option without its `:priority` suffix.
 fn redirect_target(option: &str) -> Option<&str> {
     let value = option.strip_prefix("redirect=").or_else(|| option.strip_prefix("redirect-rule="))?;
@@ -330,26 +383,13 @@ fn redirect_target(option: &str) -> Option<&str> {
 /// Drops network rules whose `$redirect` resource is not shipped. adblock-rust would still block the
 /// request with no replacement (a hard error for players expecting e.g. the IMA SDK); uBlock Origin
 /// discards such filters instead, so the request goes through.
-fn without_unknown_redirects(list: String, known: &HashSet<String>) -> String {
-    if !list.contains("redirect") {
-        return list;
+fn has_shipped_redirect(line: &str, known: &HashSet<String>) -> bool {
+    if !line.contains("redirect") || line.contains("##") || line.contains("#@#") {
+        return true;
     }
-    let keep = |line: &str| {
-        if !line.contains("redirect") || line.contains("##") || line.contains("#@#") {
-            return true;
-        }
-        let Some(dollar) = line.rfind('$') else { return true };
-        line[dollar + 1..]
-            .split(',')
-            .filter_map(redirect_target)
-            .all(|name| name == "none" || known.contains(name))
-    };
-    let mut out = String::with_capacity(list.len());
-    for line in list.lines().filter(|line| keep(line)) {
-        out.push_str(line);
-        out.push('\n');
-    }
-    out
+    let Some((_, modifiers)) = line.rsplit_once('$') else { return true };
+    modifiers.split(',').filter_map(redirect_target)
+        .all(|name| name == "none" || known.contains(name))
 }
 
 fn options(trusted: bool) -> ParseOptions {
@@ -579,6 +619,18 @@ mod tests {
         let redirect = verdict(&engine, "https://cdn.test/ads/loader.js", page, "script", "GET");
         assert!(redirect.starts_with("data:application/javascript;base64,"), "{redirect}");
         assert_eq!(verdict(&engine, "not a url", page, "script", "GET"), "");
+    }
+
+    #[test]
+    fn mixed_document_and_popup_rule_keeps_its_document_part_only() {
+        let engine = engine_for("||mixed.test^$document,popup\n@@||mixed.test/ok^$doc,popup\n||popup-only.test^$popup");
+        for engine in [&engine, &Blocker::deserialize(&engine.serialize(), NOOPJS).unwrap()] {
+            let page = "https://page.test/";
+            assert_eq!(verdict(engine, "https://mixed.test/blocked", page, "document", "GET"), VERDICT_BLOCK);
+            assert_eq!(verdict(engine, "https://mixed.test/ok", page, "document", "GET"), "");
+            assert_eq!(verdict(engine, "https://mixed.test/file.js", page, "script", "GET"), "");
+            assert_eq!(verdict(engine, "https://popup-only.test/", page, "document", "GET"), "");
+        }
     }
 
     #[test]

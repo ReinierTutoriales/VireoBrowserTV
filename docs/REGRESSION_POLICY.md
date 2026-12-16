@@ -35,7 +35,14 @@ UPDATED/PARTIAL/CACHED/ERROR y programa actualización cada 24 horas,
 reintento parcial a las 6 horas y reintento de fallo de red a los 60 minutos. Los disparadores de primer plano, sesión larga y conectividad se implementaron
 en el [lote adblock](audit/ADBLOCK_OFF_DEVICE_20261007.md); validar integración
 y compatibilidad real en TV sigue pendiente.
-No concluir que cada resultado CACHED significa fallo del bloqueador.
+No concluir que cada resultado CACHED significa fallo del bloqueador. Solo un
+intento sin listas validadas y con todos sus fallos de transporte puede adelantar
+el reintento al recuperar red. Una respuesta HTTP rechazada, un fallo TLS o una
+lista inválida mantienen la espera, independientemente del orden de las réplicas.
+Al cambiar de red predeterminada, solo se reintenta la página visible si su carga
+había fallado.
+Abrir Favoritos usa iconos almacenados, sin contactar con los sitios solo para
+cargar la lista.
 
 ## 2. Contrato de navegación protegido
 
@@ -103,7 +110,8 @@ escala 1,1 (botones), 1,05 (pestañas y botones de texto) o 1,025 (filas), segú
 Los controles del navegador son una capa superior sobre un degradado, dentro de los márgenes seguros de
 48/27 dp; las pestañas reparten el ancho entre los márgenes para que quepan cuatro y «+» (198 dp en 960 dp), con la altura y el objetivo de foco de los comandos (40 dp en TV, 48 dp táctil; 2026-11-10). El menú de aplicación es un panel
 lateral a la derecha con icono por entrada; Atrás lo cierra sin elegir. La vista previa de otra pestaña
-ocupa la pantalla detrás de los controles, sin recortar. Las acciones y el orden de foco
+ocupa la pantalla detrás de los controles, sin recortar. Cambios de título o URL
+en otra pestaña no cambian la selección del mando. Las acciones y el orden de foco
 (N01–N06) conservan las correcciones posteriores de controles deshabilitados y cierre de pestañas. Pendiente de validación en Android TV.
 
 **Identidad de VireoLumaTV (2026-11-11):** el nombre de la aplicación y del proyecto es **VireoLumaTV**; **VLTV** son únicamente sus iniciales utilizadas en el logotipo, sin cambio de nombre ni marca independiente. Conservar esta distinción en la interfaz, documentación y publicaciones. El PNG aprobado vive en `assets/brand/approved-source.png`. El banner de TV rellena el lienzo de 640 × 360 px con fondo negro opaco (`#000000`) y margen lateral del 5 %; Acerca de conserva su transparencia y contorno. El icono adaptativo y el favicon usan el anillo con la V. El escudo conserva verde/rojo y las superficies AMOLED siguen negras.
@@ -229,6 +237,7 @@ en un popup ni romper login/OAuth, pagos o enlaces target=_blank legítimos.
 | Descargas HTTP/blob/data/stream | Acción nativa Descargar o confirmación con origen, nombre y tipo; política decide antes de encolar. No generar un diálogo por cada anuncio: agrupar/rechazar ráfagas. Tokens de blob no sustituyen la política de todos los tipos de descarga. |
 | Instaladores/enlaces externos | No instalar ni abrir aplicaciones por anuncio automáticamente; preservar descarga/acción explícita del usuario y flujo Android de permisos. |
 | Excepciones por sitio | Alcance claro y reversible; no desactivar TLS ni Safe Browsing; preservar login, archivos y reproducción legítimos. |
+| Certificados TLS de WebView | Cancelar siempre el error. El aviso de una navegación coincidente permite volver, no continuar. No reemplazar la página por un recurso con otra URL. [Contrato de Android](https://developer.android.com/reference/android/webkit/WebViewClient#onReceivedSslError(android.webkit.WebView,android.webkit.SslErrorHandler,android.net.http.SslError)). |
 
 El bloqueo de una petición debe dejar UI operativa y mensajes limitados; nunca
 crear un bucle de recargas, diálogos o pruebas JS que consuman CPU para «ganar»
@@ -330,14 +339,23 @@ Prueba física con mando/teclado/proveedor WebView pendiente.
 
 ## Aviso de actualizaciones de la aplicación
 
+El workflow de publicación distingue un resultado «no existe» de un error al
+consultar GitHub. Antes de crear la release fija una etiqueta nueva al SHA del
+APK verificado; no mueve etiquetas ni sobrescribe archivos existentes. Si la
+publicación falla después de fijarla, comprobar su SHA y el estado de la release
+antes de continuar manualmente; el workflow no borra ni reutiliza esa etiqueta.
+
 La variante `generic` comprueba nuevas releases firmadas cada 24 horas. Mientras
 la ventana está activa, un único temporizador dispara la siguiente comprobación;
-se cancela al pausar y se recalcula al volver. Un fallo reintenta a la hora, además
-de los disparadores de conectividad/primer plano. Una release detectada durante
+se cancela al pausar y se recalcula al volver. Un fallo guarda un aplazamiento de
+una hora que también se respeta al volver a la app o recuperar la conexión. Una release detectada durante
 fullscreen o en segundo plano se conserva hasta poder mostrar el diálogo al salir
 del vídeo o volver a la app. No se retrasa otra comprobación 24 horas hasta mostrar
 ese aviso; una recreación anterior vuelve a comprobar. No se consulta ni muestra
-en incógnito, `google` o `foss`, ni se instala sin aceptación del usuario.
+en incógnito, `google` o `foss`, ni se instala sin aceptación del usuario. El aviso
+y Ajustes comparten la descarga aceptada mientras vive la ventana. Si el sistema
+pide autorización para instalar, se vuelve a verificar el APK antes de continuar;
+rechazar el permiso no abre Ajustes otra vez por sí solo.
 
 ## Base de filtros sin conexión y trabajo repetido
 

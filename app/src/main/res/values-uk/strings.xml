@@ -25,6 +25,7 @@
     <string name="nav_reload">Оновити</string>
     <string name="nav_home">Головна</string>
     <string name="nav_menu">Меню</string>
+    <string name="blocker_reload_document">Перезавантажте сторінку, щоб застосувати зміну до її елементів і скриптів. Відтворення може перерватися.</string>
     <string name="blocker_toggle">Блокування реклами</string>
     <string name="tabs_new">Нова вкладка</string>
     <string name="tabs_title">Вкладка</string>
@@ -71,7 +72,6 @@
     <string name="cert_problem">Проблема</string>
     <string name="cert_details">Сертифікат</string>
     <string name="cert_go_back">Повернутися</string>
-    <string name="cert_proceed">Усе одно продовжити (небезпечно)</string>
     <string name="cert_expired">Термін дії сертифіката минув</string>
     <string name="cert_wrong_site">Сертифікат видано іншому сайту</string>
     <string name="cert_bad_date">Сертифікат недійсний на цю дату</string>

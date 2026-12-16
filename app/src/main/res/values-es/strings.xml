@@ -25,6 +25,7 @@
     <string name="nav_reload">Recargar</string>
     <string name="nav_home">Inicio</string>
     <string name="nav_menu">Menú</string>
+    <string name="blocker_reload_document">Recarga esta página para aplicar el cambio a sus elementos y scripts. La recarga puede interrumpir el vídeo.</string>
     <string name="blocker_toggle">Bloqueo de anuncios</string>
     <string name="tabs_new">Nueva pestaña</string>
     <string name="tabs_title">Pestaña</string>
@@ -71,7 +72,6 @@
     <string name="cert_problem">Problema</string>
     <string name="cert_details">Certificado</string>
     <string name="cert_go_back">Volver</string>
-    <string name="cert_proceed">Continuar de todos modos (no seguro)</string>
     <string name="cert_expired">El certificado ha caducado</string>
     <string name="cert_wrong_site">El certificado pertenece a otro sitio</string>
     <string name="cert_bad_date">El certificado no es válido en esta fecha</string>

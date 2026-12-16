@@ -61,10 +61,16 @@ class UpdateCheckTest {
         assertEquals("Not due again the same day", 1, fetches)
     }
 
-    @Test fun aFailedCheckStaysDue() {
+    @Test fun aFailedCheckDefersNewFetchesEvenAfterPausing() {
         check { throw java.io.IOException("offline") }
         assertEquals(1, fetches)
-        assertTrue(due)
+        assertFalse(due)
+        assertEquals(0L, prefs.getLong(UpdateSchedule.LAST_CHECK_KEY, 0L))
+        activity.stopUpdateTimer()
+        activity.updateForeground = true
+        check { error("must not fetch before the retry deadline") }
+        assertEquals(1, fetches)
+        assertTrue(activity.updateTimer?.isActive == true)
     }
 
     @Test fun noCheckBeforeStartUpOrInPrivateMode() {
@@ -134,9 +140,12 @@ class UpdateCheckTest {
     @Test fun aFailedForegroundCheckSchedulesABoundedRetry() {
         activity.updateForeground = true
         check { throw java.io.IOException("offline") }
-        assertTrue(due)
+        val remaining = UpdateSchedule.delayUntilDue(prefs, System.currentTimeMillis())
+        assertTrue(remaining in 1..UpdateSchedule.RETRY_MS)
         assertTrue(activity.updateTimer?.isActive == true)
-        assertTrue(UpdateSchedule.RETRY_MS > 0L && UpdateSchedule.RETRY_MS < UpdateSchedule.INTERVAL_MS)
+        shadowOf(Looper.getMainLooper()).idleFor(remaining - 1, TimeUnit.MILLISECONDS)
+        assertEquals("Timer does not fetch early", 1, fetches)
+        assertTrue(UpdateSchedule.RETRY_MS < UpdateSchedule.INTERVAL_MS)
     }
 
     @Test fun dismissAfterPauseRearmsOneTimerWithoutRefetchingTheOfferedRelease() {

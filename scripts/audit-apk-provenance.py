@@ -20,12 +20,13 @@ REMOVED_ASSETS = (
 PACKAGED_SOURCES = (
     'generic_injects.js', 'pages/home/index.html', 'pages/warning-certificate.html',
     'licenses/NOTICE.md', 'licenses/APP-LICENSE.txt', 'licenses/GPL-3.0.txt',
-    'adblock/baseline/manifest.json',
+    'licenses/SOURCES.txt', 'licenses/rust-crates.txt', 'adblock/baseline/manifest.json',
 )
 GENERATED_SOURCES = {
     'licenses/NOTICE.md': 'NOTICE.md',
     'licenses/APP-LICENSE.txt': 'LICENSE.md',
     'licenses/GPL-3.0.txt': 'licenses/GPL-3.0.txt',
+    'licenses/rust-crates.txt': 'licenses/rust-crates.txt',
 }
 
 

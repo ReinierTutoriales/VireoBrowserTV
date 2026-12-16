@@ -91,7 +91,7 @@ internal object FilterBridgeUrlPolicy {
 }
 
 /**
- * Certificate approval and blob downloads through main-frame-checked WebMessages.
+ * Blob downloads through main-frame-checked WebMessages.
  * Blob steps run in order on one background thread, write each chunk straight to a [BlobSpool] and
  * answer on the main thread; a transfer completes only for the document key it began from.
  */
@@ -108,21 +108,6 @@ internal class PrivilegedPageActions(private val engine: WebViewPageEngine) {
     }
     private val blobs = BlobTransfers(SystemClock::uptimeMillis, ::newToken) {
         BlobSpool.open(File(VireoLumaTVApp.instance.cacheDir, SPOOL_DIR))
-    }
-    private val page get() = engine.view as? BrowserWebView
-
-    fun approveCertificate() {
-        val originView = page ?: return
-        val error = originView.shownCertificateError() ?: return
-        // An embedded script must never approve a certificate error without a real TV
-        // remote or touch activation. This check does not identify the calling frame.
-        if (!UserActivation.consume()) return
-        main.post {
-            val view = page ?: return@post
-            if (view !== originView || view.shownCertificateError() !== error) return@post
-            view.trustedCertificate = CertificateTrust.Approval(error.url, error.certificate)
-            engine.load(error.url)
-        }
     }
 
     /**

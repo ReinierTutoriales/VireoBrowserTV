@@ -99,7 +99,7 @@ data class BrowserTab(
     fun readStoredHistory(): Any? = try {
         stateFile()?.takeIf { it.isFile }?.let { file ->
             val length = file.length()
-            if (length !in 1..(Int.MAX_VALUE - 8).toLong()) null else file.inputStream().use { input ->
+            if (length !in 1..MAX_HISTORY_BYTES.toLong()) null else file.inputStream().use { input ->
                 // One exact-sized array: avoid a growing buffer plus a second full copy.
                 val bytes = ByteArray(length.toInt())
                 DataInputStream(input).readFully(bytes)
@@ -121,6 +121,10 @@ data class BrowserTab(
         val prefix = if (incognito) "private-tab-" else "tab-"
         val name = wvStateFileName?.takeIf { it.startsWith(prefix) } ?: prefix + UUID.randomUUID()
         val bytes = if (state is Bundle) BundleBytes.encode(state) else state.toString().toByteArray(Charsets.UTF_8)
+        if (bytes.size !in 1..MAX_HISTORY_BYTES) {
+            Log.w(TAG, "Tab history exceeds the storage budget; keeping the previous state")
+            return false
+        }
         if (BuildConfig.DEBUG) Log.d(TAG, "Encoded tab history: ${bytes.size} bytes")
         try {
             val directory = File(AppContext.context.filesDir, HISTORY_DIR)
@@ -219,6 +223,8 @@ data class BrowserTab(
         const val HISTORY_DIR = "wvstates"
         private const val PREVIEW_QUALITY = 85
         private const val PREVIEW_MAX_SIDE = 480
+        // Bound the byte array and subsequent Parcel allocation on low-memory TVs.
+        private const val MAX_HISTORY_BYTES = 8 * 1024 * 1024
         private const val PREVIEW_MAX_BYTES = 2L * 1024 * 1024
     }
 }

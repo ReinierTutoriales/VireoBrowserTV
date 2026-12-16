@@ -148,6 +148,14 @@ class ComposeControlsHost @JvmOverloads constructor(
         selectedTab.intValue = selected
     }
 
+    /** Page metadata changes do not move the selection or rebuild other tabs. */
+    internal fun refreshTab(tab: BrowserTab) {
+        val index = tabs.indexOfFirst { it.tab === tab }
+        if (index < 0) return
+        val updated = TabChip(tab)
+        if (tabs[index] != updated) tabs[index] = updated
+    }
+
     /** Moves focus to the title of the tab at [index], once it is composed. */
     fun focusTab(index: Int) {
         tabFocusRequest.value = (tabFocusRequest.value.first + 1) to index

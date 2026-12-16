@@ -20,31 +20,43 @@ focus and renderer recovery. Record device, WebView provider, APK/source SHA,
 page conditions, load times and app/renderer memory before comparing results.
 Previous device measurements remain evidence only for their measured builds and conditions.
 
-## Filter syntax coverage
+## Rule updates and budgets
 
-Counts refer to the filter snapshot fetched on 2026-10-30. The bundled snapshot
-is tracked in `assets/adblock/baseline/manifest.json`.
+HTTP validators track downloaded text, not compiled rules. Each compiled network
+or popup cache records the generation of its ordered text and trust flags.
+A later HTTP 304 retries a generation that failed to compile. If popup
+preparation fails, a working pair of main and popup rules stays active. On
+restart a popup cache or empty marker must match the main engine generation;
+if it does not, matching local text can rebuild it without network access.
+Sub-list composition enforces the same per-list limit as recovery
+and shares a combined budget across subscriptions.
 
-Applied by the bridge with adblock-rust 0.13.6:
+The default lists are refreshed daily; Quick fixes alone can be revalidated
+after eight hours. No fetch is scheduled in the background. Changing blocking
+globally applies to new requests immediately; reloading to clear an existing
+document's styles and scriptlets is an explicit choice.
 
-- `$to=` and `$denyallow=` run together in `native/adblock-jni/src/scoped.rs` to preserve
-  hostname matching and `$important` precedence. The upstream `$to=` implementation
-  has different destination matching and its own precedence. A `*` rule without
-  a `domain=`/`from=` page is ignored, as uBO requires.
-- `$method=`: the request's HTTP method reaches the engine (`nativeVerdict`).
-- `$popup`/`$popunder`: rewritten to `$document` in a separate engine for new windows
-  (`FilterListPreprocessor`).
-- `trusted-*` scriptlets: only from uBlock Origin's own lists (permission bit 1).
-- Scriptlets: `page_filters.js` implements every name the bundled lists invoke except
-  `mpegdash-prune` (1 rule); the library is built only in frames that receive a call.
+## Filter syntax and upstream
 
-Not applied (no WebView mechanism without rewriting network responses, or not supported by
-adblock-rust): `$replace` (77 rules), `##^` HTML filters (397), `$header=` (42), `$ipaddress=`,
-`$strict1p`/`$strict3p`, `$cname`, `$urlskip`, `$uritransform`, some `$removeparam` forms,
-`$csp` combined with a content type, and generic `#@#` exceptions.
-
-A matching `$redirect-rule` can supply a replacement across the main and scoped engines.
-On YouTube, list scriptlets are skipped and `youtube_adblock.js` handles that site.
+- The pinned engine is **adblock-rust 0.13.7**; the APK includes a generated
+  license inventory for the Android build graph, with runtime and build entries
+  labeled separately. The source version comes from Cargo.lock, not from a
+  second version string in the notice.
+- The Kotlin bridge uses a separate small engine for popup/popunder requests.
+  Mixed document/popup filters keep their explicit document rule in the main
+  engine; a popup-only exception never changes document filtering. Brave's
+  [native popup type](https://github.com/brave/adblock-rust/pull/759) is in
+  development, as is the [regex-set memory change](https://github.com/brave/adblock-rust/pull/714).
+  Neither is present in 0.13.7. Revisit the adapter after a stable update
+  preserves the opener, mixed types, popunders, and legitimate links.
+- Scoped rules preserve precedence across the main and auxiliary engines.
+  The parser routes lines in one pass and shares one redirect/scriptlet
+  resource table across the native engines of a generation.
+- Chrome WebView does not expose the response-rewriting surface of an extension.
+  The bridge returns allow/block/local replacement, not rewritten URLs, modified
+  CSP or response headers. It does not apply HTML filters or every uBO scriptlet.
+  The dedicated YouTube script is separate; no blanket blocking or speed claim
+  follows from a passing build.
 
 ## DOM regression coverage
 

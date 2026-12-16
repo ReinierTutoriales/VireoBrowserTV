@@ -3,12 +3,15 @@ package com.reiniertutoriales.vireolumatv.adblock
 import com.reiniertutoriales.vireolumatv.utils.BoundedReader
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.SocketException
+import java.net.SocketTimeoutException
 import java.net.URL
+import java.net.UnknownHostException
 import java.util.zip.GZIPInputStream
+import javax.net.ssl.SSLException
 
 /** A rejected primary must not disable blocking when a verified list mirror is available. */
 internal object AdblockListDownloader {
-    private const val MAX_TEXT_CHARS = 8 * 1024 * 1024
 
     /** HTTP cache validators of the copy saved on disk, sent only to the URL that produced it. */
     data class Validators(val url: String, val etag: String?, val lastModified: String?)
@@ -18,13 +21,6 @@ internal object AdblockListDownloader {
         class Downloaded(val text: String, val validators: Validators?, val url: String) : Result()
         /** HTTP 304: the saved copy is still the current list. */
         object NotModified : Result()
-    }
-
-    fun download(urls: List<String>, requiresAdblockHeader: Boolean): String {
-        return when (val result = fetch(urls, requiresAdblockHeader, null)) {
-            is Result.Downloaded -> result.text
-            Result.NotModified -> throw IOException("Unexpected HTTP 304 without validators")
-        }
     }
 
     /** Disallow cross-protocol redirects and redirects to cleartext from HTTPS sources. */
@@ -43,8 +39,27 @@ internal object AdblockListDownloader {
         System.getProperty(TEST_LOOPBACK_PROPERTY) == "true" &&
             url.protocol == "http" && url.host in setOf("127.0.0.1", "localhost", "::1")
 
+    private class FetchFailure(cause: Exception?, val transportOnly: Boolean) :
+        IOException("No usable filter list endpoint", cause)
+
+    /** A network change can help only when the failed attempt had no HTTP, TLS or list error. */
+    fun isTransportFailure(error: Throwable): Boolean {
+        var cause: Throwable? = error
+        var transport = false
+        while (cause != null) {
+            when (cause) {
+                is FetchFailure -> return cause.transportOnly
+                is SSLException -> return false
+                is SocketException, is SocketTimeoutException, is UnknownHostException -> transport = true
+            }
+            cause = cause.cause
+        }
+        return transport
+    }
+
     fun fetch(urls: List<String>, requiresAdblockHeader: Boolean, cached: Validators?): Result {
         var failure: Exception? = null
+        var transportOnly = true
         for (url in urls.distinct()) {
             try {
                 val connection = openVerifiedConnection(url)
@@ -77,7 +92,7 @@ internal object AdblockListDownloader {
                         else -> throw IOException("Unsupported filter list encoding: $encoding")
                     }
                     val text = BoundedReader(textStream.bufferedReader(Charsets.UTF_8),
-                        MAX_TEXT_CHARS).use { it.readText() }
+                        AdblockCache.MAX_LIST_CHARS).use { it.readText() }
                     if (!AdblockFilterListValidator.isValid(text, requiresAdblockHeader)) {
                         throw IOException("Server did not return a valid filter list")
                     }
@@ -90,9 +105,10 @@ internal object AdblockListDownloader {
                     connection.disconnect()
                 }
             } catch (e: Exception) {
+                transportOnly = transportOnly && isTransportFailure(e)
                 failure = e
             }
         }
-        throw IOException("No usable filter list endpoint", failure)
+        throw FetchFailure(failure, transportOnly && failure != null)
     }
 }

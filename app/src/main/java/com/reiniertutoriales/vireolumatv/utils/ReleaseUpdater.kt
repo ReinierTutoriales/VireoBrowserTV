@@ -8,6 +8,11 @@ import android.provider.Settings
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import com.reiniertutoriales.vireolumatv.BuildConfig
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
@@ -93,8 +98,7 @@ nsiyz3dy2TB63QNpK+ib5XGS2c3pDjtOq89+ayf+TNXRR9uFnL8QWoU9Wg==
     /** Hands [apk] to the system installer. False when this app may not install packages yet. */
     fun install(context: Context, apk: File): Boolean {
         // Before API 26 the system asks for the unknown-sources permission itself, during installation.
-        val mayInstall = Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()
-        if (!mayInstall) {
+        if (!canInstall(context)) {
             context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                 "package:${BuildConfig.APPLICATION_ID}".toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             return false
@@ -105,6 +109,12 @@ nsiyz3dy2TB63QNpK+ib5XGS2c3pDjtOq89+ayf+TNXRR9uFnL8QWoU9Wg==
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
         return true
     }
+
+    internal fun canInstall(context: Context): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()
+
+    internal fun verifyCached(apk: File, expectedSha256: String): Boolean =
+        apk.isFile && apk.length() in 1..MAX_APK_BYTES && sha256(apk).equals(expectedSha256, ignoreCase = true)
 
     fun clearDownloads(context: Context) {
         File(context.cacheDir, DOWNLOAD_DIR).deleteRecursively()
@@ -222,5 +232,64 @@ nsiyz3dy2TB63QNpK+ib5XGS2c3pDjtOq89+ayf+TNXRR9uFnL8QWoU9Wg==
             }
         }
         return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+}
+
+/** One accepted update for the browser window, shared between the offer and Settings. */
+internal class UpdateInstallation {
+    private data class Accepted(val apk: File, val sha256: String)
+    private var accepted: Accepted? = null
+    private var waitingForPermission = false
+    private var deferred = false
+    var busy by mutableStateOf(false)
+        private set
+
+    internal fun rememberVerified(apk: File, sha256: String) {
+        accepted = Accepted(apk, sha256)
+    }
+
+    suspend fun download(context: Context, release: ReleaseUpdater.Release, foreground: () -> Boolean) {
+        if (busy) return
+        busy = true
+        try {
+            accepted = null
+            waitingForPermission = false
+            deferred = false
+            val apk = withContext(Dispatchers.IO) { ReleaseUpdater.download(context, release) }
+            rememberVerified(apk, release.sha256)
+            if (foreground()) handOff(context, apk) else deferred = true
+        } finally {
+            busy = false
+        }
+    }
+
+    /** After the settings screen, continue only after a grant. Denial never reopens settings. */
+    suspend fun resume(context: Context, foreground: () -> Boolean) {
+        if (busy || !foreground()) return
+        val shouldContinue = deferred || (waitingForPermission && ReleaseUpdater.canInstall(context))
+        waitingForPermission = false
+        deferred = false
+        if (shouldContinue) retry(context, foreground)
+    }
+
+    /** True if a previous download handled this press; false if a fresh check is needed. */
+    suspend fun retry(context: Context, foreground: () -> Boolean): Boolean {
+        if (busy) return true
+        val update = accepted ?: return false
+        busy = true
+        try {
+            if (!withContext(Dispatchers.IO) { ReleaseUpdater.verifyCached(update.apk, update.sha256) }) {
+                accepted = null
+                return false
+            }
+            if (foreground()) handOff(context, update.apk) else deferred = true
+            return true
+        } finally {
+            busy = false
+        }
+    }
+
+    private fun handOff(context: Context, apk: File) {
+        waitingForPermission = !ReleaseUpdater.install(context, apk)
     }
 }

@@ -59,6 +59,23 @@ class IncognitoSessionTabsTest {
         assertTrue(File(app.cacheDir, "${BrowserTab.PREVIEW_DIR}/${normal.thumbnailHash}.png").exists())
     }
 
+    @Test fun oversizedHistoryDoesNotReplaceTheLastRestorableState() {
+        val app = RuntimeEnvironment.getApplication()
+        AppContext.init(app, Config(app.getSharedPreferences("tab-history-limit", 0)))
+        val tab = BrowserTab(url = "https://same.test")
+        val history = Bundle().apply { putString("url", tab.url) }
+        tab.savedState = history
+        assertTrue(tab.saveHistoryFile())
+        val file = File(app.filesDir, "${BrowserTab.HISTORY_DIR}/${tab.wvStateFileName}")
+        val validBytes = file.readBytes()
+        tab.savedState = Bundle().apply { putByteArray("oversize", ByteArray(8 * 1024 * 1024)) }
+        assertFalse(tab.saveHistoryFile())
+        assertArrayEquals(validBytes, file.readBytes())
+
+        java.io.RandomAccessFile(file, "rw").use { it.setLength(8L * 1024 * 1024 + 1) }
+        assertNull(tab.readStoredHistory())
+    }
+
     @Test fun clearsOldPrivateTabsProtectsSharedFilesAndPreservesCurrentSession() = runBlocking {
         val app = RuntimeEnvironment.getApplication()
         AppContext.init(app, Config(app.getSharedPreferences("tabs-test", 0)))

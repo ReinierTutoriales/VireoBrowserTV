@@ -8,7 +8,7 @@ import android.net.NetworkCapabilities
  * Follows the default network from its capabilities, as Android documents: the synchronous queries
  * race inside onAvailable, while onCapabilitiesChanged follows it for every new default network.
  * - online: the network is set up for the internet and is not stuck at a captive portal sign-in;
- * - restored: it just became online, or just passed Android's validation probe. Validation alone is
+ * - restored: a new usable default network, a return online, or fresh validation. Validation alone is
  *   not required, because networks that block the probe server never validate yet do work.
  * Callbacks arrive on a binder thread; [onChange] receives every change there.
  */
@@ -27,8 +27,7 @@ internal class NetworkWatcher(private val onChange: (online: Boolean, restored: 
 
     override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) = update(
         network,
-        capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-            !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL),
+        capabilities.canBrowseInternet(),
         capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
     )
 
@@ -41,7 +40,7 @@ internal class NetworkWatcher(private val onChange: (online: Boolean, restored: 
     }
 
     @Synchronized internal fun update(network: Any, online: Boolean, validated: Boolean) {
-        val restored = (online && !this.online) || (online && validated && !this.validated)
+        val restored = online && (network != this.network || !this.online || (validated && !this.validated))
         val changed = online != this.online || validated != this.validated || network != this.network
         this.network = network
         this.online = online

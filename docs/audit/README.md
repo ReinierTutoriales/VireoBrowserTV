@@ -1,6 +1,6 @@
 # Repository checks
 
-Commit SHAs in these audit documents refer to the history before the current root
+Some historical reports below refer to the history before the current root
 commit (`927249bb`, followed by `212bcdab` on `master`). Those commits are not in
 `master`; they are kept only in the private backup taken before the rewrite.
 CI run IDs, artifact IDs and dated branch names are not commit SHAs.
@@ -18,6 +18,50 @@ inventory, unit tests, debug and minified release builds, lint, Room schemas and
 APK contents. Use the successful run for the exact source SHA being reviewed.
 Generated APK licenses are compared with the canonical root license files.
 Physical validation is deferred by the owner; CI does not establish device performance.
+
+## Revisión de la rama de mantenimiento · 2026-12-16
+
+Código revisado: [`maintenance/audit-3.1.7 @ 4cdce66`](https://github.com/ReinierTutoriales/VireoLumaTV-browser/commit/4cdce66b75853dcf534a9ddace6092972346443a).
+Base de comparación: [`v3.1.7 @ d5bcc70`](https://github.com/ReinierTutoriales/VireoLumaTV-browser/releases/tag/v3.1.7).
+La comparación de código y configuración abarca **24 commits y 113 archivos**.
+Este registro no modifica el comportamiento de esa revisión ni representa una
+versión publicada. La versión pública permanece en 3.1.7, código 141.
+
+### Evidencia de CI
+
+- El [intento 2](https://github.com/ReinierTutoriales/VireoLumaTV-browser/actions/runs/49859527644/attempts/2) quedó en **6/6 trabajos aprobados**: compilación y lint, arranque en API **24, 28, 34 y 37**, y `ci-gate`.
+- Los XML del [artefacto de pruebas](https://github.com/ReinierTutoriales/VireoLumaTV-browser/actions/runs/49859527644/artifacts/17028989789) suman **707 pruebas Android/JVM** sin fallos, errores ni omitidas. El registro de build también muestra **23 pruebas Rust** y **14 casos del control de publicación**.
+- En el primer intento, el [emulador API 34](https://github.com/ReinierTutoriales/VireoLumaTV-browser/actions/runs/49859527644/job/153655580098) devolvió `fork failed: Out of memory` en `dumpsys webviewupdate`, antes de instalar el APK. El [reintento de API 34](https://github.com/ReinierTutoriales/VireoLumaTV-browser/actions/runs/49859527644/job/153660608353) ejecutó arranque, navegación con D-pad y el retorno de incógnito; no hubo cambio de código entre intentos. Un reintento verde no demuestra que el problema del emulador no pueda repetirse.
+- Los cuatro [XML de lint del build](https://github.com/ReinierTutoriales/VireoLumaTV-browser/actions/runs/49859527644/artifacts/17028884892) muestran **9 avisos y 0 errores por variante**. Ya no aparecen los avisos de AndroidX Core obsoleto ni de acceso de producción anotado como solo para pruebas. Los avisos restantes no se han ocultado: idiomas de App Bundle, Wi-Fi/Leanback, ABI para ChromeOS, HTTP de compatibilidad, carga de prueba de JNI, dos recursos sin usar, icono monocromático y constructor de una vista.
+- La CI verifica APK de las tres ABI en debug y release minificada y prueba el arranque en emulador x86_64. La base de la [prueba de actualización](https://github.com/ReinierTutoriales/VireoLumaTV-browser/blob/4cdce66b75853dcf534a9ddace6092972346443a/.github/workflows/ci.yml) es **v2.0.16**, con firma de laboratorio: no prueba la instalación encima de la v3.1.7 pública con la llave de distribución.
+
+### Contratos revisados y cómo verificar cambios
+
+| Área | Comportamiento confirmado en la rama | Evidencia concreta o límite |
+| --- | --- | --- |
+| Mando, pestañas y Ajustes | Los metadatos de la página activa no cambian la selección del mando. Ajustes muestra una sola página enfocable y no vuelve a escribir opciones idénticas. | `BrowserNavigationTest`, `SettingsTabsTest`, `SettingsModelTest` y [flujo D-pad](https://github.com/ReinierTutoriales/VireoLumaTV-browser/blob/4cdce66b75853dcf534a9ddace6092972346443a/scripts/test-native-home-navigation.py); no prueba la latencia de entrada ni todos los mandos. |
+| Red | WebView conserva el transporte de las páginas. Un cambio de red utilizable puede recuperar una página que falló; no se vuelve a cargar toda pestaña. Favoritos solo lee favicons guardados. | `NetworkWatcherTest`, `BrowserNavigationTest`, [app y reglas de red](../REGRESSION_POLICY.md); mediciones de tráfico y estabilidad Wi-Fi/Ethernet en TV pendientes. |
+| Descargas e historial | Reiniciar una descarga HTTP 200 truncada no repone el contador de intentos; solo el avance de un 206 validado lo hace. El historial persistido se limita a 8 MiB. | `DownloadTransferTest`, [diseño de una WebView principal](../SINGLE_LIVE_TAB.md); el límite posterior a serializar no limita por sí solo la asignación transitoria. |
+| Bloqueador | La caché principal, la de popups y el marcador vacío solo se combinan si sus generaciones coinciden. El último conjunto coherente sigue activo si falla la preparación del nuevo; el texto completo permite recuperar el conjunto sin red. El adapter mantiene la parte `document` de las listas mixtas. | `AdblockUpdateTest` cubre ambos órdenes de cachés desfasadas, marcador obsoleto, fallo de preparación y 304 posterior; [alcance del motor y fuentes](../ADBLOCK_AUDIT.md). El caso de réplicas se documenta abajo. |
+| TLS, privacidad y actualizador | Se cancela TLS inválido y el aviso local no permite continuar. El modo privado arranca separado y vuelve al normal. El APK se verifica y se vuelve a comprobar al regresar del permiso de instalación. | `CertificateWarningPageTest`, `SettingsTabsTest`, [guion de incógnito](https://github.com/ReinierTutoriales/VireoLumaTV-browser/blob/4cdce66b75853dcf534a9ddace6092972346443a/scripts/test-private-startup.py) y [evidencia de privacidad](../PRIVACY_POLICY_EVIDENCE.md). HTTP explícito sigue permitido para sitios antiguos o locales. |
+| Dependencias, licencias y APK | AndroidX Core 1.20.0 está fijado; AndroidX WebKit 1.18.0 no determina la versión de System WebView de la TV. CI comprueba catálogos de listas y avisos Rust; adblock-rust 0.13.7 conserva los adaptadores locales todavía necesarios. | [Catálogo](https://github.com/ReinierTutoriales/VireoLumaTV-browser/blob/4cdce66b75853dcf534a9ddace6092972346443a/gradle/libs.versions.toml), [POM de Google Maven](https://dl.google.com/dl/android/maven2/androidx/core/core/1.20.0/core-1.20.0.pom), `Cargo.lock` e informes de procedencia. No se presume una ejecución separada de RustSec. |
+| Publicación | Un fallo al consultar GitHub detiene el flujo. El tag nuevo se fija al SHA verificado antes de crear la release; no se fuerza un tag ni se reemplazan archivos. | [14 comprobaciones de lógica](https://github.com/ReinierTutoriales/VireoLumaTV-browser/blob/4cdce66b75853dcf534a9ddace6092972346443a/scripts/test-release-target.sh) sin publicar; la protección de tags en GitHub y una ejecución firmada de publicación son comprobaciones distintas. |
+| Fluidez y memoria | El benchmark falla si no hay resultados y conserva P95/P99 cuando están disponibles. No hay una medición de rendimiento del SHA revisado que permita atribuir velocidades o ahorro. | [Métricas oficiales](https://developer.android.com/topic/performance/benchmarking/macrobenchmark-metrics). Comparar en el equipo TV de referencia, el mismo System WebView y la misma red: D-pad hasta respuesta visible, arranque y PSS de app y renderer. |
+
+### Seguimiento: el orden de las réplicas ya no decide el reintento
+
+En el código revisado originalmente solo se conservaba la última excepción.
+La corrección distingue un intento de transporte puro de uno que también
+recibió una respuesta HTTP inválida o un error de TLS. El reintento inmediato
+al recuperar red solo se permite si no se validó ninguna lista y todos los
+fallos fueron de transporte. Un HTTP 503 combinado con una conexión rechazada
+conserva la espera en ambos órdenes; las reglas guardadas no se descartan.
+
+Los dos órdenes están cubiertos en
+[`AdblockUpdateTest`](../../app/src/test/java/com/reiniertutoriales/vireolumatv/activity/main/AdblockUpdateTest.kt);
+[`AdblockListDownloaderTest`](../../app/src/test/java/com/reiniertutoriales/vireolumatv/adblock/AdblockListDownloaderTest.kt)
+comprueba también TLS con una excepción de socket encadenada. El resultado
+de CI citado arriba corresponde al código anterior a este seguimiento.
 
 ## Revisión del 10 de noviembre de 2026 (PR #264)
 

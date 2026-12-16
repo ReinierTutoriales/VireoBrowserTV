@@ -79,7 +79,7 @@ internal class TabWindow(private val browser: MainActivity, private val tab: Bro
 
     private fun refreshTabStrip() {
         if (vb.controlsOverlay.isVisible) {
-            vb.controlsHost.setTabs(browser.tabStore.openTabs.toList(), browser.tabStore.openTabs.indexOf(tab).coerceAtLeast(0))
+            vb.controlsHost.refreshTab(tab)
         }
     }
 
@@ -89,7 +89,7 @@ internal class TabWindow(private val browser: MainActivity, private val tab: Bro
         browser.visitLog.onTabTitle(tab)
     }
 
-    override fun onIcon(icon: Bitmap) = refreshTabStrip()
+    override fun onIcon(icon: Bitmap) = Unit // The strip displays labels, not favicons.
 
     override fun requestPermissions(permissions: Array<String>): Int = browser.requestPagePermissions(permissions)
 

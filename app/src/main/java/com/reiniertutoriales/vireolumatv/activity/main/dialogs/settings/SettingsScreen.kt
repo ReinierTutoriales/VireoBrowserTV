@@ -8,8 +8,6 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.activity.ComponentDialog
 import androidx.annotation.StringRes
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,6 +31,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -126,7 +125,7 @@ internal fun Context.findActivity(): Activity? {
 
 internal fun Context.activity(): Activity = findActivity() ?: error("Activity context required")
 
-/** Tabs on top, the chosen page below with a short fade, inside the overscan-safe area. */
+/** Tabs on top and one active page below, inside the overscan-safe area. */
 @Composable
 internal fun SettingsContent(general: GeneralPage, about: AboutPage) {
     var page by remember { mutableStateOf(SettingsTab.GENERAL) }
@@ -146,10 +145,11 @@ internal fun SettingsContent(general: GeneralPage, about: AboutPage) {
                 SettingsTabChip(tab, tab == page, Modifier.focusRequester(requesters.getValue(tab))) { page = tab }
             }
         }
-        Crossfade(page, Modifier.fillMaxWidth().weight(1f).padding(top = 16.dp), animationSpec = tween(180),
-            label = "settings page") { shown ->
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-                when (shown) {
+        // An outgoing page must not compete with the selected page for D-pad focus.
+        key(page) {
+            Column(Modifier.fillMaxWidth().weight(1f).padding(top = 16.dp)
+                .verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+                when (page) {
                     SettingsTab.GENERAL -> general.Content()
                     SettingsTab.SHORTCUTS -> ShortcutsPage(context)
                     SettingsTab.ABOUT -> about.Content()

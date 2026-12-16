@@ -201,7 +201,7 @@ app/src/main/java/com/reiniertutoriales/vireolumatv/webengine/webview/BridgePage
 app/src/main/java/com/reiniertutoriales/vireolumatv/webengine/webview/BrowserChromeClient.kt	PROPIO
 app/src/main/java/com/reiniertutoriales/vireolumatv/webengine/webview/BrowserWebView.kt	REESCRITO
 app/src/main/java/com/reiniertutoriales/vireolumatv/webengine/webview/BrowserWebViewClient.kt	PROPIO
-app/src/main/java/com/reiniertutoriales/vireolumatv/webengine/webview/CertificateTrust.kt	PROPIO
+app/src/main/java/com/reiniertutoriales/vireolumatv/webengine/webview/CertificateTrust.kt	ELIMINADO
 app/src/main/java/com/reiniertutoriales/vireolumatv/webengine/webview/CertificateWarningPage.kt	PROPIO
 app/src/main/java/com/reiniertutoriales/vireolumatv/webengine/webview/CookieJar.kt	PROPIO
 app/src/main/java/com/reiniertutoriales/vireolumatv/webengine/webview/DownloadMessages.kt	PROPIO
@@ -457,7 +457,7 @@ app/src/test/java/com/reiniertutoriales/vireolumatv/utils/SameLocalDayTest.kt	PR
 app/src/test/java/com/reiniertutoriales/vireolumatv/webengine/webview/BlobSpoolTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireolumatv/webengine/webview/BlobTransfersTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireolumatv/webengine/webview/BridgePagePolicyTest.kt	PROPIO
-app/src/test/java/com/reiniertutoriales/vireolumatv/webengine/webview/CertificateTrustScopeTest.kt	PROPIO
+app/src/test/java/com/reiniertutoriales/vireolumatv/webengine/webview/CertificateTrustScopeTest.kt	ELIMINADO
 app/src/test/java/com/reiniertutoriales/vireolumatv/webengine/webview/CertificateWarningPageTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireolumatv/webengine/webview/CookieJarTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireolumatv/webengine/webview/CursorLayoutRecoveryTest.kt	PROPIO
@@ -557,6 +557,7 @@ README.md	REESCRITO
 RELEASE_NOTES.md	REESCRITO
 scripts/audit-apk-provenance.py	PROPIO
 scripts/capture-webview-memory.py	PROPIO
+scripts/check-release-target.sh	PROPIO
 scripts/check-source-inventory.py	PROPIO
 scripts/integrate-dependencies.sh	PROPIO
 scripts/update-dependencies.py	PROPIO
@@ -576,6 +577,7 @@ scripts/test-native-home-navigation.py	PROPIO
 scripts/test-page-filters.cjs	PROPIO
 scripts/test-private-startup.py	PROPIO
 scripts/test-release-startup.sh	PROPIO
+scripts/test-release-target.sh	PROPIO
 scripts/test-update-dependencies.py	PROPIO
 scripts/test-webview-controls.cjs	PROPIO
 scripts/test-window-open-decoy.cjs	PROPIO
@@ -599,6 +601,7 @@ assets/brand/README.md	PROPIO
 assets/brand/approved-source.png	PROPIO
 assets/brand/logo.svg	ELIMINADO
 scripts/generate-brand-assets.py	PROPIO
+scripts/generate-rust-notices.py	PROPIO
 assets/brand/logo-readme-light.svg	ELIMINADO
 assets/brand/logo-readme-dark.svg	ELIMINADO
 app/src/main/java/com/reiniertutoriales/vireolumatv/activity/main/LocalNetworkPrompt.kt	PROPIO

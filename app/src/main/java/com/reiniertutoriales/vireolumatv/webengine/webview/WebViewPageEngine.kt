@@ -40,13 +40,13 @@ class WebViewPageEngine(val tab: BrowserTab) : PageEngine {
     private var pointerBeforeFullscreen = true
     /** Pending Android permission requests: code to "is it the location request". */
     private val permissionRequests = HashMap<Int, Pair<Boolean, Long>>()
-    /** Certificate approval and blob downloads; [BrowserWebView] decides which channel reaches them. */
+    /** Blob downloads requested through [BrowserWebView]. */
     internal val privileged = PrivilegedPageActions(this)
 
     private val adblockEnabled get() = tab.adblock ?: AppContext.config.adBlockEnabled
 
     override val url: String? get() = webView?.url
-    override val showsCertificateWarning get() = webView?.shownCertificateError() != null
+    override val showsCertificateWarning get() = webView?.showsCertificateWarning == true
 
     override var userAgent: String? = null
         set(value) {

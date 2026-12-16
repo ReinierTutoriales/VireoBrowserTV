@@ -14,8 +14,4 @@ internal object BridgePagePolicy {
             uri.isHierarchical && !uri.host.isNullOrBlank() &&
             !uri.host.equals(Config.HOME_PAGE_URL.toUri().host, true)
     }
-
-    fun isCertificatePage(uri: Uri?, generatedPage: String?, hasError: Boolean): Boolean =
-        uri?.toString() == "file:///android_asset/" &&
-            generatedPage?.startsWith("internal://warning?type=certificate&url=") == true && hasError
 }

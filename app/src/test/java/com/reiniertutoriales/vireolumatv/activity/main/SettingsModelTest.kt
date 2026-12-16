@@ -30,6 +30,26 @@ class SettingsModelTest {
         assertEquals(Config.HOME_URL_ALIAS, model.homePage)
     }
 
+    @Test fun savingTheSameSearchEngineDoesNotNotifyItsObserversAgain() {
+        val model = BrowserSettings()
+        val source = model.config.searchAddress
+        val original = source.value
+        val changed = "https://another.example/search?q=[query]"
+        val seen = mutableListOf<String>()
+        val watcher: (String) -> Unit = { seen += it }
+        source.observe(watcher, sendCurrent = false)
+        try {
+            model.setSearchEngineURL(original)
+            model.setSearchEngineURL(changed)
+            model.setSearchEngineURL(changed)
+            assertEquals(listOf(changed), seen)
+            assertEquals(changed, source.value)
+        } finally {
+            source.forget(watcher)
+            source.value = original
+        }
+    }
+
     @Test fun keepScreenOnIsStoredAndAnnounced() {
         val model = BrowserSettings()
         val seen = mutableListOf<Boolean>()

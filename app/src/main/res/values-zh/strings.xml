@@ -25,6 +25,7 @@
     <string name="nav_reload">重新加载</string>
     <string name="nav_home">主页</string>
     <string name="nav_menu">菜单</string>
+    <string name="blocker_reload_document">重新加载网页以将更改应用到页面元素和脚本。重新加载可能会中断播放。</string>
     <string name="blocker_toggle">广告拦截</string>
     <string name="tabs_new">新标签页</string>
     <string name="tabs_title">标签页</string>
@@ -71,7 +72,6 @@
     <string name="cert_problem">问题</string>
     <string name="cert_details">证书</string>
     <string name="cert_go_back">返回</string>
-    <string name="cert_proceed">仍然继续（不安全）</string>
     <string name="cert_expired">证书已过期</string>
     <string name="cert_wrong_site">证书属于其他网站</string>
     <string name="cert_bad_date">证书在此日期无效</string>

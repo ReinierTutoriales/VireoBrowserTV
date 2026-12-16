@@ -8,20 +8,9 @@
 
 use adblock::lists::{FilterSet, ParseOptions};
 use adblock::request::Request;
-use adblock::resources::{InMemoryResourceStorage, Resource, ResourceImpl, ResourceStorageBackend};
+use crate::SharedResources;
 use adblock::Engine;
 use std::collections::HashMap;
-use std::sync::Arc;
-
-/// One copy of the `$redirect` resources for every scoped engine.
-struct Shared(Arc<InMemoryResourceStorage>);
-
-impl ResourceStorageBackend for Shared {
-    fn get_resource(&self, resource_ident: &str) -> Option<ResourceImpl> {
-        self.0.get_resource(resource_ident)
-    }
-}
-
 /// Hostnames from `to=` (positive and `~`negated) and `denyallow=` (negated), sorted so that
 /// rules with the same option share one [Bucket].
 #[derive(Default, Clone, PartialEq, Eq, Hash)]
@@ -41,8 +30,9 @@ impl Hosts {
 /// `name.*` matching `name` under any suffix.
 fn matches_host(host: &str, entry: &str) -> bool {
     if let Some(name) = entry.strip_suffix(".*") {
-        let label = format!("{name}.");
-        return host.starts_with(&label) || host.contains(&format!(".{label}"));
+        return std::iter::once(host)
+            .chain(host.match_indices('.').map(|(i, _)| &host[i + 1..]))
+            .any(|suffix| suffix.strip_prefix(name).is_some_and(|rest| rest.starts_with('.')));
     }
     host == entry || (host.len() > entry.len() && host.ends_with(entry) && host.as_bytes()[host.len() - entry.len() - 1] == b'.')
 }
@@ -215,42 +205,38 @@ fn gate(texts: &[[String; 2]]) -> [String; 2] {
 }
 
 /// `##`, `#@#`, `#?#`, `#$#`, `#%#` and `##+js(...)` (as FilterListPreprocessor.isCosmetic).
-fn is_cosmetic(line: &str) -> bool {
+pub(crate) fn is_cosmetic(line: &str) -> bool {
     ["##", "#@#", "#?#", "#$#", "#%#"].iter().any(|marker| line.contains(marker))
 }
 
-/// Appends scoped rules to [Scoped]'s source and returns the rules for the main engine.
-pub fn partition(list: String, trusted: bool, source: &mut String) -> String {
-    if !list.contains("to=") && !list.contains("denyallow=") {
-        return list;
+/// Moves supported scoped rules out of the main engine and drops unsupported to forms.
+pub fn take_rule(line: &str, flag: char, source: &mut String) -> bool {
+    if !line.contains("to=") && !line.contains("denyallow=") {
+        return false;
     }
-    let mut main = String::with_capacity(list.len());
-    for original in list.split_inclusive('\n') {
-        let line = original.trim();
-        if split(line).is_some() {
-            source.push(if trusted { 'T' } else { 'U' });
-            source.push_str(line);
-            source.push('\n');
-        } else if !is_cosmetic(line) && line.rsplit_once('$').is_some_and(|(_, options)| {
+    if split(line).is_some() {
+        source.push(flag);
+        source.push_str(line);
+        source.push('\n');
+        true
+    } else {
+        !is_cosmetic(line) && line.rsplit_once('$').is_some_and(|(_, options)| {
             options.split(',').any(|option| option.trim_start_matches('~').starts_with("to="))
-        }) {
-            // Keep unsupported scoped forms out of the main engine as before.
-            continue;
-        } else {
-            main.push_str(original);
-        }
+        })
     }
-    main
 }
 
 impl Scoped {
     /// None when [source] has no usable rule.
-    pub fn build(source: String, options: impl Fn(bool) -> ParseOptions, resources: Vec<Resource>) -> Option<Self> {
+    pub fn build(source: String, options: impl Fn(bool) -> ParseOptions, storage: SharedResources) -> Option<Self> {
         // Rule text as [untrusted, trusted]: by positive entry (direct), by (hostname option, is
         // `*` rule) with the pages of `*` rules (buckets), and the negated-only rules together.
         let mut direct: HashMap<String, [String; 2]> = HashMap::new();
         let mut texts: HashMap<(Hosts, bool), ([String; 2], Vec<String>)> = HashMap::new();
         let mut others_text: [String; 2] = Default::default();
+        let mut has_ranked = false;
+        let mut has_negative_priority = false;
+        let mut redirect_rules: Vec<(bool, i32, bool, Hosts, String)> = Vec::new();
         let push = |text: &mut [String; 2], trusted: bool, rule: &str| {
             text[trusted as usize].push_str(rule);
             text[trusted as usize].push('\n');
@@ -264,6 +250,13 @@ impl Scoped {
                 continue;
             };
             let Some((stripped, hosts, pages)) = split(rule) else { continue };
+            if stripped.contains("redirect") {
+                let imp = redirect_important(&stripped);
+                let prio = redirect_priority(&stripped);
+                has_ranked |= imp || prio != 0;
+                has_negative_priority |= !imp && prio < 0;
+                redirect_rules.push((imp, prio, trusted, hosts.clone(), stripped.clone()));
+            }
             if pages.is_none() && hosts.not_to.is_empty() {
                 for entry in &hosts.to {
                     push(direct.entry(entry.clone()).or_default(), trusted, &stripped);
@@ -280,34 +273,14 @@ impl Scoped {
         if direct.is_empty() && texts.is_empty() {
             return None;
         }
-        let storage = Arc::new(InMemoryResourceStorage::from_resources(resources));
         let engine = |[plain, trusted]: [String; 2]| {
             let mut set = FilterSet::new(false);
             set.add_filter_list(trusted, options(true));
             set.add_filter_list(plain, options(false));
             let mut engine = Engine::new_with_filter_set(set);
-            engine.use_resource_storage(Shared(storage.clone()));
+            engine.use_resource_storage(storage.clone());
             engine
         };
-        let mut has_ranked = false;
-        let mut has_negative_priority = false;
-        let mut redirect_rules: Vec<(bool, i32, bool, Hosts, String)> = Vec::new();
-        for line in source.lines() {
-            let Some(rest) = line.get(1..) else { continue };
-            let trusted = line.starts_with('T');
-            let Some((stripped, hosts, _)) = split(rest) else { continue };
-            if stripped.contains("redirect") {
-                let imp = redirect_important(&stripped);
-                let prio = redirect_priority(&stripped);
-                if imp || prio != 0 {
-                    has_ranked = true;
-                    if !imp && prio < 0 {
-                        has_negative_priority = true;
-                    }
-                }
-                redirect_rules.push((imp, prio, trusted, hosts, stripped));
-            }
-        }
         let mut redirect_priorities = Vec::new();
         if has_ranked {
             let mut by_level: HashMap<(bool, i32, Hosts), [String; 2]> = HashMap::new();
@@ -412,7 +385,11 @@ impl Scoped {
         };
         self.by_host.each(host, &mut add);
         if !self.by_page.exact.is_empty() || !self.by_page.entity.is_empty() {
-            self.by_page.each(&page_host.to_ascii_lowercase(), &mut add);
+            if page_host.bytes().any(|byte| byte.is_ascii_uppercase()) {
+                self.by_page.each(&page_host.to_ascii_lowercase(), &mut add);
+            } else {
+                self.by_page.each(page_host, &mut add);
+            }
         }
         if self.others_any.as_ref().is_some_and(|any| is_hit(&any.check_network_request(request))) {
             candidates.extend_from_slice(&self.others);
@@ -456,6 +433,13 @@ impl Scoped {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn entity_keys_can_overlap_but_must_start_on_a_whole_label() {
+        assert!(matches_host("ba.a.a.com", "a.a.*"));
+        assert!(!matches_host("ba.a.com", "a.a.*"));
+        assert!(!matches_host("a.a", "a.a.*"));
+    }
 
     #[test]
     fn hostname_entries_match_subdomains_tlds_and_entities() {
@@ -508,8 +492,8 @@ mod tests {
         ] {
             for trusted in [false, true] {
                 let mut source = String::new();
-                partition(rules.to_owned(), trusted, &mut source);
-                let scoped = Scoped::build(source, |_| ParseOptions::default(), Vec::new()).unwrap();
+                for line in rules.lines() { take_rule(line.trim(), if trusted { 'T' } else { 'U' }, &mut source); }
+                let scoped = Scoped::build(source, |_| ParseOptions::default(), SharedResources::new(Vec::new())).unwrap();
                 let request = Request::new("https://cdn.example.com/badfilter/a.js", "https://badfilter.test/", "script", "GET").unwrap();
                 assert!(scoped.check(&request, "badfilter.test").is_some_and(|(result, _, _)| result.should_block()), "trusted={trusted}: {rules}");
             }
@@ -520,8 +504,10 @@ mod tests {
     fn a_shared_key_gate_never_hides_a_bucket_match() {
         // Two buckets under `com`; the second disables its own `/ads/` with `$badfilter`.
         let mut source = String::new();
-        partition("/ads/$script,to=com|~good.com\n/track/$script,to=com|~good.com\n/ads/$script,to=com|~other.com\n/ads/$script,to=com|~other.com,badfilter\n".to_owned(), false, &mut source);
-        let scoped = Scoped::build(source, |_| ParseOptions::default(), Vec::new()).unwrap();
+        for line in "/ads/$script,to=com|~good.com\n/track/$script,to=com|~good.com\n/ads/$script,to=com|~other.com\n/ads/$script,to=com|~other.com,badfilter".lines() {
+            take_rule(line, 'U', &mut source);
+        }
+        let scoped = Scoped::build(source, |_| ParseOptions::default(), SharedResources::new(Vec::new())).unwrap();
         assert!(scoped.by_host.exact["com"].any.is_some());
         let blocks = |url: &str| {
             let request = Request::new(url, "https://site.test/", "script", "GET").unwrap();

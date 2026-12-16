@@ -3,23 +3,51 @@ package com.reiniertutoriales.vireolumatv.webengine.webview
 import android.net.http.SslError
 import com.reiniertutoriales.vireolumatv.R
 import com.reiniertutoriales.vireolumatv.VireoLumaTVApp
+import com.reiniertutoriales.vireolumatv.model.BrowserTab
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = VireoLumaTVApp::class, sdk = [28])
 class CertificateWarningPageTest {
 
-    @Test fun certificatesWithOnlyMatchingDisplayNamesAreNotTrusted() {
-        assertFalse(CertificateTrust.sameEncoded(null, null))
-        assertFalse(CertificateTrust.sameEncoded(byteArrayOf(1), null))
-        assertFalse(CertificateTrust.sameEncoded(byteArrayOf(1), byteArrayOf(2)))
-        assertTrue(CertificateTrust.sameEncoded(byteArrayOf(1, 2), byteArrayOf(1, 2)))
+    @Test fun theAddressWarningTracksOnlyTheActiveCertificatePage() {
+        val engine = WebViewPageEngine(BrowserTab())
+        val url = "https://example.test/"
+        val assetBase = "file:///android_asset/"
+        try {
+            val page = engine.createView(RuntimeEnvironment.getApplication()) as BrowserWebView
+            page.onDocumentStarted(assetBase)
+            assertFalse("The asset base alone is not a warning", engine.showsCertificateWarning)
+            page.showCertificateErrorPage(url, SslError.SSL_UNTRUSTED, "Untrusted issuer")
+            page.onDocumentStarted(assetBase)
+            assertTrue("The toolbar shows the active warning", engine.showsCertificateWarning)
+            page.loadUrl(url)
+            assertFalse("Starting a new navigation clears the previous warning", engine.showsCertificateWarning)
+            page.showCertificateErrorPage(url, SslError.SSL_UNTRUSTED, "Untrusted issuer")
+            page.onDocumentStarted(assetBase)
+            assertTrue(engine.showsCertificateWarning)
+            page.onDocumentStarted("https://another.test/")
+            assertFalse("Navigating away clears the warning", engine.showsCertificateWarning)
+        } finally {
+            engine.detach(destroyView = true)
+        }
+    }
+
+    @Test fun warningsMatchTheFailingNavigationNotOtherResourcesOnTheSameHost() {
+        val url = "https://example.test/watch?v=1"
+        assertTrue(CertificateWarningPage.matchesPage(url, "$url#details"))
+        assertFalse(CertificateWarningPage.matchesPage("https://example.test/image.jpg", url))
+        assertFalse(CertificateWarningPage.matchesPage("https://example.test/watch?v=2", url))
+        assertFalse(CertificateWarningPage.matchesPage("https://other.test/watch?v=1", url))
+        assertFalse(CertificateWarningPage.matchesPage(url, "https://example.test:8443/watch?v=1"))
+        assertFalse(CertificateWarningPage.matchesPage(null, null))
     }
 
     @Test fun valuesAreEscapedAndUnknownPlaceholdersEmpty() {
@@ -37,7 +65,7 @@ class CertificateWarningPageTest {
     }
 
     @Test fun thePackagedTemplateIsFilledCompletely() {
-        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        val context = RuntimeEnvironment.getApplication()
         val template = context.assets.open("pages/warning-certificate.html").bufferedReader().use { it.readText() }
         val page = CertificateWarningPage.render(context, template, "https://bad.example/<x>", SslError.SSL_UNTRUSTED,
             "Issued by: <Evil CA>")
@@ -45,10 +73,7 @@ class CertificateWarningPageTest {
         assertTrue(page.contains(">bad.example<"))
         assertTrue(page.contains(context.getString(R.string.cert_untrusted)))
         assertTrue("Certificate details are escaped", page.contains("&lt;Evil CA&gt;") && !page.contains("<Evil CA>"))
-        assertTrue("Proceeding uses the origin-aware bridge", page.contains("VireoCertificate.postMessage"))
-        assertFalse("Legacy bridge must not approve certificates", page.contains("VireoLumaTVApp.trustCertificateOnce()"))
-        val legacy = CertificateWarningPage.render(context, template, "https://bad.example/", SslError.SSL_UNTRUSTED,
-            "Untrusted", canProceed = false)
-        assertTrue("Legacy warning must disable unsafe bypass", legacy.contains("id=\"proceed\" disabled"))
+        assertTrue("The safe exit stays focusable", page.contains("id=\"back\" autofocus"))
+        assertFalse("A warning cannot approve a certificate", page.contains("VireoCertificate") || page.contains("id=\"proceed\""))
     }
 }

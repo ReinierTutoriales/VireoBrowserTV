@@ -34,7 +34,9 @@ import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.webkit.WebViewCompat
 import com.reiniertutoriales.vireolumatv.AppContext
 import com.reiniertutoriales.vireolumatv.R
@@ -79,6 +81,7 @@ import com.reiniertutoriales.vireolumatv.webengine.webview.WebViewPageEngine
 import com.reiniertutoriales.vireolumatv.widgets.ToastBar
 import com.reiniertutoriales.vireolumatv.utils.ReleaseUpdater
 import com.reiniertutoriales.vireolumatv.utils.UpdateSchedule
+import com.reiniertutoriales.vireolumatv.utils.UpdateInstallation
 import com.reiniertutoriales.vireolumatv.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -154,6 +157,14 @@ open class MainActivity : ComponentActivity() {
         browserSettings = ScreenModels.get(BrowserSettings::class, this)
         adBlocker = ScreenModels.get(AdBlocker::class, this)
         val filters = adBlocker
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                while (isActive) {
+                    delay(15 * 60_000L)
+                    filters.updateIfDue()
+                }
+            }
+        }
         WebViewPageEngine.pageFiltersProvider = { url -> filters.pageFilters(url) }
         WebViewPageEngine.hiddenSelectorsProvider = { url, classes, ids -> filters.hiddenSelectors(url, classes, ids) }
         tabStore = ScreenModels.get(TabStore::class, this)
@@ -221,10 +232,11 @@ open class MainActivity : ComponentActivity() {
     @VisibleForTesting internal var updateCheck: Job? = null
     @VisibleForTesting internal var updateTimer: Job? = null
         private set
-    @VisibleForTesting internal var updateForeground = false
+    @set:VisibleForTesting internal var updateForeground = false
     @VisibleForTesting internal var pendingUpdate: ReleaseUpdater.Release? = null
         private set
     private var updateOffer: TvDialog? = null
+    internal val updateInstallation = UpdateInstallation()
     @VisibleForTesting internal var startupDone = false
     @VisibleForTesting internal var consumeStartupIntent = false
 
@@ -243,7 +255,7 @@ open class MainActivity : ComponentActivity() {
             showPendingUpdate()
             return
         }
-        if (updateCheck?.isActive == true || updateOffer?.isShowing == true) return
+        if (updateCheck?.isActive == true || updateOffer?.isShowing == true || updateInstallation.busy) return
         val wait = UpdateSchedule.delayUntilDue(config.prefs, System.currentTimeMillis())
         if (wait > 0L) {
             scheduleUpdateCheck(wait, fetch)
@@ -258,6 +270,7 @@ open class MainActivity : ComponentActivity() {
                 throw cancelled
             } catch (error: Exception) {
                 Log.w(TAG, "Automatic update check failed", error)
+                UpdateSchedule.failed(config.prefs, System.currentTimeMillis())
                 scheduleUpdateCheck(UpdateSchedule.RETRY_MS, fetch)
                 return@launch
             }
@@ -293,7 +306,7 @@ open class MainActivity : ComponentActivity() {
     internal fun showPendingUpdate(show: (ReleaseUpdater.Release) -> Unit = ::offerUpdate): Boolean {
         val release = pendingUpdate ?: return false
         if (!updateForeground || !startupDone || config.privateBrowsing || isFullscreen ||
-            isFinishing || isDestroyed || updateOffer?.isShowing == true) return false
+            isFinishing || isDestroyed || updateOffer?.isShowing == true || updateInstallation.busy) return false
         show(release)
         pendingUpdate = null
         UpdateSchedule.checked(config.prefs, System.currentTimeMillis())
@@ -313,21 +326,30 @@ open class MainActivity : ComponentActivity() {
             .setTitle(R.string.update_available_title)
             .setMessage(getString(R.string.update_available_message, release.version))
             .setPositiveButton(R.string.action_update) { _, _ ->
-                lifecycleScope.launch {
-                    try {
-                        val apk = withContext(Dispatchers.IO) { ReleaseUpdater.download(this@MainActivity, release) }
-                        ReleaseUpdater.install(this@MainActivity, apk)
-                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                        throw cancelled
-                    } catch (error: Exception) {
-                        Log.w(TAG, "Update download failed", error)
-                        toast(R.string.update_failed)
-                    }
-                }
+                installAcceptedUpdate(release)
             }
             .setNegativeButton(android.R.string.cancel, null)
             .setOnDismissListener { onUpdateOfferDismissed() }
             .show()
+    }
+
+    internal fun installAcceptedUpdate(release: ReleaseUpdater.Release) {
+        runUpdateInstallation { updateInstallation.download(this, release) { updateForeground } }
+    }
+
+    private fun runUpdateInstallation(work: suspend () -> Unit) {
+        lifecycleScope.launch {
+            try {
+                work()
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Update installation failed", error)
+                toast(R.string.update_failed)
+            } finally {
+                if (updateForeground) checkForUpdateIfDue()
+            }
+        }
     }
 
     @SuppressLint("MissingSuperCall")
@@ -378,6 +400,9 @@ open class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         updateForeground = true
+        if (BuildConfig.BUILT_IN_AUTO_UPDATE && !config.privateBrowsing) {
+            runUpdateInstallation { updateInstallation.resume(this) { updateForeground } }
+        }
         if (!networkCallbackRegistered) {
             try {
                 // The callback reports the current network at once; it then counts as restored.
@@ -922,12 +947,21 @@ open class MainActivity : ComponentActivity() {
             .show()
     }
 
-    /** Applies a change of the ad blocking setting to the shown tab. */
+    /** Network decisions change now; an open page needs a reload to reset document scripts. */
     fun refreshAdblockSettings() {
-        tabStore.currentTab.value?.let { tab ->
-            tab.engine.setAdBlocking(tab.adblock ?: config.adBlockEnabled)
-            onPageViewChanged(tab)
-        }
+        val tab = tabStore.currentTab.value ?: return
+        if (tab.adblock != null) return
+        tab.engine.setAdBlocking(config.adBlockEnabled)
+        onPageViewChanged(tab)
+        if (nativeHome?.isVisible == true || !tab.url.startsWith("http://") && !tab.url.startsWith("https://")) return
+        TvDialog.Builder(this)
+            .setTitle(R.string.blocker_toggle)
+            .setMessage(R.string.blocker_reload_document)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.nav_reload) { _, _ ->
+                if (tabStore.currentTab.value === tab) refresh()
+            }
+            .show()
     }
 
     /** Flips ad blocking for the shown tab only and reloads it; the lists load if this needs them. */

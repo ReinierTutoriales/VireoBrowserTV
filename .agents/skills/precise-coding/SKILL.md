@@ -47,7 +47,7 @@ Every line must be traceable to existing code or a clearly labeled minimal assum
 
 ## Single-pass edits (lessons from verified failures)
 
-- Before editing, list every consumer of what changes: grep the symbol, its members
+- Before editing, list every consumer of what changes: grep the symbol, reflective lookups, its members
   (including interface default methods), its resource IDs, and its key or event in
   `app/src`, `scripts/`, `baselineprofile/` and `.github/`. Deleting a type or changing a
   key's meaning breaks callers the compiler of one module does not see.

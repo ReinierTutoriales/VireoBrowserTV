@@ -1,17 +1,16 @@
 # Single live tab on low-memory devices
 
-The visible tab is the only tab retained with a WebView. Switching captures the old
+Normally, only the visible tab retains a WebView. Switching captures the old
 navigation state, detaches and destroys its WebView, then creates/restores the new
 one. Open tab entries remain available, but background pages, timers, audio and
 video stop. Restoring navigation history does not guarantee preservation of a
 page's JavaScript variables or unsent forms (Android WebView saveState limitation).
 
 Normal new tabs allocate only after the old renderer is released. Initial
-navigation remains with the caller so it is not requested twice. Chromium popups
-require a new WebView for window transport: the source is released on the next UI
-queue turn after that callback completes. This is a brief transport overlap, not a
-second retained background tab. Stale popup requests are closed instead of taking
-focus back after the user switches tabs.
+navigation remains with the caller so it is not requested twice. Chromium popups require a new WebView for window transport. While an accepted
+popup is active, its opener can retain its WebView so closing the popup does not
+reload the page. A tab switch or memory pressure can release that WebView. Stale
+popup requests are closed instead of taking focus back after the user switches tabs.
 
 Missing favicons use the existing placeholder after HTTP/manifest/default-icon
 lookup; favicon lookup no longer launches a hidden renderer or executes the page.

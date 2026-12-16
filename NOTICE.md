@@ -8,13 +8,13 @@ license does not relicense those components.
 
 ## Native blocking engine and JNI bridge
 
-adblock-rust 0.13.6, by Brave Software, and the bridge in native/adblock-jni
+adblock-rust, by Brave Software, and the bridge in native/adblock-jni
 are licensed under MPL 2.0. The bridge builds libvireoadblock.so.
 
-- Source: https://crates.io/crates/adblock/0.13.6
+- Source: https://crates.io/crates/adblock
 - License: licenses/MPL-2.0.txt
 - Exact dependency versions: native/adblock-jni/Cargo.lock
-- Crate notices and license texts: licenses/rust-crates.txt
+- Crate notices and license texts by Android ABI (runtime and build): licenses/rust-crates.txt
 
 Other linked Rust crates use MIT, Apache 2.0, Unicode-3.0 or Unlicense, as recorded
 in the crate inventory. Preserve their notices and provide corresponding covered

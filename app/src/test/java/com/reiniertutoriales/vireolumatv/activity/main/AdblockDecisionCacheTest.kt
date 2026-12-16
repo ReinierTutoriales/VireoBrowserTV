@@ -25,8 +25,7 @@ class AdblockDecisionCacheTest {
         override fun serialize(file: File) = true
     }
     private fun install(model: AdBlocker, blocker: ContentBlocker) {
-        AdBlocker::class.java.getDeclaredMethod("installClient", ContentBlocker::class.java, String::class.java)
-            .apply { isAccessible = true }.invoke(model, blocker, "test")
+        model.installClient(blocker, "test", generation = null)
     }
     @Test fun repeatedPlaylistsUseOneMatchButContextTypeAndTokensRemainIndependent() {
         val model = AdBlocker(autoLoad = false)

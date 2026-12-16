@@ -113,6 +113,22 @@ class MainSettingsFocusTest {
             .map(compose.activity::getString), headings)
     }
 
+    @Test fun switchingTabsDoesNotKeepTheOutgoingFocusTargetsAlive() {
+        show()
+        val clock = compose.mainClock
+        clock.autoAdvance = false
+        try {
+            compose.onNodeWithTag("about_page_tab").requestFocus()
+            compose.onNodeWithTag("about_page_tab").performKeyInput { pressKey(Key.DirectionCenter) }
+            clock.advanceTimeByFrame()
+            clock.advanceTimeByFrame()
+            compose.onNodeWithTag("spEngine").assertDoesNotExist()
+            compose.onNodeWithTag("aboutBrand").assertExists()
+        } finally {
+            clock.autoAdvance = true
+        }
+    }
+
     @Test fun activatingARowFlipsItsSwitchAndStoresTheSettingAtOnce() {
         show()
         val autoplay = blocker.config.allowAutoplayMedia

@@ -62,6 +62,25 @@ class AdblockCacheTest {
             assertFalse(AdblockCache.write(File(directory, "missing/rules.dat"), blocker(true)))
         } finally { directory.deleteRecursively() }
     }
+    @Test fun generationStampChangesWithTrustAndIsNotPublishedOnFailedWrite() {
+        val directory = Files.createTempDirectory("adblock-generation-test").toFile()
+        val cache = File(directory, "rules.dat")
+        val rules = listOf("||ads.test^", "||tracker.test^")
+        val first = AdblockCache.generation(rules, listOf(false, true))
+        val next = AdblockCache.generation(rules, listOf(true, false))
+        try {
+            assertNotEquals(first, next)
+            assertNotEquals(first, AdblockCache.generation(rules.reversed(), listOf(false, true)))
+            assertTrue(AdblockCache.writeGeneration(cache, first) { AdblockCache.writeText(cache, "old") })
+            assertEquals(first, AdblockCache.readGeneration(cache))
+            assertFalse(AdblockCache.writeGeneration(cache, next) { false })
+            assertEquals("old", cache.readText())
+            assertNull(AdblockCache.readGeneration(cache))
+            assertTrue(AdblockCache.writeGeneration(cache, next) { AdblockCache.writeText(cache, "new") })
+            assertEquals(next, AdblockCache.readGeneration(cache))
+        } finally { directory.deleteRecursively() }
+    }
+
     @Test fun concurrentWritersUseSeparateTemporaryFilesAndPublishCompleteRules() {
         val directory = Files.createTempDirectory("adblock-concurrent-test").toFile()
         val file = File(directory, "rules.dat")

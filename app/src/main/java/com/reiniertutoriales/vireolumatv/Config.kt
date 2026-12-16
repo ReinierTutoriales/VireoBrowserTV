@@ -78,6 +78,7 @@ class Config(val prefs: SharedPreferences) {
     val blockListUrl = StringPreference(BLOCK_LIST_URL_KEY, DEFAULT_ADBLOCK_LIST_URL)
     var blockListUpdatedAt by time("adblock_last_update")
     var blockListRetryAt by time("adblock_list_next_retry")
+    var blockQuickCheckedAt by time("adblock_quick_checked_at")
 
     init {
         // DuckDuckGo became the default search once; later choices are kept.

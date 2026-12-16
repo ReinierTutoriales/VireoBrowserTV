@@ -25,6 +25,7 @@
     <string name="nav_reload">Neu laden</string>
     <string name="nav_home">Startseite</string>
     <string name="nav_menu">Menü</string>
+    <string name="blocker_reload_document">Seite neu laden, um die Änderung auf Seitenelemente und Skripte anzuwenden. Die Wiedergabe kann dabei unterbrochen werden.</string>
     <string name="blocker_toggle">Werbeblocker</string>
     <string name="tabs_new">Neuer Tab</string>
     <string name="tabs_title">Tab</string>
@@ -71,7 +72,6 @@
     <string name="cert_problem">Problem</string>
     <string name="cert_details">Zertifikat</string>
     <string name="cert_go_back">Zurück</string>
-    <string name="cert_proceed">Trotzdem fortfahren (unsicher)</string>
     <string name="cert_expired">Das Zertifikat ist abgelaufen</string>
     <string name="cert_wrong_site">Das Zertifikat gehört zu einer anderen Website</string>
     <string name="cert_bad_date">Das Zertifikat ist an diesem Datum nicht gültig</string>
