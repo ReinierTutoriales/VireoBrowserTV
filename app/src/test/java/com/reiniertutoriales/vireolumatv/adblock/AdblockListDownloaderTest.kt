@@ -12,6 +12,16 @@ class AdblockListDownloaderTest {
     private fun download(urls: List<String>, requiresAdblockHeader: Boolean): String =
         (AdblockListDownloader.fetch(urls, requiresAdblockHeader, null) as AdblockListDownloader.Result.Downloaded).text
 
+    @Test fun tlsErrorsCannotBeMistakenForTransportFailures() {
+        val socket = java.net.SocketException("Connection lost")
+        val tls = javax.net.ssl.SSLHandshakeException("Certificate rejected").also { it.initCause(socket) }
+        assertTrue(AdblockListDownloader.isTransportFailure(java.io.IOException(socket)))
+        assertTrue(AdblockListDownloader.isTransportFailure(java.net.UnknownHostException()))
+        assertTrue(AdblockListDownloader.isTransportFailure(java.net.SocketTimeoutException()))
+        assertFalse(AdblockListDownloader.isTransportFailure(java.io.IOException(tls)))
+        assertFalse(AdblockListDownloader.isTransportFailure(java.io.IOException("Invalid response")))
+    }
+
     @Test fun aPartialListCannotReplaceTheCompleteMirror() {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         val partial = "[Adblock Plus 2.0]\n" + (1..120).joinToString("\n") { "||ads$it.test^" }

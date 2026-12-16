@@ -32,9 +32,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.net.SocketException
-import java.net.SocketTimeoutException
-import java.net.UnknownHostException
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -467,7 +464,8 @@ class AdBlocker @JvmOverloads constructor(
         onTransportFailure: () -> Unit,
     ): List<ResolvedFilterList> {
         var remaining = AdblockCache.MAX_GENERATION_CHARS
-        return filterLists.mapNotNull { filterList ->
+        var transportOnly: Boolean? = null
+        val lists = filterLists.mapNotNull { filterList ->
             val budget = minOf(AdblockCache.MAX_LIST_CHARS, remaining)
             val cacheFile = File(VireoLumaTVApp.instance.filesDir, filterList.cacheFileName)
             val validatorsFile = File(cacheFile.path + ".meta")
@@ -519,9 +517,7 @@ class AdBlocker @JvmOverloads constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (generateSequence<Throwable>(e) { it.cause }.any {
-                    it is SocketException || it is SocketTimeoutException || it is UnknownHostException
-                }) onTransportFailure()
+                transportOnly = transportOnly != false && AdblockListDownloader.isTransportFailure(e)
                 Log.w(TAG, "Can not download valid adblock list: ${filterList.name}", e)
                 val cachedText = previous ?: readCachedFilterList(filterList, cacheFile, budget)
                 if (cachedText != null) {
@@ -535,6 +531,8 @@ class AdBlocker @JvmOverloads constructor(
             remaining -= resolved?.content?.length ?: 0
             resolved
         }
+        if (transportOnly == true) onTransportFailure()
+        return lists
     }
 
     /** Un-composed main text of a list; its sub-lists are composed on top when it is downloaded. */

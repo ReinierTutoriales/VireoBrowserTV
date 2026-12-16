@@ -42,29 +42,26 @@ versión publicada. La versión pública permanece en 3.1.7, código 141.
 | Mando, pestañas y Ajustes | Los metadatos de la página activa no cambian la selección del mando. Ajustes muestra una sola página enfocable y no vuelve a escribir opciones idénticas. | `BrowserNavigationTest`, `SettingsTabsTest`, `SettingsModelTest` y [flujo D-pad](https://github.com/ReinierTutoriales/VireoLumaTV-browser/blob/4cdce66b75853dcf534a9ddace6092972346443a/scripts/test-native-home-navigation.py); no prueba la latencia de entrada ni todos los mandos. |
 | Red | WebView conserva el transporte de las páginas. Un cambio de red utilizable puede recuperar una página que falló; no se vuelve a cargar toda pestaña. Favoritos solo lee favicons guardados. | `NetworkWatcherTest`, `BrowserNavigationTest`, [app y reglas de red](../REGRESSION_POLICY.md); mediciones de tráfico y estabilidad Wi-Fi/Ethernet en TV pendientes. |
 | Descargas e historial | Reiniciar una descarga HTTP 200 truncada no repone el contador de intentos; solo el avance de un 206 validado lo hace. El historial persistido se limita a 8 MiB. | `DownloadTransferTest`, [diseño de una WebView principal](../SINGLE_LIVE_TAB.md); el límite posterior a serializar no limita por sí solo la asignación transitoria. |
-| Bloqueador | La caché principal, la de popups y el marcador vacío solo se combinan si sus generaciones coinciden. El último conjunto coherente sigue activo si falla la preparación del nuevo; el texto completo permite recuperar el conjunto sin red. El adapter mantiene la parte `document` de las listas mixtas. | `AdblockUpdateTest` cubre ambos órdenes de cachés desfasadas, marcador obsoleto, fallo de preparación y 304 posterior; [alcance del motor y fuentes](../ADBLOCK_AUDIT.md). Caso pendiente de réplicas abajo. |
+| Bloqueador | La caché principal, la de popups y el marcador vacío solo se combinan si sus generaciones coinciden. El último conjunto coherente sigue activo si falla la preparación del nuevo; el texto completo permite recuperar el conjunto sin red. El adapter mantiene la parte `document` de las listas mixtas. | `AdblockUpdateTest` cubre ambos órdenes de cachés desfasadas, marcador obsoleto, fallo de preparación y 304 posterior; [alcance del motor y fuentes](../ADBLOCK_AUDIT.md). El caso de réplicas se documenta abajo. |
 | TLS, privacidad y actualizador | Se cancela TLS inválido y el aviso local no permite continuar. El modo privado arranca separado y vuelve al normal. El APK se verifica y se vuelve a comprobar al regresar del permiso de instalación. | `CertificateWarningPageTest`, `SettingsTabsTest`, [guion de incógnito](https://github.com/ReinierTutoriales/VireoLumaTV-browser/blob/4cdce66b75853dcf534a9ddace6092972346443a/scripts/test-private-startup.py) y [evidencia de privacidad](../PRIVACY_POLICY_EVIDENCE.md). HTTP explícito sigue permitido para sitios antiguos o locales. |
 | Dependencias, licencias y APK | AndroidX Core 1.20.0 está fijado; AndroidX WebKit 1.18.0 no determina la versión de System WebView de la TV. CI comprueba catálogos de listas y avisos Rust; adblock-rust 0.13.7 conserva los adaptadores locales todavía necesarios. | [Catálogo](https://github.com/ReinierTutoriales/VireoLumaTV-browser/blob/4cdce66b75853dcf534a9ddace6092972346443a/gradle/libs.versions.toml), [POM de Google Maven](https://dl.google.com/dl/android/maven2/androidx/core/core/1.20.0/core-1.20.0.pom), `Cargo.lock` e informes de procedencia. No se presume una ejecución separada de RustSec. |
 | Publicación | Un fallo al consultar GitHub detiene el flujo. El tag nuevo se fija al SHA verificado antes de crear la release; no se fuerza un tag ni se reemplazan archivos. | [14 comprobaciones de lógica](https://github.com/ReinierTutoriales/VireoLumaTV-browser/blob/4cdce66b75853dcf534a9ddace6092972346443a/scripts/test-release-target.sh) sin publicar; la protección de tags en GitHub y una ejecución firmada de publicación son comprobaciones distintas. |
 | Fluidez y memoria | El benchmark falla si no hay resultados y conserva P95/P99 cuando están disponibles. No hay una medición de rendimiento del SHA revisado que permita atribuir velocidades o ahorro. | [Métricas oficiales](https://developer.android.com/topic/performance/benchmarking/macrobenchmark-metrics). Comparar en el equipo TV de referencia, el mismo System WebView y la misma red: D-pad hasta respuesta visible, arranque y PSS de app y renderer. |
 
-### Hallazgo abierto: el orden de las réplicas altera el reintento
+### Seguimiento: el orden de las réplicas ya no decide el reintento
 
-Confirmado por inspección del flujo; no hay una prueba Android de esta combinación.
-Cuando todas las fuentes de una lista fallan, [el descargador](https://github.com/ReinierTutoriales/VireoLumaTV-browser/blob/4cdce66b75853dcf534a9ddace6092972346443a/app/src/main/java/com/reiniertutoriales/vireolumatv/adblock/AdblockListDownloader.kt#L38-L88) conserva solo la última excepción.
-[La política del bloqueador](https://github.com/ReinierTutoriales/VireoLumaTV-browser/blob/4cdce66b75853dcf534a9ddace6092972346443a/app/src/main/java/com/reiniertutoriales/vireolumatv/activity/main/AdBlocker.kt#L506-L536)
-decide si el error es de transporte a partir de esa única cadena. Con las
-mismas dos condiciones, HTTP 503 seguido de conexión rechazada se clasifica
-como fallo de transporte; en el orden inverso, no. En un intento en el que
-ninguna lista se valida, esto puede adelantar o impedir el reintento inmediato al
-recuperar la red según el orden de las réplicas. **No elimina las reglas
-guardadas ni impide navegar.** El caso existente de un único HTTP 503 sigue
-pasando y no cubre esta mezcla.
+En el código revisado originalmente solo se conservaba la última excepción.
+La corrección distingue un intento de transporte puro de uno que también
+recibió una respuesta HTTP inválida o un error de TLS. El reintento inmediato
+al recuperar red solo se permite si no se validó ninguna lista y todos los
+fallos fueron de transporte. Un HTTP 503 combinado con una conexión rechazada
+conserva la espera en ambos órdenes; las reglas guardadas no se descartan.
 
-Para cerrar: conservar la información del intento completo y distinguir
-transporte puro de una respuesta HTTP o inválida, independientemente del orden.
-Añadir un caso de regresión con ambas secuencias y conservar los casos de
-transporte puro, 503 puro y réplica exitosa. No cambiar la cadencia normal.
+Los dos órdenes están cubiertos en
+[`AdblockUpdateTest`](../../app/src/test/java/com/reiniertutoriales/vireolumatv/activity/main/AdblockUpdateTest.kt);
+[`AdblockListDownloaderTest`](../../app/src/test/java/com/reiniertutoriales/vireolumatv/adblock/AdblockListDownloaderTest.kt)
+comprueba también TLS con una excepción de socket encadenada. El resultado
+de CI citado arriba corresponde al código anterior a este seguimiento.
 
 ## Revisión del 10 de noviembre de 2026 (PR #264)
 

@@ -104,7 +104,16 @@ class AdblockUpdateTest {
         }
     }
 
-    @Test fun reconnectDoesNotBypassTheRetryDelayAfterAnHttpError() {
+    @Test fun reconnectDoesNotBypassTheRetryDelayAfterAnHttpError() =
+        assertReconnectKeepsBackoff(listOf("/backoff.txt"))
+
+    @Test fun reconnectKeepsBackoffWhenA503PrecedesATransportFailure() =
+        assertReconnectKeepsBackoff(listOf("/backoff.txt", "/disconnect"))
+
+    @Test fun reconnectKeepsBackoffWhenATransportFailurePrecedesA503() =
+        assertReconnectKeepsBackoff(listOf("/disconnect", "/backoff.txt"))
+
+    private fun assertReconnectKeepsBackoff(paths: List<String>) {
         val requests = java.util.concurrent.atomic.AtomicInteger()
         val release = CountDownLatch(1)
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
@@ -113,9 +122,14 @@ class AdblockUpdateTest {
             exchange.sendResponseHeaders(503, -1)
             exchange.close()
         }
+        server.createContext("/disconnect") { it.close() }
         server.start()
         val model = AdBlocker(autoLoad = false)
-        val source = "http://127.0.0.1:${server.address.port}/backoff.txt"
+        val base = "http://127.0.0.1:${server.address.port}"
+        val source = "$base/backoff.txt"
+        model.fetchList = { _, header, validators ->
+            AdblockListDownloader.fetch(paths.map { base + it }, header, validators)
+        }
         val config = model.config
         val previousUrl = config.blockListUrl.value
         val previousRetry = config.blockListRetryAt

@@ -35,10 +35,12 @@ UPDATED/PARTIAL/CACHED/ERROR y programa actualización cada 24 horas,
 reintento parcial a las 6 horas y reintento de fallo de red a los 60 minutos. Los disparadores de primer plano, sesión larga y conectividad se implementaron
 en el [lote adblock](audit/ADBLOCK_OFF_DEVICE_20261007.md); validar integración
 y compatibilidad real en TV sigue pendiente.
-No concluir que cada resultado CACHED significa fallo del bloqueador. Un fallo de
-transporte puede adelantar el reintento al recuperar red; una respuesta HTTP
-rechazada mantiene el intervalo de espera. Al cambiar de red predeterminada,
-solo se reintenta la página visible si su carga había fallado.
+No concluir que cada resultado CACHED significa fallo del bloqueador. Solo un
+intento sin listas validadas y con todos sus fallos de transporte puede adelantar
+el reintento al recuperar red. Una respuesta HTTP rechazada, un fallo TLS o una
+lista inválida mantienen la espera, independientemente del orden de las réplicas.
+Al cambiar de red predeterminada, solo se reintenta la página visible si su carga
+había fallado.
 Abrir Favoritos usa iconos almacenados, sin contactar con los sitios solo para
 cargar la lista.
 
