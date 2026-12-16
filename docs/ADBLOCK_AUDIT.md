@@ -24,9 +24,11 @@ Previous device measurements remain evidence only for their measured builds and 
 
 HTTP validators track downloaded text, not compiled rules. Each compiled network
 or popup cache records the generation of its ordered text and trust flags.
-A later HTTP 304 retries a generation that failed to compile. The last working
-popup engine stays active if compilation fails; only truly empty rules get an
-empty marker. Sub-list composition enforces the same per-list limit as recovery
+A later HTTP 304 retries a generation that failed to compile. If popup
+preparation fails, a working pair of main and popup rules stays active. On
+restart a popup cache or empty marker must match the main engine generation;
+if it does not, matching local text can rebuild it without network access.
+Sub-list composition enforces the same per-list limit as recovery
 and shares a combined budget across subscriptions.
 
 The default lists are refreshed daily; Quick fixes alone can be revalidated

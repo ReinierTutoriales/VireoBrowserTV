@@ -232,7 +232,7 @@ open class MainActivity : ComponentActivity() {
     @VisibleForTesting internal var updateCheck: Job? = null
     @VisibleForTesting internal var updateTimer: Job? = null
         private set
-    @VisibleForTesting internal var updateForeground = false
+    @set:VisibleForTesting internal var updateForeground = false
     @VisibleForTesting internal var pendingUpdate: ReleaseUpdater.Release? = null
         private set
     private var updateOffer: TvDialog? = null

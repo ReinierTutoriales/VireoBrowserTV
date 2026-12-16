@@ -81,6 +81,7 @@ jobs:
         run: |
           node scripts/test-home-page-security.cjs
           python scripts/test-apk-provenance.py
+          bash scripts/test-release-target.sh
           python scripts/test-memory-capture.py
           python scripts/test-update-dependencies.py
           node scripts/test-blob-transfer.cjs

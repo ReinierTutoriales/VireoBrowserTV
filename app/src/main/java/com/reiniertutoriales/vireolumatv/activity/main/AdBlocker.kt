@@ -132,7 +132,7 @@ class AdBlocker @JvmOverloads constructor(
         }
     }
     /** `$popup` rules, compiled into their own small engine (no popup request type exists). */
-    private class Auxiliary(val source: String, val popup: ContentBlocker?, val generation: String?) {
+    private class Auxiliary(val source: String, val popup: ContentBlocker?, val generation: String) {
         val lock = Any()
     }
     @Volatile private var auxiliary: Auxiliary? = null
@@ -252,6 +252,15 @@ class AdBlocker @JvmOverloads constructor(
                         }
                         val freshClient = active?.blocker ?: engine.compile(texts, trusted)
                         if (freshClient != null) {
+                            val previousPopup = currentAuxiliary(configuredUrl)
+                            val popupReady = previousPopup?.generation == generation ||
+                                buildAuxiliary(configuredUrl, texts, generation)
+                            if (!popupReady && previousPopup != null) {
+                                // Keep the last working pair when the new popup cache cannot be prepared.
+                                if (freshClient !== loadedClient) freshClient.release()
+                                partialUpdate = true
+                                return@ioContext
+                            }
                             loadedClient = freshClient
                             loadedGeneration = generation
                             val cacheWritten = AdblockCache.readGeneration(cachedList) == generation ||
@@ -260,8 +269,6 @@ class AdBlocker @JvmOverloads constructor(
                                 }
                             if (!cacheWritten) Log.w(TAG, "Compiled rules active but cache write failed; will retry")
                             else deleteLegacyCaches(filterLists)
-                            val popupReady = auxiliary?.let { it.source == configuredUrl && it.generation == generation } == true ||
-                                buildAuxiliary(configuredUrl, texts, generation)
                             updated = true
                             partialUpdate = !cacheWritten || !popupReady || missingLists ||
                                 usedCacheFallback || resolvedLists.any { !it.persisted }
@@ -311,7 +318,7 @@ class AdBlocker @JvmOverloads constructor(
             if (downloadAttempted) unavailableLists.value = unavailable
             updateResult.value = when {
                 updated && reachedServer && !partialUpdate -> UpdateResult.UPDATED
-                updated && reachedServer -> UpdateResult.PARTIAL
+                reachedServer && (updated || partialUpdate) -> UpdateResult.PARTIAL
                 hasCurrentClient() -> UpdateResult.CACHED
                 else -> UpdateResult.ERROR
             }
@@ -367,7 +374,11 @@ class AdBlocker @JvmOverloads constructor(
         val texts = saved.map { it.second }
         val trusted = saved.map { it.first.isTrusted }
         val generation = AdblockCache.generation(texts, trusted)
-        if (needsClient) {
+        // An interruption can also leave the popup cache ahead of the main one.
+        // Adopt a newer local generation only if every list and its popup rules are ready.
+        val repairPair = !needsClient && needsPopup && saved.size == filterLists.size &&
+            installedClient?.generation != generation
+        if (needsClient || repairPair) {
             val recovered = try {
                 engine.compile(texts, trusted)
             } catch (error: CancellationException) {
@@ -381,13 +392,18 @@ class AdBlocker @JvmOverloads constructor(
                     recovered.release()
                     return
                 }
+                if (repairPair && !buildAuxiliary(configuredUrl, texts, generation)) {
+                    recovered.release()
+                    return
+                }
                 val stored = AdblockCache.writeGeneration(cachedList, generation) { AdblockCache.write(cachedList, recovered) }
                 if (!stored) Log.w(TAG, "Local rules recovered but cache was not saved")
                 installClient(recovered, configuredUrl, generation)
             }
         }
         // Never install popup rules from newly downloaded text while an older main engine is active.
-        if (needsPopup && installedClient?.let { it.source == configuredUrl && it.generation == generation } == true) {
+        if (needsPopup && !hasAuxiliary(configuredUrl) &&
+            installedClient?.let { it.source == configuredUrl && it.generation == generation } == true) {
             buildAuxiliary(configuredUrl, texts, generation)
         }
     }
@@ -563,18 +579,22 @@ class AdBlocker @JvmOverloads constructor(
     /** Marks a list generation without popup rules, so it is not rebuilt on every start. */
     private fun noPopupMarkerFor(source: String) = File(popupFileFor(source).path + ".none")
 
-    private fun hasAuxiliary(source: String): Boolean = auxiliary?.source == source
+    private fun hasAuxiliary(source: String): Boolean = currentAuxiliary(source) != null
 
-    /** Loads the popup engine saved by the last [buildAuxiliary]. */
+    private fun currentAuxiliary(source: String): Auxiliary? {
+        val active = installedClient?.takeIf { it.source == source } ?: return null
+        return auxiliary?.takeIf { it.source == source && it.generation == active.generation }
+    }
+
+    /** Loads only popup data verified for the active main engine. */
     private fun restoreAuxiliary(source: String): Auxiliary? {
+        val generation = installedClient?.takeIf { it.source == source }?.generation ?: return null
         val popupFile = popupFileFor(source)
         return try {
-            when {
-                popupFile.exists() -> engine.deserialize(popupFile)?.let { Auxiliary(source, it, AdblockCache.readGeneration(popupFile)) }
-                AdblockCache.readGeneration(noPopupMarkerFor(source)) != null ->
-                    Auxiliary(source, null, AdblockCache.readGeneration(noPopupMarkerFor(source)))
-                else -> null
-            }?.also { installAuxiliary(it) }
+            val cached = if (AdblockCache.readGeneration(popupFile) == generation)
+                engine.deserialize(popupFile)?.let { Auxiliary(source, it, generation) } else null
+            (cached ?: if (AdblockCache.readGeneration(noPopupMarkerFor(source)) == generation)
+                Auxiliary(source, null, generation) else null)?.also { installAuxiliary(it) }
         } catch (e: Exception) {
             Log.w(TAG, "Can not restore popup rules", e)
             null
@@ -741,7 +761,7 @@ class AdBlocker @JvmOverloads constructor(
         val host = url.host?.lowercase(Locale.ROOT) ?: return false
         val pageHost = page?.host?.lowercase(Locale.ROOT)?.takeIf { it.isNotEmpty() } ?: return false
         if (isSameSite(host, pageHost)) return false
-        val aux = auxiliary?.takeIf { it.source == config.blockListUrl.value } ?: return false
+        val aux = currentAuxiliary(config.blockListUrl.value) ?: return false
         val popup = aux.popup ?: return false
         return try {
             if (popup.isConcurrent) popup.shouldBlock(url, "document", pageHost)
@@ -760,7 +780,7 @@ class AdBlocker @JvmOverloads constructor(
         val host = url.host?.lowercase(Locale.ROOT) ?: return false
         if (url.scheme != "http" && url.scheme != "https") return false
         val openerHost = opener?.host?.lowercase(Locale.ROOT)?.takeIf { it.isNotEmpty() }
-        val aux = auxiliary?.takeIf { it.source == config.blockListUrl.value }
+        val aux = currentAuxiliary(config.blockListUrl.value)
         val popup = aux?.popup
         if (popup != null) {
             val blocked = try {

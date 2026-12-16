@@ -374,9 +374,10 @@ class AdblockUpdateTest {
                     popupAttempts++
                     if (phase == 1) return null
                 }
+                val mainHost = if (filterLists.any { it.contains("ads-0.test") }) "ads-0.test" else "ads-1.test"
                 return object : ContentBlocker {
                     override fun shouldBlock(url: Uri, type: String?, baseHost: String) =
-                        popup && url.host == "popup.test"
+                        url.host == if (popup) "popup.test" else mainHost
                     override fun serialize(file: File): Boolean { file.writeText("fixture"); return true }
                 }
             }
@@ -396,16 +397,90 @@ class AdblockUpdateTest {
             phase = 1
             finish(model.loadBlockList(true))
             assertTrue(model.isPopupAd(popup, page))
+            assertTrue(model.isAd(Uri.parse("https://ads-0.test/"), "script", page))
+            assertFalse(model.isAd(Uri.parse("https://ads-1.test/"), "script", page))
             assertEquals(AdBlocker.UpdateResult.PARTIAL, model.updateResult.value)
             assertFalse(File(AdblockCache.fileFor(dir, engine, source).path + ".popup.none").exists())
             phase = 2
             finish(model.loadBlockList(true))
             assertEquals(3, popupAttempts)
             assertTrue(model.isPopupAd(popup, page))
+            assertTrue(model.isAd(Uri.parse("https://ads-1.test/"), "script", page))
+            assertFalse(model.isAd(Uri.parse("https://ads-0.test/"), "script", page))
             assertEquals(AdBlocker.UpdateResult.UPDATED, model.updateResult.value)
         } finally {
             model.clear()
             val prefix = AdblockCache.sourceKey(source)
+            dir.listFiles()?.filter { it.name.contains(prefix) }?.forEach { it.delete() }
+        }
+    }
+
+    @Test fun offlineRestartRepairsPopupCacheFromAnotherGeneration() = verifyPopupRecovery(false)
+
+    @Test fun offlineRestartRejectsNoPopupMarkerFromAnotherGeneration() = verifyPopupRecovery(true)
+
+    @Test fun offlineRestartRepairsMainCacheFromAnotherGeneration() = verifyPopupRecovery(false, true)
+
+    private fun verifyPopupRecovery(staleMarker: Boolean, staleMain: Boolean = false) {
+        val source = "https://popup-restart.test/rules.txt"
+        val dir = VireoLumaTVApp.instance.filesDir
+        val page = Uri.parse("https://page.test/")
+        val text = "||new-popup.test^\$popup\n||main-ad.test^\n"
+        val generation = AdblockCache.generation(listOf(text), listOf(false))
+        val oldGeneration = AdblockCache.generation(listOf("||old-popup.test^\n"), listOf(false))
+        var popupCompiles = 0
+        fun blocker(host: String) = object : ContentBlocker {
+            override fun shouldBlock(url: Uri, type: String?, baseHost: String) = url.host == host
+            override fun serialize(file: File): Boolean { file.writeText(host); return true }
+        }
+        val engine = object : ContentBlockerEngine {
+            override val cacheFileName = "popup-restart-test.dat"
+            override fun deserialize(file: File) = blocker(file.readText())
+            override fun compile(filterLists: List<String>): ContentBlocker {
+                val rules = filterLists.single()
+                assertTrue(rules.contains("new-popup.test"))
+                if (rules.contains("\$document")) {
+                    popupCompiles++
+                    return blocker("new-popup.test")
+                }
+                return blocker("main-ad.test")
+            }
+        }
+        val main = AdblockCache.fileFor(dir, engine, source)
+        val popup = File(main.path + ".popup")
+        val staleFile = if (staleMarker) File(popup.path + ".none") else popup
+        val prefix = AdblockCache.sourceKey(source)
+        val model = AdBlocker(engine, autoLoad = false)
+        val config = model.config
+        val previousUrl = config.blockListUrl.value
+        val previousUpdate = config.blockListUpdatedAt
+        val previousRetry = config.blockListRetryAt
+        try {
+            config.blockListUrl.value = source
+            config.blockListUpdatedAt = System.currentTimeMillis()
+            config.blockListRetryAt = 0
+            model.fetchList = { _, _, _ -> error("A fresh offline cache needs no request") }
+            assertTrue(AdblockCache.writeGeneration(main, if (staleMain) oldGeneration else generation) {
+                AdblockCache.writeText(main, if (staleMain) "old-main.test" else "main-ad.test")
+            })
+            assertTrue(AdblockCache.writeGeneration(staleFile, if (staleMain) generation else oldGeneration) {
+                val contents = if (staleMarker) "\n" else if (staleMain) "new-popup.test" else "old-popup.test"
+                AdblockCache.writeText(staleFile, contents)
+            })
+            File(dir, "adblock_list_custom_$prefix.txt").writeText(text)
+            finish(model.loadBlockList(false))
+            assertTrue(model.isAd(Uri.parse("https://main-ad.test/"), "script", page))
+            assertFalse(model.isPopupAd(Uri.parse("https://old-popup.test/"), page))
+            assertTrue(model.isPopupAd(Uri.parse("https://new-popup.test/"), page))
+            assertFalse(model.isPopupAd(Uri.parse("https://ordinary.test/"), page))
+            assertEquals(1, popupCompiles)
+            assertEquals(generation, AdblockCache.readGeneration(main))
+            assertEquals(generation, AdblockCache.readGeneration(popup))
+        } finally {
+            model.clear()
+            config.blockListUrl.value = previousUrl
+            config.blockListUpdatedAt = previousUpdate
+            config.blockListRetryAt = previousRetry
             dir.listFiles()?.filter { it.name.contains(prefix) }?.forEach { it.delete() }
         }
     }

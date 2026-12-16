@@ -557,6 +557,7 @@ README.md	REESCRITO
 RELEASE_NOTES.md	REESCRITO
 scripts/audit-apk-provenance.py	PROPIO
 scripts/capture-webview-memory.py	PROPIO
+scripts/check-release-target.sh	PROPIO
 scripts/check-source-inventory.py	PROPIO
 scripts/integrate-dependencies.sh	PROPIO
 scripts/update-dependencies.py	PROPIO
@@ -576,6 +577,7 @@ scripts/test-native-home-navigation.py	PROPIO
 scripts/test-page-filters.cjs	PROPIO
 scripts/test-private-startup.py	PROPIO
 scripts/test-release-startup.sh	PROPIO
+scripts/test-release-target.sh	PROPIO
 scripts/test-update-dependencies.py	PROPIO
 scripts/test-webview-controls.cjs	PROPIO
 scripts/test-window-open-decoy.cjs	PROPIO

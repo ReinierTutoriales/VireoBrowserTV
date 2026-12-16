@@ -337,6 +337,12 @@ Prueba física con mando/teclado/proveedor WebView pendiente.
 
 ## Aviso de actualizaciones de la aplicación
 
+El workflow de publicación distingue un resultado «no existe» de un error al
+consultar GitHub. Antes de crear la release fija una etiqueta nueva al SHA del
+APK verificado; no mueve etiquetas ni sobrescribe archivos existentes. Si la
+publicación falla después de fijarla, comprobar su SHA y el estado de la release
+antes de continuar manualmente; el workflow no borra ni reutiliza esa etiqueta.
+
 La variante `generic` comprueba nuevas releases firmadas cada 24 horas. Mientras
 la ventana está activa, un único temporizador dispara la siguiente comprobación;
 se cancela al pausar y se recalcula al volver. Un fallo guarda un aplazamiento de
