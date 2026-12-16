@@ -47,6 +47,7 @@ jobs:
 
       - name: Summarize results
         if: always()
+        shell: bash
         run: python3 scripts/summarize-benchmark.py baselineprofile/build | tee -a "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
