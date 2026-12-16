@@ -104,6 +104,41 @@ class AdblockUpdateTest {
         }
     }
 
+    @Test fun reconnectDoesNotBypassTheRetryDelayAfterAnHttpError() {
+        val requests = java.util.concurrent.atomic.AtomicInteger()
+        val release = CountDownLatch(1)
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            if (requests.incrementAndGet() > 1) release.await(5, TimeUnit.SECONDS)
+            exchange.sendResponseHeaders(503, -1)
+            exchange.close()
+        }
+        server.start()
+        val model = AdBlocker(autoLoad = false)
+        val source = "http://127.0.0.1:${server.address.port}/backoff.txt"
+        val config = model.config
+        val previousUrl = config.blockListUrl.value
+        val previousRetry = config.blockListRetryAt
+        try {
+            config.blockListUrl.value = source
+            config.blockListRetryAt = 0
+            finish(model.loadBlockList(true))
+            assertEquals(1, requests.get())
+            assertTrue(config.blockListRetryAt > System.currentTimeMillis())
+
+            model.updateIfDue(networkRestored = true)
+            shadowOf(Looper.getMainLooper()).idle()
+            assertFalse("An HTTP response is not a lost connection", model.listLoading.value)
+            assertEquals(1, requests.get())
+        } finally {
+            release.countDown()
+            model.clear()
+            server.stop(0)
+            config.blockListUrl.value = previousUrl
+            config.blockListRetryAt = previousRetry
+        }
+    }
+
     @Test fun incompatibleV6NativeCacheRebuildsFromSavedTextWithoutNetwork() =
         incompatibleCacheRebuildsFromSavedTextWithoutNetwork(useViro1 = false)
 

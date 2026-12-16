@@ -32,6 +32,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.net.SocketException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -197,6 +200,7 @@ class AdBlocker @JvmOverloads constructor(
         var updated = false
         var partialUpdate = false
         var reachedServer = false
+        var transportFailed = false
         var quickOnly = false
         var quickReachedServer = false
         var unavailable: List<String> = emptyList()
@@ -220,7 +224,7 @@ class AdBlocker @JvmOverloads constructor(
                 try {
                     quickOnly = quickDue && hasCurrentClient(configuredUrl) &&
                         filterLists.all { File(filesDir, it.cacheFileName).isFile }
-                    val resolvedLists = resolveFilterLists(filterLists, quickOnly)
+                    val resolvedLists = resolveFilterLists(filterLists, quickOnly) { transportFailed = true }
                     val verifiedOnline = resolvedLists.filter {
                         it.source == FilterListSource.DOWNLOAD || it.source == FilterListSource.NOT_MODIFIED
                     }
@@ -297,7 +301,7 @@ class AdBlocker @JvmOverloads constructor(
             if (updated && reachedServer && !quickOnly) config.blockListUpdatedAt = now
             if (updated && quickReachedServer) config.blockQuickCheckedAt = now
             if (downloadAttempted) {
-                lastAttemptUnreachable = !reachedServer
+                lastAttemptUnreachable = !reachedServer && transportFailed
                 config.blockListRetryAt = when {
                     !reachedServer -> now + FAILURE_RETRY_MINUTES * 60_000L
                     !updated || partialUpdate -> now + PARTIAL_UPDATE_RETRY_MINUTES * 60_000L
@@ -441,7 +445,11 @@ class AdBlocker @JvmOverloads constructor(
     internal var fetchList: (List<String>, Boolean, AdblockListDownloader.Validators?) -> AdblockListDownloader.Result =
         AdblockListDownloader::fetch
 
-    private fun resolveFilterLists(filterLists: List<FilterList>, quickOnly: Boolean): List<ResolvedFilterList> {
+    private fun resolveFilterLists(
+        filterLists: List<FilterList>,
+        quickOnly: Boolean,
+        onTransportFailure: () -> Unit,
+    ): List<ResolvedFilterList> {
         var remaining = AdblockCache.MAX_GENERATION_CHARS
         return filterLists.mapNotNull { filterList ->
             val budget = minOf(AdblockCache.MAX_LIST_CHARS, remaining)
@@ -495,6 +503,9 @@ class AdBlocker @JvmOverloads constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                if (generateSequence<Throwable>(e) { it.cause }.any {
+                    it is SocketException || it is SocketTimeoutException || it is UnknownHostException
+                }) onTransportFailure()
                 Log.w(TAG, "Can not download valid adblock list: ${filterList.name}", e)
                 val cachedText = previous ?: readCachedFilterList(filterList, cacheFile, budget)
                 if (cachedText != null) {

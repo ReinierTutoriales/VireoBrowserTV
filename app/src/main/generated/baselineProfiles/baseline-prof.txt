@@ -13806,7 +13806,7 @@ HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->access$getEngine
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->access$getInstalledClient$p(Lcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;)Lcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker$InstalledClient;
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->access$isFullUpdateDue(Lcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;J)Z
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->access$namesFrom(Lcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;Ljava/util/List;Lcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker$FilterListSource;)Ljava/lang/String;
-HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->access$resolveFilterLists(Lcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;Ljava/util/List;Z)Ljava/util/List;
+HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->access$resolveFilterLists(Lcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;Ljava/util/List;ZLkotlin/jvm/functions/Function0;)Ljava/util/List;
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->access$restoreLocalRules(Lcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;Ljava/lang/String;Ljava/util/List;Ljava/io/File;Ljava/io/File;)V
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->access$setLastAttemptUnreachable$p(Lcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;Z)V
 HPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->buildAuxiliary(Ljava/lang/String;Ljava/util/List;Ljava/lang/String;)Z
@@ -13842,7 +13842,7 @@ HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->noPopupMarkerFor
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->pageFilters(Ljava/lang/String;)Ljava/lang/String;
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->popupFileFor(Ljava/lang/String;)Ljava/io/File;
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->readCachedFilterList(Lcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker$FilterList;Ljava/io/File;I)Ljava/lang/String;
-HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->resolveFilterLists(Ljava/util/List;Z)Ljava/util/List;
+HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->resolveFilterLists(Ljava/util/List;ZLkotlin/jvm/functions/Function0;)Ljava/util/List;
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->restoreAuxiliary(Ljava/lang/String;)Lcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker$Auxiliary;
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->restoreLocalRules(Ljava/lang/String;Ljava/util/List;Ljava/io/File;Ljava/io/File;)V
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->saveGeneration(Ljava/io/File;Ljava/io/File;Ljava/io/File;Ljava/lang/String;Ljava/lang/String;Lcom/reiniertutoriales/vireolumatv/adblock/AdblockListDownloader$Validators;)Z

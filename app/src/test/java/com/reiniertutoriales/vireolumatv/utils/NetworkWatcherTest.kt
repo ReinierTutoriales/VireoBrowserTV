@@ -31,14 +31,14 @@ class NetworkWatcherTest {
         assertEquals(listOf(true to true, true to false), reports)
     }
 
-    @Test fun aReplacedDefaultNetworkStaysOnlineAndTheOldOnesLossIsIgnored() {
+    @Test fun aReplacedDefaultNetworkOffersRecoveryWithoutAnOfflineEvent() {
         watcher.update("mobile", online = true, validated = true)
         watcher.update("wifi", online = true, validated = true)
         watcher.lost("mobile")
-        assertEquals(listOf(true to true, true to false), reports)
+        assertEquals(listOf(true to true, true to true), reports)
         watcher.lost("wifi")
         watcher.update("wifi", online = true, validated = true)
-        assertEquals(listOf(true to true, true to false, false to false, true to true), reports)
+        assertEquals(listOf(true to true, true to true, false to false, true to true), reports)
     }
 
     @Test fun resetMakesTheNextReportARestoreAgain() {
