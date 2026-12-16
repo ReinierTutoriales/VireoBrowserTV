@@ -83,6 +83,7 @@ import com.reiniertutoriales.vireolumatv.utils.ReleaseUpdater
 import com.reiniertutoriales.vireolumatv.utils.UpdateSchedule
 import com.reiniertutoriales.vireolumatv.utils.UpdateInstallation
 import com.reiniertutoriales.vireolumatv.BuildConfig
+import com.reiniertutoriales.vireolumatv.Config
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -947,19 +948,27 @@ open class MainActivity : ComponentActivity() {
             .show()
     }
 
-    /** Network decisions change now; an open page needs a reload to reset document scripts. */
+    /** Apply network decisions without interrupting the settings dialog. */
     fun refreshAdblockSettings() {
         val tab = tabStore.currentTab.value ?: return
         if (tab.adblock != null) return
         tab.engine.setAdBlocking(config.adBlockEnabled)
         onPageViewChanged(tab)
-        if (nativeHome?.isVisible == true || !tab.url.startsWith("http://") && !tab.url.startsWith("https://")) return
+    }
+
+    /** Ask after settings closes; do not reload a different document if navigation has moved on. */
+    internal fun requestAdblockDocumentReload() {
+        if (isFinishing || isDestroyed || isChangingConfigurations) return
+        val tab = tabStore.currentTab.value ?: return
+        val url = tab.url
+        if (tab.adblock != null || tab.engine.showsCertificateWarning || nativeHome?.isVisible == true ||
+            url == Config.HOME_PAGE_URL || (!url.startsWith("http://") && !url.startsWith("https://"))) return
         TvDialog.Builder(this)
             .setTitle(R.string.blocker_toggle)
             .setMessage(R.string.blocker_reload_document)
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(R.string.nav_reload) { _, _ ->
-                if (tabStore.currentTab.value === tab) refresh()
+                if (tabStore.currentTab.value === tab && tab.url == url) refresh()
             }
             .show()
     }

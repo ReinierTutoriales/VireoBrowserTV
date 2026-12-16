@@ -79,12 +79,24 @@ internal enum class SettingsTab(@StringRes val label: Int, val tag: String) {
  * page, never focus alone; the pages' state lives here while the screen is open, so unsaved text
  * survives a page switch. The General text values apply on close, and focus returns where it was.
  */
-class SettingsScreen(context: Context, model: BrowserSettings) : ComponentDialog(context, R.style.SettingsScreen) {
+class SettingsScreen internal constructor(
+    context: Context,
+    model: BrowserSettings,
+    onBlockerChanged: () -> Unit,
+    onBlockerReloadRequested: () -> Unit,
+) : ComponentDialog(context, R.style.SettingsScreen) {
+    constructor(context: Context, model: BrowserSettings) : this(
+        context, model,
+        { (context.activity() as? MainActivity)?.refreshAdblockSettings() },
+        { (context.activity() as? MainActivity)?.requestAdblockDocumentReload() },
+    )
+
+    private val blockerAtOpen = model.config.adBlockEnabled
     private val activity = context.activity()
     private val scope = CoroutineScope(SupervisorJob(
         (activity as LifecycleOwner).lifecycleScope.coroutineContext[Job]) + Dispatchers.Main.immediate)
     internal val general = GeneralPage(context, model, ScreenModels.get(AdBlocker::class, activity), scope,
-        onBlockerChanged = { (activity as? MainActivity)?.refreshAdblockSettings() })
+        onBlockerChanged = onBlockerChanged)
     internal val about = AboutPage(context, scope, onDone = ::dismiss)
     private var previousFocus: View? = null
 
@@ -92,7 +104,10 @@ class SettingsScreen(context: Context, model: BrowserSettings) : ComponentDialog
         setContentView(ComposeView(context).apply {
             setContent { VireoTvTheme { SettingsContent(general, about) } }
         })
-        setOnDismissListener { general.save() }
+        setOnDismissListener {
+            general.save()
+            if (model.config.adBlockEnabled != blockerAtOpen) onBlockerReloadRequested()
+        }
     }
 
     override fun show() {
