@@ -4,7 +4,7 @@ import xml.etree.ElementTree as ET
 
 
 def matches_control(node, package, name):
-    return node.get('resource-id') in (name, f'{package}:id/{name}')
+    return node.get('package') == package and node.get('resource-id') in (name, f'{package}:id/{name}')
 
 
 def find_control(root, package, name):
@@ -42,17 +42,43 @@ class RemoteUi:
     def has(self, root, name):
         return find_control(root, self.package, name) is not None
 
+    def focused(self, root, name):
+        node = find_control(root, self.package, name)
+        return node is not None and node.get('focused') == 'true'
+
+    def home_search(self, root):
+        """Re-enter D-pad focus on Home without Back (Back exits Home by design)."""
+        if not self.focused(root, 'home_page_search') and not self.focused(root, 'home_submit'):
+            key('DPAD_UP' if any(
+                node.get('package') == self.package and node.get('focused') == 'true' and
+                node.get('resource-id', '').startswith('home_tile_')
+                for node in root.iter('node')
+            ) else 'DPAD_DOWN')
+            root = self.snapshot('home-direction')
+        if self.focused(root, 'home_submit'):
+            key('DPAD_LEFT')
+            root = self.snapshot('search-from-submit')
+        self.require_focus(root, 'Home Search', 'home_page_search')
+        return root
+
+    def open_home_capsule(self, root):
+        if self.has(root, 'menu_button'):
+            return root
+        self.home_search(root)
+        key('DPAD_UP')
+        root = self.snapshot('capsule')
+        self.require_focus(root, 'Up opens capsule', 'back_button', 'home_button')
+        return root
+
     def require_focus(self, root, label, *names):
         for name in names:
-            node = find_control(root, self.package, name)
-            if node is not None and node.get('focused') == 'true':
+            if self.focused(root, name):
                 return
         raise AssertionError(f'{self.scenario}/{label}: expected visible focus on {names}')
 
     def move_to(self, root, name, direction, max_moves):
         for moves in range(max_moves + 1):
-            node = find_control(root, self.package, name)
-            if node is not None and node.get('focused') == 'true':
+            if self.focused(root, name):
                 return
             if moves < max_moves:
                 key(f'DPAD_{direction}')

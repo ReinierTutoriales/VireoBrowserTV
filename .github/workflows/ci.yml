@@ -263,3 +263,18 @@ jobs:
           name: release-startup-api-${{ matrix.api }}
           path: startup-report/
           retention-days: 7
+
+  # One stable status for branch protection even when the Android API matrix changes.
+  ci-gate:
+    needs: [build, startup]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require build and Android startup
+        env:
+          BUILD_RESULT: ${{ needs.build.result }}
+          STARTUP_RESULT: ${{ needs.startup.result }}
+        run: |
+          printf 'Build: %s\nAndroid startup matrix: %s\n' "$BUILD_RESULT" "$STARTUP_RESULT"
+          test "$BUILD_RESULT" = success && test "$STARTUP_RESULT" = success

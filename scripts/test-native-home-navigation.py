@@ -9,20 +9,13 @@ report, package, expected_pid = sys.argv[1:4]
 ui = RemoteUi(Path(report), package, 'cold-focus')
 root = ui.snapshot('start')
 
-# Startup intentionally opens the capsule; close it before testing Up from Search.
+# Home is the root: Back exits it with or without the capsule. The Home
+# command closes an already open capsule and returns focus to the search field.
 if ui.has(root, 'menu_button'):
-    key('BACK')
-else:
-    # If the notice was dismissed by touch, the first directional key restores focus.
-    search = next((node for node in root.iter('node') if node.get('resource-id') == 'home_page_search'), None)
-    if search is None or search.get('focused') != 'true':
-        key('DPAD_DOWN')
-ui.require_focus(ui.snapshot('home'), 'initial Home', 'home_page_search')
-
-key('DPAD_UP')
-ui.require_focus(ui.snapshot('capsule'), 'Up opens capsule', 'back_button', 'home_button')
-key('BACK')
-ui.require_focus(ui.snapshot('search'), 'Back restores Search', 'home_page_search')
+    ui.move_to(root, 'home_button', 'RIGHT', 4)
+    key('DPAD_CENTER')
+    root = ui.snapshot('home-from-capsule')
+ui.home_search(root)
 key('DPAD_RIGHT')
 ui.require_focus(ui.snapshot('submit'), 'Right reaches Submit', 'home_submit')
 key('DPAD_DOWN')
@@ -31,6 +24,7 @@ if not any(node.get('package') == package and node.get('resource-id', '').starts
            and node.get('focused') == 'true' for node in root.iter('node')):
     raise AssertionError('Down from Submit did not reach a Home shortcut')
 
+ui.open_home_capsule(root)
 if adb('shell', 'pidof', package) != expected_pid:
     raise AssertionError('The normal process restarted during D-pad navigation')
-print('Native Home D-pad focus: Search, capsule, Back, Submit and shortcuts')
+print('Native Home D-pad focus: Search, Submit, shortcuts and capsule')

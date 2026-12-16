@@ -30,8 +30,8 @@ Baseline: `master@2a88558a801f7a785b2d17429af2dd59277a165c` (PR #229 merged; pos
 ## Repository rules
 
 Repository settings are separate from a working branch. Before enforcing protection,
-select the checks from an actual PR run. For `master`, require a pull request, up-to-date
-branches, and `build`, `startup (24)`, `startup (28)`, `startup (34)`, `startup (37.0)`.
+select the check from an actual PR run. For `master`, require a pull request, up-to-date
+branches and `ci-gate`. That job fails unless both `build` and the full `startup` matrix succeeded.
 Do not allow force-pushes or deletion. For `refs/tags/v*`, block updates and deletion
 without blocking creation by the release workflow. Verify the active rules after saving.
 See [GitHub ruleset rules](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets).

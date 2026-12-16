@@ -150,6 +150,10 @@ PYXML
           private_pid=$(adb shell pidof "$package:incognito" | tr -d '\r')
           app_pid="$private_pid"
           python scripts/capture-webview-memory.py "$report" "$package" "$app_pid" private-home
+          capture
+          if grep -q 'FATAL EXCEPTION\|Fatal signal' "$report/$scenario-crash.txt"; then return 1; fi
+          python scripts/test-private-startup.py "$report" "$package" "$app_pid" --leave || { capture; return 1; }
+          app_pid=$(adb shell pidof "$package" | tr -d '\r') || { capture; return 1; }
         else
           echo "Private browsing intentionally unavailable before API 28" > "$report/private-mode-unsupported.txt"
         fi
@@ -180,20 +184,25 @@ done
 [ "$baseline_ready" = 1 ] || { echo "The published version never created its database" >&2; capture; exit 1; }
 # Let its first transactions finish before stopping it.
 sleep 5
-adb shell am force-stop "$package"
-adb pull "/data/data/$package/databases" "$report/before" >/dev/null
-# Seed real schema-20 data left by the published version, including WAL if present.
-python - "$report/before/main.db" <<'PY'
+# Only on the disposable emulator, while the app is stopped: seed a normal bookmark
+# in its real database. Work on a copy that includes WAL, and checkpoint before restoring.
+seed_bookmark() {
+  local output=$1 database_uid
+  adb shell am force-stop "$package"
+  adb pull "/data/data/$package/databases" "$output" >/dev/null
+  python - "$output/main.db" <<'PY'
 import sqlite3, sys
 with sqlite3.connect(sys.argv[1]) as db:
     db.execute("INSERT INTO bookmarks (id,title,address) VALUES (900001,'Startup sentinel','https://startup.invalid/saved')")
     db.commit()
     db.execute('PRAGMA wal_checkpoint(TRUNCATE)')
 PY
-adb shell rm -f "/data/data/$package/databases/main.db-wal" "/data/data/$package/databases/main.db-shm"
-database_uid=$(adb shell stat -c %u "/data/data/$package/databases/main.db" | tr -d '\r')
-adb push "$report/before/main.db" "/data/data/$package/databases/main.db" >/dev/null
-adb shell chown "$database_uid:$database_uid" "/data/data/$package/databases/main.db"
+  adb shell rm -f "/data/data/$package/databases/main.db-wal" "/data/data/$package/databases/main.db-shm"
+  database_uid=$(adb shell stat -c %u "/data/data/$package/databases/main.db" | tr -d '\r')
+  adb push "$output/main.db" "/data/data/$package/databases/main.db" >/dev/null
+  adb shell chown "$database_uid:$database_uid" "/data/data/$package/databases/main.db"
+}
+seed_bookmark "$report/before"
 scenario=upgrade
 adb install --no-incremental -r "$candidate"
 settle_install
@@ -212,4 +221,19 @@ adb install --no-incremental "$candidate"
 settle_install
 launch
 scenario=cold
+if [ "$(cat "$report/android-api.txt" | tr -d '\r')" -ge 28 ]; then
+  seed_bookmark "$report/private-before"
+fi
 launch
+if [ "$(cat "$report/android-api.txt" | tr -d '\r')" -ge 28 ]; then
+  adb shell am force-stop "$package"
+  adb pull "/data/data/$package/databases" "$report/private-after" >/dev/null
+  python - "$report/private-after/main.db" <<'PY'
+import sqlite3, sys
+with sqlite3.connect(sys.argv[1]) as db:
+    assert db.execute('SELECT COUNT(*) FROM open_tabs WHERE is_private=1').fetchone() == (0,)
+    assert db.execute('SELECT title,address FROM bookmarks WHERE id=900001').fetchone() == (
+        'Startup sentinel', 'https://startup.invalid/saved')
+print('Incognito exits cleanly without removing the normal bookmark')
+PY
+fi
