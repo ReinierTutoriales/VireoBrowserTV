@@ -41,7 +41,7 @@ La mayoría de los navegadores en Android TV son adaptaciones de móvil difícil
 - **Control por pestaña en un toque:** activa o desactiva el escudo en la pestaña abierta directamente desde la barra superior.
 
 ### Vídeo fluido adaptado a tu televisor
-- **Reproducción sin tirones:** ajusta automáticamente las calidades y formatos de vídeo a lo que tu televisor puede reproducir con fluidez, o fija tú mismo el límite de resolución (`1080p`, `720p` o `480p`) desde Ajustes.
+- **Calidad de vídeo ajustable:** ajusta automáticamente las calidades y formatos de vídeo a las capacidades que declara tu televisor, o fija tú mismo el límite de resolución (`1080p`, `720p` o `480p`) desde Ajustes.
 - **Botones multimedia del mando:** usa `Play/Pausa`, avanzar, retroceder y parar directamente con las teclas físicas del mando.
 - **Pantalla completa sin trampas:** pulsa `Atrás` una sola vez para salir del vídeo a pantalla completa y volver a la página con tus controles listos.
 
