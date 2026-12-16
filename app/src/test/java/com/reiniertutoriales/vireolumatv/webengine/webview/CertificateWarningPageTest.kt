@@ -74,6 +74,8 @@ class CertificateWarningPageTest {
         assertTrue(page.contains(context.getString(R.string.cert_untrusted)))
         assertTrue("Certificate details are escaped", page.contains("&lt;Evil CA&gt;") && !page.contains("<Evil CA>"))
         assertTrue("The safe exit stays focusable", page.contains("id=\"back\" autofocus"))
+        assertTrue("The fallback is the app-owned home document",
+            page.contains("data-home=\"${com.reiniertutoriales.vireolumatv.Config.HOME_PAGE_URL}\""))
         assertFalse("A warning cannot approve a certificate", page.contains("VireoCertificate") || page.contains("id=\"proceed\""))
     }
 }

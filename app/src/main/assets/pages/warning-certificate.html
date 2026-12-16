@@ -33,7 +33,7 @@ button:focus { outline: none; border-color: #dadada; }
 <dt>{{detailsLabel}}</dt><dd>{{details}}</dd>
 </dl>
 <div class="actions">
-<button id="back" autofocus onclick="history.back()">{{back}}</button>
+<button id="back" autofocus data-home="{{homeUrl}}" onclick="if (history.length > 1) history.back(); else location.replace(this.dataset.home)">{{back}}</button>
 </div>
 </main>
 </body>

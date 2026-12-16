@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.http.SslError
 import androidx.core.net.toUri
 import androidx.core.text.htmlEncode
+import com.reiniertutoriales.vireolumatv.Config
 import com.reiniertutoriales.vireolumatv.R
 import com.reiniertutoriales.vireolumatv.utils.AppLanguages
 
@@ -32,6 +33,7 @@ internal object CertificateWarningPage {
             "detailsLabel" to context.getString(R.string.cert_details),
             "details" to details,
             "back" to context.getString(R.string.cert_go_back),
+            "homeUrl" to Config.HOME_PAGE_URL,
         )
         return fill(template, values)
     }
