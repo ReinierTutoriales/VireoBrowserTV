@@ -101,6 +101,25 @@ class BrowserNavigationTest {
         assertSame(f.tab, f.tabs.currentTab.value)
     }
 
+    @Test fun livePageMetadataDoesNotReplaceTheTabUnderTheRemoteFocus() = Fixture().use { f ->
+        f.tabs.workScope.cancel()
+        val previewed = BrowserTab(url = "https://background.test")
+        f.tabs.openTabs.add(previewed)
+        f.activity.visitLog = com.reiniertutoriales.vireolumatv.utils.activemodel.ScreenModels.get(VisitLog::class, f.activity)
+        f.activity.openCapsule()
+        tabCommand(f.activity, com.reiniertutoriales.vireolumatv.activity.main.view.tabs.TabCommand.Focus(1))
+
+        val window = TabWindow(f.activity, f.tab)
+        window.onTitle("Updated title")
+        window.onIcon(f.thumbnail)
+        window.onPageFinished("https://example.test/redirect")
+
+        assertSame(previewed, f.activity.tabAtStripSelection())
+        assertSame(f.tab, f.tabs.currentTab.value)
+        assertEquals("Updated title", f.vb.controlsHost.shownTabs.first().label)
+        assertEquals("https://example.test/redirect", f.tab.url)
+    }
+
     @Test fun tabActivationUsesItsIndexWithoutAPrecedingFocusEvent() = Fixture().use { f ->
         f.tabs.workScope.cancel()
         val background = BrowserTab(url = "https://background.test")
