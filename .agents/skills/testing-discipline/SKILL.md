@@ -54,3 +54,7 @@ Map tests to contracts, variants, failure modes and cost. Remove tests only with
 - Check how an action executes multiline script inputs before using shell blocks.
   Keep compound pre-emulator checks in a repository script; locate SDK tools
   explicitly before the emulator action has added them to PATH.
+
+- For a seeded database on a disposable Android emulator, keep the app stopped,
+  checkpoint the copied WAL, and write back into the existing inode. `adb push`
+  can replace the inode and lose its per-install SELinux label; `chown` is not enough.

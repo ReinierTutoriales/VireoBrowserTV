@@ -187,9 +187,9 @@ sleep 5
 # Only on the disposable emulator, while the app is stopped: seed a normal bookmark
 # in its real database. Work on a copy that includes WAL, and checkpoint before restoring.
 seed_bookmark() {
-  local output=$1 database_uid
+  local output=$1 database="/data/data/$package/databases/main.db" inode
   adb shell am force-stop "$package"
-  adb pull "/data/data/$package/databases" "$output" >/dev/null
+  adb pull "${database%/*}" "$output" >/dev/null
   python - "$output/main.db" <<'PY'
 import sqlite3, sys
 with sqlite3.connect(sys.argv[1]) as db:
@@ -197,10 +197,12 @@ with sqlite3.connect(sys.argv[1]) as db:
     db.commit()
     db.execute('PRAGMA wal_checkpoint(TRUNCATE)')
 PY
-  adb shell rm -f "/data/data/$package/databases/main.db-wal" "/data/data/$package/databases/main.db-shm"
-  database_uid=$(adb shell stat -c %u "/data/data/$package/databases/main.db" | tr -d '\r')
-  adb push "$output/main.db" "/data/data/$package/databases/main.db" >/dev/null
-  adb shell chown "$database_uid:$database_uid" "/data/data/$package/databases/main.db"
+  inode=$(adb shell stat -c %i "$database" | tr -d '\r')
+  adb shell rm -f "$database-wal" "$database-shm"
+  # Keep the existing inode and its per-app SELinux label. adb push replaces it;
+  # chown alone cannot restore the label of the app's current installation.
+  adb shell -T "cat > '$database'" < "$output/main.db"
+  test "$inode" = "$(adb shell stat -c %i "$database" | tr -d '\r')"
 }
 seed_bookmark "$report/before"
 scenario=upgrade
