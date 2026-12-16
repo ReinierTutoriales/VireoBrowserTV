@@ -23,9 +23,18 @@ Baseline: `master@2a88558a801f7a785b2d17429af2dd59277a165c` (PR #229 merged; pos
 
 - Branch from the latest green `master`; one subsystem per PR.
 - Record before/after behavior, affected callbacks, API compatibility and a rollback plan.
-- Keep focus checks strict only when the relevant Compose test tags are reliably visible to UIAutomator; otherwise explicitly mark the gap and add instrumentation coverage. Do not silently weaken failures.
+- Startup smoke requires the exported Compose tags and actual D-pad focus. Incognito must render in a separate process on API 28+; it is intentionally unavailable on API 24.
 - Never merge a red or conflicting PR. Distinguish emulator/SDK provisioning failures from app regressions using job logs.
 - Require successful post-merge CI; if regressions occur, revert the isolated PR rather than rewriting unrelated stable code.
+
+## Repository rules
+
+Repository settings are separate from a working branch. Before enforcing protection,
+select the checks from an actual PR run. For `master`, require a pull request, up-to-date
+branches, and `build`, `startup (24)`, `startup (28)`, `startup (34)`, `startup (37.0)`.
+Do not allow force-pushes or deletion. For `refs/tags/v*`, block updates and deletion
+without blocking creation by the release workflow. Verify the active rules after saving.
+See [GitHub ruleset rules](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets).
 
 ## Official Android reference points
 
