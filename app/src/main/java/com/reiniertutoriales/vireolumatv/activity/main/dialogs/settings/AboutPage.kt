@@ -42,14 +42,16 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
+import com.reiniertutoriales.vireolumatv.utils.UpdateInstallation
 
 /** Application identity, license, versions, links and updates. [onDone] closes the settings. */
 class AboutPage(private val context: Context, private val scope: CoroutineScope, private val onDone: () -> Unit) {
     /** True while an update check, download or install runs; the button ignores presses meanwhile. */
     var updating by mutableStateOf(false)
         private set
-    private var pendingUpdate: File? = null
+    private val owner = context.findActivity() as? MainActivity
+    internal val installation = owner?.updateInstallation ?: UpdateInstallation()
+    private fun inForeground(): Boolean = owner?.updateForeground ?: true
     private var updateDialog: TvDialog? = null
 
     @Composable
@@ -72,10 +74,10 @@ class AboutPage(private val context: Context, private val scope: CoroutineScope,
         SettingsInfo(stringResource(R.string.about_engine, Engines.version))
         SettingsValue(stringResource(R.string.about_license), null, "rowLicense") { open(LICENSE_URL) }
         SettingsValue(stringResource(R.string.about_privacy), null, "rowPrivacyPolicy") { open(PRIVACY_URL) }
-        if (BuildConfig.BUILT_IN_AUTO_UPDATE) {
+        if (BuildConfig.BUILT_IN_AUTO_UPDATE && !AppContext.config.privateBrowsing) {
             // Stays enabled while busy so focus does not jump; whileUpdating ignores the extra press.
             TvListRow(stringResource(R.string.action_update),
-                supporting = if (updating) stringResource(R.string.update_in_progress) else null,
+                supporting = if (updating || installation.busy) stringResource(R.string.update_in_progress) else null,
                 modifier = Modifier.testTag("btnCheckUpdate").semantics { liveRegion = LiveRegionMode.Polite },
                 onClick = ::checkForUpdates)
         }
@@ -91,7 +93,7 @@ class AboutPage(private val context: Context, private val scope: CoroutineScope,
 
     /** Runs [work] while [updating], so a second press cannot start it twice. */
     internal fun whileUpdating(work: suspend () -> Unit) {
-        if (updating) return
+        if (updating || installation.busy) return
         updating = true
         scope.launch {
             try {
@@ -106,17 +108,10 @@ class AboutPage(private val context: Context, private val scope: CoroutineScope,
 
     internal fun checkForUpdates() = whileUpdating {
         // Returning from unknown-source settings should retry the verified file, not download it again.
-        pendingUpdate?.takeIf { it.isFile }?.let {
-            ReleaseUpdater.install(context, it)
-            return@whileUpdating
-        }
-        pendingUpdate = null
+        if (installation.retry(context, ::inForeground)) return@whileUpdating
         val release = withContext(Dispatchers.IO) { ReleaseUpdater.fetchNewerRelease() }
         if (release == null) context.toast(R.string.update_none) else confirmUpdate(release)
     }
-
-    /** For tests: a file downloaded and verified earlier, as after returning from the installer. */
-    internal fun setPendingUpdate(file: File?) { pendingUpdate = file }
 
     internal fun close() {
         updateDialog?.dismiss()
@@ -133,10 +128,9 @@ class AboutPage(private val context: Context, private val scope: CoroutineScope,
             .show()
     }
 
-    private fun downloadAndInstall(release: ReleaseUpdater.Release) = whileUpdating {
-        val apk = withContext(Dispatchers.IO) { ReleaseUpdater.download(context, release) }
-        pendingUpdate = apk
-        ReleaseUpdater.install(context, apk)
+    private fun downloadAndInstall(release: ReleaseUpdater.Release) {
+        if (owner != null) owner.installAcceptedUpdate(release)
+        else whileUpdating { installation.download(context, release, ::inForeground) }
     }
 
     private companion object {

@@ -232,6 +232,38 @@ class SettingsTabsTest {
         } finally { apk.delete() }
     }
 
+    @Test fun permissionReturnRevalidatesTheAcceptedFileAndHandsItOffOnlyOnce() = kotlinx.coroutines.runBlocking {
+        val started = mutableListOf<Intent>()
+        val context = object : ContextWrapper(compose.activity) {
+            override fun startActivity(intent: Intent) { started += intent }
+        }
+        val packageManager = Shadows.shadowOf(context.packageManager)
+        val apk = File(context.cacheDir, "updates/permission.apk").apply { parentFile!!.mkdirs(); writeText("signed bytes") }
+        val hash = java.security.MessageDigest.getInstance("SHA-256").digest(apk.readBytes())
+            .joinToString("") { "%02x".format(it) }
+        val installation = com.reiniertutoriales.vireolumatv.utils.UpdateInstallation()
+        try {
+            installation.rememberVerified(apk, hash)
+            packageManager.setCanRequestPackageInstalls(false)
+            assertTrue(installation.retry(context) { true })
+            assertEquals(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, started.single().action)
+            installation.resume(context) { true }
+            assertEquals("Denial must not reopen settings", 1, started.size)
+
+            assertTrue(installation.retry(context) { true })
+            started.clear()
+            packageManager.setCanRequestPackageInstalls(true)
+            installation.resume(context) { true }
+            installation.resume(context) { true }
+            assertEquals(Intent.ACTION_VIEW, started.single().action)
+
+            apk.writeText("changed bytes")
+            started.clear()
+            assertFalse(installation.retry(context) { true })
+            assertTrue(started.isEmpty())
+        } finally { apk.delete() }
+    }
+
     @Config(sdk = [25])
     @Test fun retryingADownloadedUpdateUsesTheSameFileWithoutCheckingTheNetwork() {
         // Records the installer request; the test has no package installer to resolve it.
@@ -248,7 +280,9 @@ class SettingsTabsTest {
             val direct = runCatching { ReleaseUpdater.install(recorder, apk) }
             assertTrue("Install path: ${direct.exceptionOrNull()}", direct.isSuccess)
             started.clear()
-            about.setPendingUpdate(apk)
+            val hash = java.security.MessageDigest.getInstance("SHA-256").digest(apk.readBytes())
+                .joinToString("") { "%02x".format(it) }
+            about.installation.rememberVerified(apk, hash)
             activate("about_page_tab")
             activate("btnCheckUpdate")
             idle()

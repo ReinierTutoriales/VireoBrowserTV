@@ -31,6 +31,16 @@ class UpdateScheduleTest {
         assertTrue(UpdateSchedule.isDue(prefs, now - 1))
     }
 
+    @Test fun aFailedCheckDefersAutomaticRetriesAfterReturningToTheActivity() {
+        val now = 10L * UpdateSchedule.INTERVAL_MS
+        UpdateSchedule.failed(prefs, now)
+        assertEquals(UpdateSchedule.RETRY_MS - 1, UpdateSchedule.delayUntilDue(prefs, now + 1))
+        assertTrue(UpdateSchedule.isDue(prefs, now + UpdateSchedule.RETRY_MS))
+        assertTrue(UpdateSchedule.isDue(prefs, now - 1))
+        UpdateSchedule.checked(prefs, now + UpdateSchedule.RETRY_MS)
+        assertEquals(UpdateSchedule.INTERVAL_MS, UpdateSchedule.delayUntilDue(prefs, now + UpdateSchedule.RETRY_MS))
+    }
+
     @Test fun remainingDelaySchedulesTheExactDeadlineAndFirstRunIsDue() {
         assertEquals(0L, UpdateSchedule.delayUntilDue(prefs, 0L))
         val now = 10L * UpdateSchedule.INTERVAL_MS

@@ -79,6 +79,7 @@ import com.reiniertutoriales.vireolumatv.webengine.webview.WebViewPageEngine
 import com.reiniertutoriales.vireolumatv.widgets.ToastBar
 import com.reiniertutoriales.vireolumatv.utils.ReleaseUpdater
 import com.reiniertutoriales.vireolumatv.utils.UpdateSchedule
+import com.reiniertutoriales.vireolumatv.utils.UpdateInstallation
 import com.reiniertutoriales.vireolumatv.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -225,6 +226,7 @@ open class MainActivity : ComponentActivity() {
     @VisibleForTesting internal var pendingUpdate: ReleaseUpdater.Release? = null
         private set
     private var updateOffer: TvDialog? = null
+    internal val updateInstallation = UpdateInstallation()
     @VisibleForTesting internal var startupDone = false
     @VisibleForTesting internal var consumeStartupIntent = false
 
@@ -243,7 +245,7 @@ open class MainActivity : ComponentActivity() {
             showPendingUpdate()
             return
         }
-        if (updateCheck?.isActive == true || updateOffer?.isShowing == true) return
+        if (updateCheck?.isActive == true || updateOffer?.isShowing == true || updateInstallation.busy) return
         val wait = UpdateSchedule.delayUntilDue(config.prefs, System.currentTimeMillis())
         if (wait > 0L) {
             scheduleUpdateCheck(wait, fetch)
@@ -258,6 +260,7 @@ open class MainActivity : ComponentActivity() {
                 throw cancelled
             } catch (error: Exception) {
                 Log.w(TAG, "Automatic update check failed", error)
+                UpdateSchedule.failed(config.prefs, System.currentTimeMillis())
                 scheduleUpdateCheck(UpdateSchedule.RETRY_MS, fetch)
                 return@launch
             }
@@ -293,7 +296,7 @@ open class MainActivity : ComponentActivity() {
     internal fun showPendingUpdate(show: (ReleaseUpdater.Release) -> Unit = ::offerUpdate): Boolean {
         val release = pendingUpdate ?: return false
         if (!updateForeground || !startupDone || config.privateBrowsing || isFullscreen ||
-            isFinishing || isDestroyed || updateOffer?.isShowing == true) return false
+            isFinishing || isDestroyed || updateOffer?.isShowing == true || updateInstallation.busy) return false
         show(release)
         pendingUpdate = null
         UpdateSchedule.checked(config.prefs, System.currentTimeMillis())
@@ -313,21 +316,30 @@ open class MainActivity : ComponentActivity() {
             .setTitle(R.string.update_available_title)
             .setMessage(getString(R.string.update_available_message, release.version))
             .setPositiveButton(R.string.action_update) { _, _ ->
-                lifecycleScope.launch {
-                    try {
-                        val apk = withContext(Dispatchers.IO) { ReleaseUpdater.download(this@MainActivity, release) }
-                        ReleaseUpdater.install(this@MainActivity, apk)
-                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                        throw cancelled
-                    } catch (error: Exception) {
-                        Log.w(TAG, "Update download failed", error)
-                        toast(R.string.update_failed)
-                    }
-                }
+                installAcceptedUpdate(release)
             }
             .setNegativeButton(android.R.string.cancel, null)
             .setOnDismissListener { onUpdateOfferDismissed() }
             .show()
+    }
+
+    internal fun installAcceptedUpdate(release: ReleaseUpdater.Release) {
+        runUpdateInstallation { updateInstallation.download(this, release) { updateForeground } }
+    }
+
+    private fun runUpdateInstallation(work: suspend () -> Unit) {
+        lifecycleScope.launch {
+            try {
+                work()
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Update installation failed", error)
+                toast(R.string.update_failed)
+            } finally {
+                if (updateForeground) checkForUpdateIfDue()
+            }
+        }
     }
 
     @SuppressLint("MissingSuperCall")
@@ -378,6 +390,9 @@ open class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         updateForeground = true
+        if (BuildConfig.BUILT_IN_AUTO_UPDATE && !config.privateBrowsing) {
+            runUpdateInstallation { updateInstallation.resume(this) { updateForeground } }
+        }
         if (!networkCallbackRegistered) {
             try {
                 // The callback reports the current network at once; it then counts as restored.

@@ -332,12 +332,15 @@ Prueba física con mando/teclado/proveedor WebView pendiente.
 
 La variante `generic` comprueba nuevas releases firmadas cada 24 horas. Mientras
 la ventana está activa, un único temporizador dispara la siguiente comprobación;
-se cancela al pausar y se recalcula al volver. Un fallo reintenta a la hora, además
-de los disparadores de conectividad/primer plano. Una release detectada durante
+se cancela al pausar y se recalcula al volver. Un fallo guarda un aplazamiento de
+una hora que también se respeta al volver a la app o recuperar la conexión. Una release detectada durante
 fullscreen o en segundo plano se conserva hasta poder mostrar el diálogo al salir
 del vídeo o volver a la app. No se retrasa otra comprobación 24 horas hasta mostrar
 ese aviso; una recreación anterior vuelve a comprobar. No se consulta ni muestra
-en incógnito, `google` o `foss`, ni se instala sin aceptación del usuario.
+en incógnito, `google` o `foss`, ni se instala sin aceptación del usuario. El aviso
+y Ajustes comparten la descarga aceptada mientras vive la ventana. Si el sistema
+pide autorización para instalar, se vuelve a verificar el APK antes de continuar;
+rechazar el permiso no abre Ajustes otra vez por sí solo.
 
 ## Base de filtros sin conexión y trabajo repetido
 
