@@ -54,6 +54,10 @@ open class BrowserWebView(context: Context, internal val engine: WebViewPageEngi
     /** The address the browser asked for, before redirects; the base for ad and home page rules. */
     @Volatile var currentOriginalUrl: Uri? = null
 
+    private var certificateWarningLoaded = false
+    internal val showsCertificateWarning: Boolean
+        get() = certificateWarningLoaded && currentOriginalUrl?.toString() == ASSET_BASE
+
     private val ui = Handler(Looper.getMainLooper())
     private val destroyed = AtomicBoolean(false)
     private val pendingBlockedAds = AtomicInteger(0)
@@ -99,6 +103,7 @@ open class BrowserWebView(context: Context, internal val engine: WebViewPageEngi
     }
 
     override fun loadUrl(url: String) {
+        certificateWarningLoaded = false
         val target = if (url == Config.HOME_URL_ALIAS) homeAddress() else url
         if (target == null) return loadBlank()
         // The address asked for, before any redirect: the base for ad and home page rules.
@@ -123,6 +128,7 @@ open class BrowserWebView(context: Context, internal val engine: WebViewPageEngi
             AppLanguages.localized(context), template, error.url, error.primaryError,
             error.certificate?.toString().orEmpty(),
         )
+        certificateWarningLoaded = true
         loadDataWithBaseURL(ASSET_BASE, page, "text/html", "UTF-8", error.url)
     }
 
@@ -134,6 +140,7 @@ open class BrowserWebView(context: Context, internal val engine: WebViewPageEngi
     }
 
     internal fun onDocumentStarted(url: String) {
+        if (url != ASSET_BASE) certificateWarningLoaded = false
         chromeClient.cancelFileChooser()
         currentOriginalUrl = url.toUri()
         // Refresh cached policy before the fallback injection, so a changed setting
@@ -157,8 +164,10 @@ open class BrowserWebView(context: Context, internal val engine: WebViewPageEngi
         ).also { pageScript = it }
     }
 
-    override fun restoreState(inState: Bundle): WebBackForwardList? =
-        super.restoreState(inState).also { currentOriginalUrl = url?.toUri() }
+    override fun restoreState(inState: Bundle): WebBackForwardList? {
+        certificateWarningLoaded = false
+        return super.restoreState(inState).also { currentOriginalUrl = url?.toUri() }
+    }
 
     /** In pointer mode the stick and D-pad drive the pointer, not the page. */
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean =

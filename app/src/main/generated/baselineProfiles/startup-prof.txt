@@ -14877,7 +14877,6 @@ HSPLcom/reiniertutoriales/vireolumatv/webengine/webview/BrowserWebView;->onBlock
 HSPLcom/reiniertutoriales/vireolumatv/webengine/webview/BrowserWebView;->onDocumentFinished$app(Ljava/lang/String;)V
 HSPLcom/reiniertutoriales/vireolumatv/webengine/webview/BrowserWebView;->onDocumentStartReported$app(Ljava/lang/String;)V
 HSPLcom/reiniertutoriales/vireolumatv/webengine/webview/BrowserWebView;->onDocumentStarted$app(Ljava/lang/String;)V
-HSPLcom/reiniertutoriales/vireolumatv/webengine/webview/BrowserWebView;->shownCertificateError$app()Landroid/net/http/SslError;
 HSPLcom/reiniertutoriales/vireolumatv/webengine/webview/BrowserWebView;->streamLogBudget$lambda$0()J
 HSPLcom/reiniertutoriales/vireolumatv/webengine/webview/BrowserWebView;->usePointer(Z)V
 HSPLcom/reiniertutoriales/vireolumatv/webengine/webview/BrowserWebView;->youtubeAdblock_delegate$lambda$0(Lcom/reiniertutoriales/vireolumatv/webengine/webview/BrowserWebView;)Lcom/reiniertutoriales/vireolumatv/webengine/webview/YouTubeAdblockController;

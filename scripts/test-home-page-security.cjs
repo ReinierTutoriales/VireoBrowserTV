@@ -12,6 +12,9 @@ assert.match(client, /override fun onReceivedSslError[^\n]*\{\s*handler\.cancel\
 assert.doesNotMatch(client, /handler\.proceed\(\)/);
 assert.doesNotMatch(fs.readFileSync(webviewRoot + 'BrowserWebView.kt', 'utf8'),
     /VireoCertificate|approveCertificate/);
+const engine = fs.readFileSync(webviewRoot + 'WebViewPageEngine.kt', 'utf8');
+assert.doesNotMatch(engine, /shownCertificateError|approveCertificate/,
+    'The address bar must not use the removed certificate approval state');
 
 // Native Home keeps only a history/storage document in WebView: no DOM UI or startup request.
 assert.match(html, /<body><\/body>/);

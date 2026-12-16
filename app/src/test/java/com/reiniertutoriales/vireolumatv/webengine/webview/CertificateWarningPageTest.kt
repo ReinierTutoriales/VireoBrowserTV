@@ -1,19 +1,48 @@
 package com.reiniertutoriales.vireolumatv.webengine.webview
 
+import android.net.http.SslCertificate
 import android.net.http.SslError
 import com.reiniertutoriales.vireolumatv.R
 import com.reiniertutoriales.vireolumatv.VireoLumaTVApp
+import com.reiniertutoriales.vireolumatv.model.BrowserTab
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import java.util.Date
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = VireoLumaTVApp::class, sdk = [28])
 class CertificateWarningPageTest {
+
+    @Suppress("DEPRECATION") // Fixture models the information handed to the app by WebView.
+    @Test fun theAddressWarningTracksOnlyTheActiveCertificatePage() {
+        val engine = WebViewPageEngine(BrowserTab())
+        val url = "https://example.test/"
+        val assetBase = "file:///android_asset/"
+        val certificate = SslCertificate("CN=example.test", "CN=Test CA", Date(0L), Date(1000L))
+        try {
+            val page = engine.createView(RuntimeEnvironment.getApplication()) as BrowserWebView
+            page.onDocumentStarted(assetBase)
+            assertFalse("The asset base alone is not a warning", engine.showsCertificateWarning)
+            page.showCertificateErrorPage(SslError(SslError.SSL_UNTRUSTED, certificate, url))
+            page.onDocumentStarted(assetBase)
+            assertTrue("The toolbar shows the active warning", engine.showsCertificateWarning)
+            page.loadUrl(url)
+            assertFalse("Starting a new navigation clears the previous warning", engine.showsCertificateWarning)
+            page.showCertificateErrorPage(SslError(SslError.SSL_UNTRUSTED, certificate, url))
+            page.onDocumentStarted(assetBase)
+            assertTrue(engine.showsCertificateWarning)
+            page.onDocumentStarted("https://another.test/")
+            assertFalse("Navigating away clears the warning", engine.showsCertificateWarning)
+        } finally {
+            engine.detach(destroyView = true)
+        }
+    }
 
     @Test fun warningsMatchTheFailingNavigationNotOtherResourcesOnTheSameHost() {
         val url = "https://example.test/watch?v=1"
@@ -40,7 +69,7 @@ class CertificateWarningPageTest {
     }
 
     @Test fun thePackagedTemplateIsFilledCompletely() {
-        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        val context = RuntimeEnvironment.getApplication()
         val template = context.assets.open("pages/warning-certificate.html").bufferedReader().use { it.readText() }
         val page = CertificateWarningPage.render(context, template, "https://bad.example/<x>", SslError.SSL_UNTRUSTED,
             "Issued by: <Evil CA>")
