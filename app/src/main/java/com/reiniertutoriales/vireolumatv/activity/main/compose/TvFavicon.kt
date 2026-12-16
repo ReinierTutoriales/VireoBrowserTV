@@ -18,8 +18,8 @@ import com.reiniertutoriales.vireolumatv.R
 import com.reiniertutoriales.vireolumatv.singleton.Favicons
 
 /**
- * The site icon of [url], requested only while this item is composed (visible rows of a lazy list);
- * meanwhile, and when there is none, a globe tinted [tint]. The home page shows the app icon.
+ * The stored site icon of [url], or a globe tinted [tint]. Opening a list does not contact sites.
+ * The home page shows the app icon.
  */
 @Composable
 fun TvFavicon(url: String?, modifier: Modifier = Modifier, tint: Color = Color.White) {
@@ -28,7 +28,7 @@ fun TvFavicon(url: String?, modifier: Modifier = Modifier, tint: Color = Color.W
         if (home || url == null) null else runCatching { url.toUri().host }.getOrNull()?.let(Favicons::cached)
     }
     var icon by remember(url) { mutableStateOf<Bitmap?>(initial) }
-    if (!home && url != null && icon == null) LaunchedEffect(url) { icon = Favicons.get(url) }
+    if (!home && url != null && icon == null) LaunchedEffect(url) { icon = Favicons.stored(url) }
     val loaded = icon
     when {
         home -> Image(painterResource(R.drawable.brand_symbol), contentDescription = null, modifier = modifier)
