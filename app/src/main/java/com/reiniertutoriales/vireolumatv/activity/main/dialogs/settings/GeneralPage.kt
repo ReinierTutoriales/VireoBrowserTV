@@ -209,6 +209,7 @@ class GeneralPage(
             config.blockListUpdatedAt = 0L
             config.blockListRetryAt = 0L
             config.blockQuickCheckedAt = 0L
+            config.blockQuickRetryAt = 0L
             config.blockListUrl.value = source
         }
     }

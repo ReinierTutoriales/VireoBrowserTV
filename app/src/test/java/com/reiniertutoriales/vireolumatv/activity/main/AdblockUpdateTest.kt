@@ -580,6 +580,7 @@ class AdblockUpdateTest {
         model.config.blockListUpdatedAt = priorFull
         model.config.blockQuickCheckedAt = priorFull
         model.config.blockListRetryAt = 0
+        model.config.blockQuickRetryAt = 0
         val paths = org.json.JSONObject(VireoLumaTVApp.instance.assets.open("adblock/baseline/manifest.json")
             .bufferedReader().use { it.readText() }).getJSONArray("lists")
         val names = (0 until paths.length()).map { paths.getJSONObject(it).getString("cache") }
@@ -591,7 +592,8 @@ class AdblockUpdateTest {
             names.forEach { File(dir, it).writeText(payload) }
             model.fetchList = { urls, _, _ ->
                 requests += urls.first()
-                AdblockListDownloader.Result.Downloaded(payload, null, urls.first())
+                AdblockListDownloader.Result.Downloaded(payload,
+                    AdblockListDownloader.Validators(urls.first(), "\"quick\"", null), urls.first())
             }
             finish(model.loadBlockList(false))
             assertEquals(listOf("https://ublockorigin.github.io/uAssets/filters/quick-fixes.txt"), requests)
@@ -599,11 +601,48 @@ class AdblockUpdateTest {
             assertTrue(model.config.blockQuickCheckedAt > priorFull)
             finish(model.loadBlockList(false))
             assertEquals(1, requests.size)
+
+            // An unchanged quick list must not depend on reading the other six text files.
+            File(dir, names.first()).writeText("invalid")
+            model.config.blockQuickCheckedAt = priorFull
+            model.fetchList = { urls, _, validators ->
+                requests += urls.first()
+                assertEquals("\"quick\"", validators?.etag)
+                AdblockListDownloader.Result.NotModified
+            }
+            finish(model.loadBlockList(false))
+            assertEquals(AdBlocker.UpdateResult.UPDATED, model.updateResult.value)
+            assertEquals(2, requests.size)
+
+            // A failed quick check must not defer or convert the next full scan into an early one.
+            requests.clear()
+            model.config.blockQuickCheckedAt = priorFull
+            model.fetchList = { urls, _, _ ->
+                requests += urls.first()
+                throw java.io.IOException("HTTP 503")
+            }
+            finish(model.loadBlockList(false))
+            assertEquals(0L, model.config.blockListRetryAt)
+            assertTrue(model.config.blockQuickRetryAt > System.currentTimeMillis())
+            model.updateIfDue(networkRestored = true)
+            assertFalse(model.listLoading.value)
+            assertEquals(1, requests.size)
+            model.config.blockQuickRetryAt = System.currentTimeMillis() - 1
+            model.fetchList = { urls, _, _ ->
+                requests += urls.first()
+                AdblockListDownloader.Result.NotModified
+            }
+            finish(model.loadBlockList(false))
+            assertEquals(List(2) { "https://ublockorigin.github.io/uAssets/filters/quick-fixes.txt" }, requests)
+            assertEquals(0L, model.config.blockQuickRetryAt)
+            assertEquals(priorFull, model.config.blockListUpdatedAt)
+            assertTrue(model.hasActiveRules)
         } finally {
             model.clear()
             val prefixes = names + "${AdblockCache.REVISION}-${AdblockCache.sourceKey(source)}-"
             dir.listFiles()?.filter { file -> prefixes.any(file.name::startsWith) }?.forEach { it.delete() }
             model.config.blockListRetryAt = 0
+            model.config.blockQuickRetryAt = 0
             model.config.blockListUpdatedAt = 0
             model.config.blockQuickCheckedAt = 0
         }

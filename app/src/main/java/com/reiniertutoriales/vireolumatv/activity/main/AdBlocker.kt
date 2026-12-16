@@ -134,6 +134,9 @@ class AdBlocker @JvmOverloads constructor(
     }
     @Volatile private var auxiliary: Auxiliary? = null
     @Volatile private var lastAttemptUnreachable = false
+    private var lastAttemptWasQuick = false
+    // Only a generation assembled in this process proves which Quick fixes text is active.
+    private var appliedQuick: Pair<String, String>? = null
 
     enum class UpdateResult { IDLE, UPDATED, PARTIAL, CACHED, ERROR }
     val updateResult = LiveValue(UpdateResult.IDLE)
@@ -167,7 +170,8 @@ class AdBlocker @JvmOverloads constructor(
         if (listLoading.value) return
         val retryNow = networkRestored && lastAttemptUnreachable
         val now = System.currentTimeMillis()
-        if (retryNow || isFullUpdateDue(now) || isQuickUpdateDue(now)) loadBlockList(retryNow)
+        if (retryNow && !lastAttemptWasQuick) loadBlockList(true)
+        else if (retryNow || isFullUpdateDue(now) || isQuickUpdateDue(now)) startLoad(false, retryNow)
     }
 
     private fun isFullUpdateDue(now: Long): Boolean {
@@ -179,16 +183,20 @@ class AdBlocker @JvmOverloads constructor(
 
     private fun isQuickUpdateDue(now: Long): Boolean {
         val last = config.blockQuickCheckedAt
+        val retryAt = config.blockQuickRetryAt
         return config.blockListRetryAt == 0L && config.blockListUrl.value == Config.DEFAULT_ADBLOCK_LIST_URL &&
-            (last == 0L || now < last || now - last >= QUICK_REFRESH_MS)
+            if (retryAt != 0L) now >= retryAt else (last == 0L || now < last || now - last >= QUICK_REFRESH_MS)
     }
 
-    fun loadBlockList(forceReload: Boolean): Job = workScope.launch {
+    fun loadBlockList(forceReload: Boolean): Job = startLoad(forceReload, retryQuick = false)
+
+    private fun startLoad(forceReload: Boolean, retryQuick: Boolean): Job = workScope.launch {
         if (listLoading.value) return@launch
         val configuredUrl = config.blockListUrl.value
         val now = System.currentTimeMillis()
         val fullUpdate = forceReload || isFullUpdateDue(now)
-        val quickDue = !fullUpdate && isQuickUpdateDue(now)
+        val quickDue = !fullUpdate && (isQuickUpdateDue(now) ||
+            (retryQuick && config.blockQuickRetryAt != 0L && configuredUrl == Config.DEFAULT_ADBLOCK_LIST_URL))
         val needUpdate = fullUpdate || quickDue
         listLoading.value = true
         var loadedClient: ContentBlocker? = null
@@ -200,6 +208,7 @@ class AdBlocker @JvmOverloads constructor(
         var transportFailed = false
         var quickOnly = false
         var quickReachedServer = false
+        var nextAppliedQuick: Pair<String, String>? = null
         var unavailable: List<String> = emptyList()
         try {
             withContext(Dispatchers.IO) ioContext@ {
@@ -219,9 +228,26 @@ class AdBlocker @JvmOverloads constructor(
                 if (!needUpdate && hasCurrentClient(configuredUrl)) return@ioContext
                 downloadAttempted = true
                 try {
-                    quickOnly = quickDue && hasCurrentClient(configuredUrl) &&
-                        filterLists.all { File(filesDir, it.cacheFileName).isFile }
-                    val resolvedLists = resolveFilterLists(filterLists, quickOnly) { transportFailed = true }
+                    quickOnly = quickDue && hasCurrentClient(configuredUrl)
+                    val quick = if (quickOnly) {
+                        val list = filterLists.single { it.cacheFileName == QUICK_LIST }
+                        val checked = resolveFilterLists(listOf(list), false) { transportFailed = true }.singleOrNull()
+                        if (checked == null || checked.source == FilterListSource.CACHE) {
+                            unavailable = listOf(list.name)
+                            return@ioContext
+                        }
+                        reachedServer = true
+                        quickReachedServer = true
+                        val generation = loadedGeneration
+                        if (checked.persisted && generation != null &&
+                            currentAuxiliary(configuredUrl)?.generation == generation &&
+                            appliedQuick == (generation to AdblockCache.sourceKey(checked.content))) {
+                            updated = true
+                            return@ioContext
+                        }
+                        checked
+                    } else null
+                    val resolvedLists = resolveFilterLists(filterLists, quickOnly, quick) { transportFailed = true }
                     val verifiedOnline = resolvedLists.filter {
                         it.source == FilterListSource.DOWNLOAD || it.source == FilterListSource.NOT_MODIFIED
                     }
@@ -266,6 +292,12 @@ class AdBlocker @JvmOverloads constructor(
                                 }
                             if (!cacheWritten) Log.w(TAG, "Compiled rules active but cache write failed; will retry")
                             else deleteLegacyCaches(filterLists)
+                            if (popupReady && cacheWritten && !missingLists && !usedCacheFallback &&
+                                resolvedLists.all { it.persisted }) {
+                                resolvedLists.firstOrNull { it.filterList.cacheFileName == QUICK_LIST }?.let {
+                                    nextAppliedQuick = generation to AdblockCache.sourceKey(it.content)
+                                }
+                            }
                             updated = true
                             partialUpdate = !cacheWritten || !popupReady || missingLists ||
                                 usedCacheFallback || resolvedLists.any { !it.persisted }
@@ -303,13 +335,20 @@ class AdBlocker @JvmOverloads constructor(
             }
             // HTTP 304 is a successful check: the saved copy is the current list.
             if (updated && reachedServer && !quickOnly) config.blockListUpdatedAt = now
+            nextAppliedQuick?.let { appliedQuick = it }
             if (updated && quickReachedServer) config.blockQuickCheckedAt = now
             if (downloadAttempted) {
                 lastAttemptUnreachable = !reachedServer && transportFailed
-                config.blockListRetryAt = when {
+                lastAttemptWasQuick = quickOnly
+                val retryAt = when {
                     !reachedServer -> now + FAILURE_RETRY_MINUTES * 60_000L
                     !updated || partialUpdate -> now + PARTIAL_UPDATE_RETRY_MINUTES * 60_000L
                     else -> 0L
+                }
+                if (quickOnly) config.blockQuickRetryAt = retryAt
+                else {
+                    config.blockListRetryAt = retryAt
+                    config.blockQuickRetryAt = 0L
                 }
             }
             if (downloadAttempted) unavailableLists.value = unavailable
@@ -462,10 +501,18 @@ class AdBlocker @JvmOverloads constructor(
         filterLists: List<FilterList>,
         quickOnly: Boolean,
         onTransportFailure: () -> Unit,
+    ): List<ResolvedFilterList> = resolveFilterLists(filterLists, quickOnly, null, onTransportFailure)
+
+    private fun resolveFilterLists(
+        filterLists: List<FilterList>,
+        quickOnly: Boolean,
+        checkedQuick: ResolvedFilterList?,
+        onTransportFailure: () -> Unit,
     ): List<ResolvedFilterList> {
-        var remaining = AdblockCache.MAX_GENERATION_CHARS
+        var remaining = AdblockCache.MAX_GENERATION_CHARS - (checkedQuick?.content?.length ?: 0)
         var transportOnly: Boolean? = null
         val lists = filterLists.mapNotNull { filterList ->
+            if (checkedQuick?.filterList == filterList) return@mapNotNull checkedQuick
             val budget = minOf(AdblockCache.MAX_LIST_CHARS, remaining)
             val cacheFile = File(VireoLumaTVApp.instance.filesDir, filterList.cacheFileName)
             val validatorsFile = File(cacheFile.path + ".meta")
