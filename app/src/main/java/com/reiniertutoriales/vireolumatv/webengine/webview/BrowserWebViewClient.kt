@@ -31,6 +31,8 @@ internal class BrowserWebViewClient(private val view: BrowserWebView) : WebViewC
     private val authPrompts = HttpAuthPrompts { this.view.context }
     private val topLevel = TopLevelLoad()
 
+    fun dismissAuthPrompt() = authPrompts.dismiss()
+
     /** The top-level load became a download: no page will be shown for it. */
     fun onTopLevelLoadEnded() = topLevel.ended()
 
@@ -86,6 +88,7 @@ internal class BrowserWebViewClient(private val view: BrowserWebView) : WebViewC
 
     override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
         super.onPageStarted(view, url, favicon)
+        authPrompts.dismiss()
         topLevel.committed(url.toUri())
         this.view.onDocumentStarted(url)
         engine.onPageStarted(url)

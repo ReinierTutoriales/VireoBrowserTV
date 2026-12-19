@@ -103,6 +103,29 @@ class HttpAuthPromptsTest {
         assertFalse(open === dialog())
     }
 
+    @Test fun aPageThatGoesAwayClosesItsPromptAndCancelsItsAnswers() {
+        val first = Recorded()
+        val second = Recorded()
+        prompts.request("intranet.test", "Staff", shown("https://intranet.test/"), null, first)
+        prompts.request("intranet.test", "Staff", shown("https://intranet.test/"), null, second)
+        val open = dialog()!!
+        assertTrue(open.isShowing)
+
+        prompts.dismiss()
+        ShadowLooper.idleMainLooper()
+        assertFalse("No prompt is left over the next page", open.isShowing)
+        assertTrue(first.cancelled && second.cancelled)
+        assertNull(first.credentials)
+
+        // The next page's own request gets a prompt of its own.
+        val next = Recorded()
+        prompts.request("other.test", "Staff", shown("https://other.test/"), null, next)
+        assertFalse(next.cancelled)
+        assertFalse(open === dialog())
+        prompts.dismiss()
+        assertTrue(next.cancelled)
+    }
+
     @Test fun aLoadThatEndsWithoutAPageNoLongerLetsOtherHostsAsk() {
         val load = TopLevelLoad()
         load.committed(shown("https://bank.test/"))

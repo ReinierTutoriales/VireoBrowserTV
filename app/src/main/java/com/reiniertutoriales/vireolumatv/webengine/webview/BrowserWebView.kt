@@ -57,6 +57,7 @@ open class BrowserWebView(context: Context, internal val engine: WebViewPageEngi
     internal val showsCertificateWarning: Boolean
         get() = certificateWarningLoaded && currentOriginalUrl?.toString() == ASSET_BASE
 
+    private val pageClient = BrowserWebViewClient(this)
     private val ui = Handler(Looper.getMainLooper())
     private val destroyed = AtomicBoolean(false)
     private val pendingBlockedAds = AtomicInteger(0)
@@ -70,7 +71,6 @@ open class BrowserWebView(context: Context, internal val engine: WebViewPageEngi
         // A long press opens the pointer menu instead of WebView's own selection.
         setOnLongClickListener { true }
         webChromeClient = chromeClient
-        val pageClient = BrowserWebViewClient(this)
         webViewClient = pageClient
         setDownloadListener { url, userAgent, contentDisposition, mimetype, contentLength ->
             pageClient.onTopLevelLoadEnded()
@@ -212,6 +212,7 @@ open class BrowserWebView(context: Context, internal val engine: WebViewPageEngi
 
     override fun destroy() {
         chromeClient.cancelFileChooser()
+        pageClient.dismissAuthPrompt()
         engine.privileged.invalidateTransfers()
         destroyed.set(true)
         pendingBlockedAds.set(0)
