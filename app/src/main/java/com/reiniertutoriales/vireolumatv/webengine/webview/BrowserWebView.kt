@@ -149,8 +149,10 @@ open class BrowserWebView(context: Context, internal val engine: WebViewPageEngi
 
     internal fun onDocumentFinished(url: String?) {
         adblockPage.onPageFinished(url)
-        // The static home page needs no media or link scripts; other pages get them.
-        if (!BridgePagePolicy.isPackagedHomePage(currentOriginalUrl)) evaluateJavascript(genericJsInjects(), null)
+        // The static home page and the certificate warning need no media or link scripts; other pages get them.
+        if (!BridgePagePolicy.isPackagedHomePage(currentOriginalUrl) && !showsCertificateWarning) {
+            evaluateJavascript(genericJsInjects(), null)
+        }
         youtubeAdblock.onPage(url)
     }
 
