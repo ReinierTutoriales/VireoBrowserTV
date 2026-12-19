@@ -65,6 +65,19 @@ class CastDialServerTest {
     }
 
     @Test
+    fun onlyAddressHostsReachTheCastServers() {
+        assertTrue(CastDialServer.isAddressHost(null))
+        assertTrue(CastDialServer.isAddressHost("192.168.1.20:41234"))
+        assertTrue(CastDialServer.isAddressHost("10.0.0.5"))
+        assertTrue(CastDialServer.isAddressHost("[fe80::1]:41234"))
+        assertFalse(CastDialServer.isAddressHost("rebind.example:41234"))
+        assertFalse(CastDialServer.isAddressHost("localhost:41234"))
+        assertFalse(CastDialServer.isAddressHost("192.168.1.20.rebind.example"))
+        assertFalse(CastDialServer.isAddressHost("256.1.1.1"))
+        assertFalse(CastDialServer.isAddressHost("[rebind.example]"))
+    }
+
+    @Test
     fun ssdpAnswersTheSameSearchTargetsAsPeerDial() {
         val uuid = "11111111-2222-3333-4444-555555555555"
         assertEquals(
@@ -125,6 +138,11 @@ class CastDialServerTest {
             assertEquals(405, request("DELETE", "$base/apps/YouTube/run").code)
             // A web page on the network cannot pair with the TV.
             assertEquals(403, rawPostStatus(port!!, "/apps/YouTube", "pairingCode=pair-3&theme=m", "https://evil.example"))
+            // Nor one whose domain was rebound to the TV's address, even with an accepted Origin.
+            assertEquals(
+                403,
+                rawPostStatus(port, "/apps/YouTube", "pairingCode=pair-4&theme=m", "https://www.youtube.com", "rebind.example:$port"),
+            )
             assertEquals(2, launches.size)
             assertEquals(204, request("GET", "$base/apps").code)
         } finally {
@@ -135,11 +153,11 @@ class CastDialServerTest {
     private data class HttpResult(val code: Int, val body: String, val headers: Map<String, String>)
 
     /** HttpURLConnection will not send Origin, so a web page's POST is written by hand. */
-    private fun rawPostStatus(port: Int, path: String, body: String, origin: String): Int {
+    private fun rawPostStatus(port: Int, path: String, body: String, origin: String, host: String = "127.0.0.1:$port"): Int {
         java.net.Socket("127.0.0.1", port).use { socket ->
             socket.soTimeout = 2000
             val bytes = body.toByteArray(StandardCharsets.UTF_8)
-            val head = "POST $path HTTP/1.1\r\nHost: 127.0.0.1:$port\r\nOrigin: $origin\r\n" +
+            val head = "POST $path HTTP/1.1\r\nHost: $host\r\nOrigin: $origin\r\n" +
                 "Content-Type: text/plain\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n"
             socket.getOutputStream().apply { write(head.toByteArray(StandardCharsets.UTF_8)); write(bytes); flush() }
             val status = socket.getInputStream().bufferedReader(StandardCharsets.UTF_8).readLine().orEmpty()

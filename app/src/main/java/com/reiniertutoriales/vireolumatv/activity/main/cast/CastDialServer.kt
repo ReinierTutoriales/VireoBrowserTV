@@ -212,6 +212,10 @@ internal class CastDialServer(
                 val path = request.path.replace(Regex("/{2,}"), "/").trimEnd('/').ifEmpty { "/" }
 
                 when {
+                    !isAddressHost(request.host) -> {
+                        Log.w(TAG, "DIAL ${request.method} refused for host ${request.host}")
+                        writeResponse(output, 403, "Forbidden", "text/plain", "")
+                    }
                     // A text/plain POST from any web page reaches us without a CORS preflight.
                     request.method != "GET" && !isAllowedOrigin(request.origin) -> {
                         Log.w(TAG, "DIAL ${request.method} refused for origin ${request.origin}")
@@ -265,6 +269,7 @@ internal class CastDialServer(
         val query: String,
         val body: String,
         val origin: String? = null,
+        val host: String? = null,
     )
 
     internal companion object {
@@ -287,6 +292,20 @@ internal class CastDialServer(
             val host = uri.host?.lowercase(Locale.ROOT) ?: return false
             return uri.scheme.equals("https", ignoreCase = true) &&
                 (host == "youtube.com" || host.endsWith(".youtube.com"))
+        }
+
+        /**
+         * Phones reach these servers at the address that SSDP gave them, and HTTP/1.0 clients may
+         * send no Host. A name means DNS rebinding: a web page whose domain now points at the TV.
+         */
+        internal fun isAddressHost(host: String?): Boolean {
+            if (host.isNullOrBlank()) return true
+            if (host.startsWith('[')) {
+                val address = host.substring(1).substringBefore(']')
+                return ':' in address && address.all { it.isDigit() || it.lowercaseChar() in 'a'..'f' || it == ':' || it == '.' }
+            }
+            val parts = host.substringBefore(':').split('.')
+            return parts.size == 4 && parts.all { it.length in 1..3 && it.all(Char::isDigit) && it.toInt() <= 255 }
         }
 
         /** Search targets peer-dial answers and announces. */
@@ -446,6 +465,7 @@ internal class CastDialServer(
 
             var contentLength = 0
             var origin: String? = null
+            var host: String? = null
             for (i in 1 until lines.size) {
                 val line = lines[i]
                 val colon = line.indexOf(':')
@@ -455,6 +475,7 @@ internal class CastDialServer(
                     name.equals("Content-Length", ignoreCase = true) ->
                         contentLength = line.substring(colon + 1).trim().toIntOrNull() ?: return null
                     name.equals("Origin", ignoreCase = true) -> origin = line.substring(colon + 1).trim()
+                    name.equals("Host", ignoreCase = true) -> host = line.substring(colon + 1).trim()
                 }
             }
             if (contentLength !in 0..MAX_BODY_BYTES) return null
@@ -466,7 +487,7 @@ internal class CastDialServer(
                 if (n < 0) return null
                 readTotal += n
             }
-            return HttpRequest(method, path, query, String(bodyBytes, Charsets.UTF_8), origin)
+            return HttpRequest(method, path, query, String(bodyBytes, Charsets.UTF_8), origin, host)
         }
 
         private fun writeResponse(

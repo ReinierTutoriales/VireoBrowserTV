@@ -212,6 +212,10 @@ internal class DlnaMediaRendererServer(
                 val output = client.getOutputStream()
                 val request = readHttpRequest(client, input) ?: return
                 when {
+                    !CastDialServer.isAddressHost(request.host) -> {
+                        Log.w(TAG, "DLNA ${request.method} refused for host ${request.host}")
+                        writeResponse(output, 403, "Forbidden", "text/plain; charset=utf-8", "")
+                    }
                     request.method == "GET" && request.path == "/dlna/device.xml" -> {
                         writeResponse(output, 200, "OK", "text/xml; charset=utf-8", deviceXml(deviceUuid, friendlyName))
                     }
@@ -391,6 +395,7 @@ internal class DlnaMediaRendererServer(
         val soapAction: String,
         val sid: String,
         val body: String,
+        val host: String?,
     )
 
     internal companion object {
@@ -570,6 +575,7 @@ internal class DlnaMediaRendererServer(
             var contentLength = 0
             var soapAction = ""
             var sid = ""
+            var host: String? = null
             for (i in 1 until lines.size) {
                 val line = lines[i]
                 val colon = line.indexOf(':')
@@ -582,6 +588,7 @@ internal class DlnaMediaRendererServer(
                     }
                     name.equals("SOAPAction", ignoreCase = true) -> soapAction = value
                     name.equals("SID", ignoreCase = true) -> sid = value
+                    name.equals("Host", ignoreCase = true) -> host = value
                 }
             }
             if (contentLength !in 0..MAX_BODY_BYTES) return null
@@ -593,7 +600,7 @@ internal class DlnaMediaRendererServer(
                 if (n < 0) return null
                 readTotal += n
             }
-            return HttpRequest(method, path, soapAction, sid, String(bodyBytes, Charsets.UTF_8))
+            return HttpRequest(method, path, soapAction, sid, String(bodyBytes, Charsets.UTF_8), host)
         }
 
         private fun writeResponse(

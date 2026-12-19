@@ -168,6 +168,16 @@ class DlnaMediaRendererServerTest {
             </s:Body></s:Envelope>"""
             assertEquals(500, soap("$base/dlna/control/avtransport", "urn:schemas-upnp-org:service:AVTransport:1#SetAVTransportURI", unsafeSoap).code)
 
+            // DNS rebinding: a web page's own domain, now pointing at the TV, cannot load media.
+            val rebound = rawRequest(
+                "127.0.0.1",
+                server.httpPort!!,
+                "POST /dlna/control/avtransport HTTP/1.1\r\nHost: rebind.example:${server.httpPort}\r\n" +
+                    "SOAPAction: \"urn:schemas-upnp-org:service:AVTransport:1#SetAVTransportURI\"\r\n" +
+                    "Content-Length: ${loadSoap.toByteArray(StandardCharsets.UTF_8).size}\r\n\r\n$loadSoap",
+            )
+            assertTrue(rebound.startsWith("HTTP/1.1 403 Forbidden"))
+
             assertEquals(200, soap("$base/dlna/control/avtransport", "urn:schemas-upnp-org:service:AVTransport:1#Play", "<s:Envelope/>").code)
             assertEquals(200, soap("$base/dlna/control/avtransport", "urn:schemas-upnp-org:service:AVTransport:1#Pause", "<s:Envelope/>").code)
             assertEquals(200, soap("$base/dlna/control/avtransport", "urn:schemas-upnp-org:service:AVTransport:1#Seek", "<Target>00:01:30</Target>").code)
