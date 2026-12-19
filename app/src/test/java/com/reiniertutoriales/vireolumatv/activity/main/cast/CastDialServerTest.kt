@@ -188,6 +188,32 @@ class CastDialServerTest {
         }
     }
 
+    @Test
+    fun aServerClosedWhileItsSsdpSocketOpensLeavesNoSocketOpen() {
+        val loopbackIf = NetworkInterface.getByInetAddress(InetAddress.getLoopbackAddress())
+        val background = ArrayList<Runnable>()
+        val server = CastDialServer(
+            context = ApplicationProvider.getApplicationContext(),
+            scope = scope,
+            deviceUuid = "88888888-2222-3333-4444-555555555555",
+            hostInterfaceProvider = { CastDialServer.LocalInterface("127.0.0.1", loopbackIf) },
+            background = { synchronized(background) { background += it } },
+            onDialLaunch = { false },
+        )
+        // onStart then onStop at once: the SSDP socket is still being opened on IO.
+        assertTrue(server.start())
+        server.close()
+        val field = CastDialServer::class.java.getDeclaredField("ssdpSocket").apply { isAccessible = true }
+        val deadline = System.nanoTime() + 2_000_000_000L
+        while (System.nanoTime() < deadline) {
+            val socket = field.get(server) as MulticastSocket?
+            // Before the fix the loop stored its socket after close() and nothing ever closed it.
+            assertTrue("The closed server keeps an open SSDP socket", socket == null || socket.isClosed)
+            Thread.sleep(50)
+        }
+        synchronized(background) { background.forEach(Runnable::run) }
+    }
+
     private fun MulticastSocket.awaitNotify(uuid: String, nts: String, timeoutMs: Long): Boolean {
         val deadline = System.nanoTime() + timeoutMs * 1_000_000L
         val buf = ByteArray(2048)

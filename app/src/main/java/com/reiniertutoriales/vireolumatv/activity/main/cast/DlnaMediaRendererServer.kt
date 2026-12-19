@@ -68,7 +68,9 @@ internal class DlnaMediaRendererServer(
 
     private val serverDispatcher = Dispatchers.IO.limitedParallelism(4)
     private var serverSocket: ServerSocket? = null
-    @Volatile private var ssdpSocket: MulticastSocket? = null
+    /** Guards [ssdpSocket]: the SSDP loop opens it on IO while close() may already run. */
+    private val ssdpLock = Any()
+    private var ssdpSocket: MulticastSocket? = null
     private var multicastLock: WifiManager.MulticastLock? = null
     private var httpJob: Job? = null
     private var ssdpJob: Job? = null
@@ -104,14 +106,13 @@ internal class DlnaMediaRendererServer(
         ssdpJob = null
         runCatching { serverSocket?.close() }
         serverSocket = null
-        ssdpSocket?.let { socket ->
+        synchronized(ssdpLock) { ssdpSocket.also { ssdpSocket = null } }?.let { socket ->
             // onStop closes this on the main thread, where Android refuses the send.
             background.execute {
                 sendByeBye(socket)
                 runCatching { socket.close() }
             }
         }
-        ssdpSocket = null
         releaseMulticastLock()
     }
 
@@ -162,8 +163,18 @@ internal class DlnaMediaRendererServer(
                 Log.w(TAG, "Could not join DLNA SSDP multicast", error)
                 return@launch
             }
-            ssdpSocket = socket
-            sendAlive(socket, localIf.hostAddress)
+            val owned = synchronized(ssdpLock) {
+                // A close() that ran first finds no socket: this one is closed here, unannounced.
+                if (closed) return@synchronized false
+                ssdpSocket = socket
+                // Inside the lock, so a later close() queues its byebye after this alive.
+                sendAlive(socket, localIf.hostAddress)
+                true
+            }
+            if (!owned) {
+                socket.close()
+                return@launch
+            }
             val buf = ByteArray(2048)
             while (isActive && !closed && !socket.isClosed) {
                 val packet = DatagramPacket(buf, buf.size)
