@@ -89,7 +89,7 @@ class VisitLog : ScreenModel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) IncognitoWebViewData.configure(VireoLumaTVApp.instance)
     }
 
-    fun clearPrivateData() = workScope.launch(Dispatchers.IO) { IncognitoWebViewData.clear(VireoLumaTVApp.instance) }
+    fun clearPrivateData() = workScope.launch(Dispatchers.IO) { IncognitoWebViewData.clearOnExit(VireoLumaTVApp.instance) }
 
     /**
      * Normal window start, before any WebView exists: data of a private session the system killed

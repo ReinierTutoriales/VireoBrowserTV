@@ -34,9 +34,26 @@ class IncognitoWebViewSessionTest {
         session.configure(context) { fail("Suffix configured twice") }
         assertEquals(1, calls)
         assertTrue(active.exists())
-        session.clear(context)
+        session.clearOnExit(context)
         assertFalse(active.exists())
         assertTrue(File(normalDirectory, "cookie").exists())
+    }
+
+    @Test fun interruptedExitAndLateWebViewWritesAreClearedBeforeOpeningAnotherProfile() {
+        val context = RuntimeEnvironment.getApplication()
+        val root = context.filesDir.parentFile
+        val detached = File(root, "app_webview_incognito.deleting").apply { mkdirs() }
+        File(detached, "old").writeText("private")
+        val recreated = File(root, "app_webview_incognito").apply { mkdirs() }
+        File(recreated, "late").writeText("private")
+        val normal = File(root, "app_webview").apply { mkdirs() }
+        val cookie = File(normal, "cookie").apply { writeText("keep") }
+
+        IncognitoWebViewSession().configure(context) {
+            assertFalse(detached.exists())
+            assertFalse(recreated.exists())
+            assertEquals("keep", cookie.readText())
+        }
     }
 
     @Test fun normalCleanupLeavesAnActivePrivateProfileAlone() {
