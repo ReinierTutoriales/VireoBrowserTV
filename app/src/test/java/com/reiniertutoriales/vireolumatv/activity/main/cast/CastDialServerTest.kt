@@ -193,6 +193,17 @@ class CastDialServerTest {
     }
 
     @Test
+    fun failedSsdpBindClosesThePartiallyConfiguredSocket() {
+        val loopback = NetworkInterface.getByInetAddress(InetAddress.getLoopbackAddress())
+        MulticastSocket(0).use { bound ->
+            // Binding a second time fails before the server can take ownership.
+            val result = runCatching { CastDialServer.openSsdpSocket(loopback, bound) }
+            assertTrue(result.isFailure)
+            assertTrue(bound.isClosed)
+        }
+    }
+
+    @Test
     fun aServerClosedWhileItsSsdpSocketOpensLeavesNoSocketOpen() {
         val loopbackIf = NetworkInterface.getByInetAddress(InetAddress.getLoopbackAddress())
         val background = ArrayList<Runnable>()

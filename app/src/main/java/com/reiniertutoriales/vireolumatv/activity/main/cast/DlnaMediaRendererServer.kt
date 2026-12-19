@@ -19,7 +19,6 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.net.DatagramPacket
 import java.net.InetAddress
-import java.net.InetSocketAddress
 import java.net.MulticastSocket
 import java.net.ServerSocket
 import java.net.Socket
@@ -109,8 +108,7 @@ internal class DlnaMediaRendererServer(
         synchronized(ssdpLock) { ssdpSocket.also { ssdpSocket = null } }?.let { socket ->
             // onStop closes this on the main thread, where Android refuses the send.
             background.execute {
-                sendByeBye(socket)
-                runCatching { socket.close() }
+                socket.use { sendByeBye(it) }
             }
         }
         releaseMulticastLock()
@@ -153,12 +151,7 @@ internal class DlnaMediaRendererServer(
     private fun startSsdpLoop(localIf: CastDialServer.LocalInterface) {
         ssdpJob = scope.launch(serverDispatcher) {
             val socket = try {
-                MulticastSocket(null).apply {
-                    reuseAddress = true
-                    bind(InetSocketAddress(SSDP_PORT))
-                    networkInterface = localIf.networkInterface
-                    joinGroup(InetSocketAddress(InetAddress.getByName(SSDP_ADDRESS), SSDP_PORT), localIf.networkInterface)
-                }
+                CastDialServer.openSsdpSocket(localIf.networkInterface)
             } catch (error: Exception) {
                 Log.w(TAG, "Could not join DLNA SSDP multicast", error)
                 return@launch

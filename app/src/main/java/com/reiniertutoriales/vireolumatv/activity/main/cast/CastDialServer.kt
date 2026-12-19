@@ -106,8 +106,7 @@ internal class CastDialServer(
         synchronized(ssdpLock) { ssdpSocket.also { ssdpSocket = null } }?.let { socket ->
             // onStop closes this on the main thread, where Android refuses the send.
             background.execute {
-                sendByeBye(socket)
-                runCatching { socket.close() }
+                socket.use { sendByeBye(it) }
             }
         }
         releaseMulticastLock()
@@ -150,12 +149,7 @@ internal class CastDialServer(
     private fun startSsdpLoop(localIf: LocalInterface) {
         ssdpJob = scope.launch(serverDispatcher) {
             val socket = try {
-                MulticastSocket(null).apply {
-                    reuseAddress = true
-                    bind(InetSocketAddress(SSDP_PORT))
-                    networkInterface = localIf.networkInterface
-                    joinGroup(InetSocketAddress(InetAddress.getByName(SSDP_ADDRESS), SSDP_PORT), localIf.networkInterface)
-                }
+                CastDialServer.openSsdpSocket(localIf.networkInterface)
             } catch (error: Exception) {
                 Log.w(TAG, "Could not join SSDP multicast", error)
                 return@launch
@@ -327,6 +321,22 @@ internal class CastDialServer(
             val parts = address.split('.')
             return parts.size == 4 && parts.all { octet ->
                 octet.length in 1..3 && octet.all { it in '0'..'9' } && octet.toInt() <= 255
+            }
+        }
+
+        internal fun openSsdpSocket(
+            localInterface: NetworkInterface,
+            socket: MulticastSocket = MulticastSocket(null),
+        ): MulticastSocket {
+            try {
+                socket.reuseAddress = true
+                socket.bind(InetSocketAddress(SSDP_PORT))
+                socket.networkInterface = localInterface
+                socket.joinGroup(InetSocketAddress(InetAddress.getByName(SSDP_ADDRESS), SSDP_PORT), localInterface)
+                return socket
+            } catch (error: Exception) {
+                socket.close()
+                throw error
             }
         }
 
