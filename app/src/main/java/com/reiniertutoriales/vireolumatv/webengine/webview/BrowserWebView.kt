@@ -7,7 +7,6 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -208,8 +207,6 @@ open class BrowserWebView(context: Context, internal val engine: WebViewPageEngi
     fun onBlockerToggled(adblockEnabled: Boolean) {
         youtubeAdblock.setEnabled(adblockEnabled)
         adblockPage.setEnabled(adblockEnabled)
-        // Malware and phishing protection does not depend on the ad blocking choice.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) settings.safeBrowsingEnabled = true
     }
 
     override fun destroy() {
