@@ -317,13 +317,17 @@ internal class CastDialServer(
          * send no Host. A name means DNS rebinding: a web page whose domain now points at the TV.
          */
         internal fun isAddressHost(host: String?): Boolean {
-            if (host.isNullOrBlank()) return true
-            if (host.startsWith('[')) {
-                val address = host.substring(1).substringBefore(']')
-                return ':' in address && address.all { it.isDigit() || it.lowercaseChar() in 'a'..'f' || it == ':' || it == '.' }
+            if (host == null) return true
+            val uri = runCatching { java.net.URI("http://$host").parseServerAuthority() }.getOrNull()
+                ?: return false
+            if (uri.rawAuthority != host || uri.rawUserInfo != null || host.endsWith(':')) return false
+            if (uri.port != -1 && uri.port !in 1..65535) return false
+            val address = uri.host ?: return false
+            if (address.startsWith('[')) return '%' !in address
+            val parts = address.split('.')
+            return parts.size == 4 && parts.all { octet ->
+                octet.length in 1..3 && octet.all { it in '0'..'9' } && octet.toInt() <= 255
             }
-            val parts = host.substringBefore(':').split('.')
-            return parts.size == 4 && parts.all { it.length in 1..3 && it.all(Char::isDigit) && it.toInt() <= 255 }
         }
 
         /** Search targets peer-dial answers and announces. */
@@ -493,7 +497,10 @@ internal class CastDialServer(
                     name.equals("Content-Length", ignoreCase = true) ->
                         contentLength = line.substring(colon + 1).trim().toIntOrNull() ?: return null
                     name.equals("Origin", ignoreCase = true) -> origin = line.substring(colon + 1).trim()
-                    name.equals("Host", ignoreCase = true) -> host = line.substring(colon + 1).trim()
+                    name.equals("Host", ignoreCase = true) -> {
+                        if (host != null) return null
+                        host = line.substring(colon + 1).trim()
+                    }
                 }
             }
             if (contentLength !in 0..MAX_BODY_BYTES) return null

@@ -606,7 +606,10 @@ internal class DlnaMediaRendererServer(
                     }
                     name.equals("SOAPAction", ignoreCase = true) -> soapAction = value
                     name.equals("SID", ignoreCase = true) -> sid = value
-                    name.equals("Host", ignoreCase = true) -> host = value
+                    name.equals("Host", ignoreCase = true) -> {
+                        if (host != null) return null
+                        host = value
+                    }
                 }
             }
             if (contentLength !in 0..MAX_BODY_BYTES) return null

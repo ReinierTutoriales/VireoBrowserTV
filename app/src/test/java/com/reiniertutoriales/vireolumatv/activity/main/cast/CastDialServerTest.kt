@@ -79,6 +79,10 @@ class CastDialServerTest {
         assertFalse(CastDialServer.isAddressHost("192.168.1.20.rebind.example"))
         assertFalse(CastDialServer.isAddressHost("256.1.1.1"))
         assertFalse(CastDialServer.isAddressHost("[rebind.example]"))
+        for (invalid in listOf("", "[::1", "[::1]extra", "127.0.0.1:bad", "127.0.0.1:65536",
+            "127.0.0.1:80/path", "user@127.0.0.1")) {
+            assertFalse(invalid, CastDialServer.isAddressHost(invalid))
+        }
     }
 
     @Test
