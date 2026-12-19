@@ -56,6 +56,10 @@ internal class HttpAuthPrompts(private val context: () -> Context) {
             .setTitle(R.string.http_auth_title)
             .setMessage(message(context, scope, realm))
             .setCancelable(false)
+            .setOnDismissListener { dismissed ->
+                // A delayed dismissal from a previous page must not cancel a newer prompt.
+                if (dialog === dismissed) answerAll { it.cancel() }
+            }
             .setFields(TvDialog.Field(R.string.http_auth_user), TvDialog.Field(R.string.http_auth_password, password = true))
             .setPositiveButton(android.R.string.ok) { dialog, _ ->
                 val form = dialog as TvDialog

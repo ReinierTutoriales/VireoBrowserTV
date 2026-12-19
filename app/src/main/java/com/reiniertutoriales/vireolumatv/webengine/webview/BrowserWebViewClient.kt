@@ -149,10 +149,16 @@ internal class BrowserWebViewClient(private val view: BrowserWebView) : WebViewC
 
     override fun onReceivedHttpAuthRequest(view: WebView?, handler: HttpAuthHandler?, host: String?, realm: String?) {
         handler ?: return
-        authPrompts.request(host, realm, topLevel.shown, topLevel.loading, object : HttpAuthPrompts.Answer {
+        requestHttpAuth(host, realm, object : HttpAuthPrompts.Answer {
             override fun proceed(user: String, password: String) = handler.proceed(user, password)
             override fun cancel() = handler.cancel()
         })
+    }
+
+    internal fun requestHttpAuth(host: String?, realm: String?, answer: HttpAuthPrompts.Answer) {
+        // A popup opener can remain alive while its window belongs to another tab.
+        if (window == null || !engine.ownsView(view)) return answer.cancel()
+        authPrompts.request(host, realm, topLevel.shown, topLevel.loading, answer)
     }
 }
 

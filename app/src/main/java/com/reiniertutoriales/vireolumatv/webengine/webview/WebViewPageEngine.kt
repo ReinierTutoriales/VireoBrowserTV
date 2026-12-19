@@ -164,6 +164,7 @@ class WebViewPageEngine(val tab: BrowserTab) : PageEngine {
         webView?.onPause()
         (webView?.parent as? ViewGroup)?.removeView(webView)
         window = null
+        webView?.dismissAuthPrompt()
         container?.pointerController?.onHold = null
         container = null
         if (destroyView) {

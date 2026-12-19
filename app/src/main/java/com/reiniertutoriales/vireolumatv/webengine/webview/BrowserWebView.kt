@@ -209,6 +209,8 @@ open class BrowserWebView(context: Context, internal val engine: WebViewPageEngi
         adblockPage.setEnabled(adblockEnabled)
     }
 
+    internal fun dismissAuthPrompt() = pageClient.dismissAuthPrompt()
+
     override fun destroy() {
         chromeClient.cancelFileChooser()
         pageClient.dismissAuthPrompt()
