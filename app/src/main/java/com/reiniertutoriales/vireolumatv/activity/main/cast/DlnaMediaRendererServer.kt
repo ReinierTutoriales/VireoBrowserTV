@@ -9,6 +9,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -24,6 +25,7 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.util.Locale
 import java.util.UUID
+import java.util.concurrent.Executor
 
 /**
  * Local UPnP/DLNA MediaRenderer (SSDP + HTTP/SOAP) that advertises VireoLumaTV on the LAN
@@ -36,6 +38,7 @@ internal class DlnaMediaRendererServer(
     private val friendlyName: String = "VireoLumaTV",
     private val hostInterfaceProvider: () -> CastDialServer.LocalInterface? = CastDialServer::findLocalInterface,
     private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main,
+    private val background: Executor = Dispatchers.IO.asExecutor(),
     private val stateProvider: () -> PlaybackSnapshot,
     private val onCommand: (DlnaCommand) -> Unit,
 ) : Closeable {
@@ -65,7 +68,7 @@ internal class DlnaMediaRendererServer(
 
     private val serverDispatcher = Dispatchers.IO.limitedParallelism(4)
     private var serverSocket: ServerSocket? = null
-    private var ssdpSocket: MulticastSocket? = null
+    @Volatile private var ssdpSocket: MulticastSocket? = null
     private var multicastLock: WifiManager.MulticastLock? = null
     private var httpJob: Job? = null
     private var ssdpJob: Job? = null
@@ -95,14 +98,19 @@ internal class DlnaMediaRendererServer(
     override fun close() {
         if (closed) return
         closed = true
-        sendByeBye()
         httpJob?.cancel()
         httpJob = null
         ssdpJob?.cancel()
         ssdpJob = null
         runCatching { serverSocket?.close() }
         serverSocket = null
-        runCatching { ssdpSocket?.close() }
+        ssdpSocket?.let { socket ->
+            // onStop closes this on the main thread, where Android refuses the send.
+            background.execute {
+                sendByeBye(socket)
+                runCatching { socket.close() }
+            }
+        }
         ssdpSocket = null
         releaseMulticastLock()
     }
@@ -193,8 +201,7 @@ internal class DlnaMediaRendererServer(
         }
     }
 
-    private fun sendByeBye() {
-        val socket = ssdpSocket ?: return
+    private fun sendByeBye(socket: MulticastSocket) {
         val group = runCatching { InetAddress.getByName(SSDP_ADDRESS) }.getOrNull() ?: return
         for (nt in ADVERTISED_TYPES + "uuid:$deviceUuid") {
             val usn = if (nt.startsWith("uuid:")) nt else "uuid:$deviceUuid::$nt"

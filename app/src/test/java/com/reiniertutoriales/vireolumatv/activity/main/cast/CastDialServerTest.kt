@@ -17,9 +17,13 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.OutputStreamWriter
+import java.net.DatagramPacket
 import java.net.HttpURLConnection
 import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.MulticastSocket
 import java.net.NetworkInterface
+import java.net.SocketTimeoutException
 import java.net.URI
 import java.nio.charset.StandardCharsets
 
@@ -148,6 +152,56 @@ class CastDialServerTest {
         } finally {
             server.close()
         }
+    }
+
+    @Test
+    fun closeSendsByeByeAwayFromTheCallingThread() {
+        val loopbackIf = NetworkInterface.getByInetAddress(InetAddress.getLoopbackAddress())
+        val uuid = "99999999-2222-3333-4444-555555555555"
+        val group = InetAddress.getByName("239.255.255.250")
+        val background = ArrayList<Runnable>()
+        MulticastSocket(null).use { listener ->
+            listener.reuseAddress = true
+            listener.bind(InetSocketAddress(1900))
+            listener.networkInterface = loopbackIf
+            listener.joinGroup(InetSocketAddress(group, 1900), loopbackIf)
+            listener.soTimeout = 300
+            val server = CastDialServer(
+                context = ApplicationProvider.getApplicationContext(),
+                scope = scope,
+                deviceUuid = uuid,
+                hostInterfaceProvider = { CastDialServer.LocalInterface("127.0.0.1", loopbackIf) },
+                background = { background += it },
+                onDialLaunch = { false },
+            )
+            try {
+                assertTrue(server.start())
+                assertTrue(listener.awaitNotify(uuid, "ssdp:alive", 5_000))
+            } finally {
+                server.close()
+            }
+            // onStop runs this on the main thread, where Android throws NetworkOnMainThreadException.
+            assertFalse(listener.awaitNotify(uuid, "ssdp:byebye", 300))
+            assertEquals(1, background.size)
+            background.single().run()
+            assertTrue(listener.awaitNotify(uuid, "ssdp:byebye", 2_000))
+        }
+    }
+
+    private fun MulticastSocket.awaitNotify(uuid: String, nts: String, timeoutMs: Long): Boolean {
+        val deadline = System.nanoTime() + timeoutMs * 1_000_000L
+        val buf = ByteArray(2048)
+        while (System.nanoTime() < deadline) {
+            val packet = DatagramPacket(buf, buf.size)
+            try {
+                receive(packet)
+            } catch (_: SocketTimeoutException) {
+                continue
+            }
+            val text = String(packet.data, packet.offset, packet.length, StandardCharsets.UTF_8)
+            if (text.startsWith("NOTIFY") && "NTS: $nts" in text && uuid in text) return true
+        }
+        return false
     }
 
     private data class HttpResult(val code: Int, val body: String, val headers: Map<String, String>)

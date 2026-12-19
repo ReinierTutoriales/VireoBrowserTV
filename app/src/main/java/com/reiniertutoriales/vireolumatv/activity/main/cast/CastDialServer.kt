@@ -6,6 +6,7 @@ import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -27,6 +28,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 import java.util.UUID
+import java.util.concurrent.Executor
 
 /**
  * Local DIAL (SSDP + HTTP) responder that advertises VireoLumaTV as a YouTube / YouTube Music
@@ -38,6 +40,7 @@ internal class CastDialServer(
     private val deviceUuid: String,
     private val friendlyName: String = "VireoLumaTV",
     private val hostInterfaceProvider: () -> LocalInterface? = ::findLocalInterface,
+    private val background: Executor = Dispatchers.IO.asExecutor(),
     /** Returns whether the launch succeeded (pairing code registered on the theme's session). */
     private val onDialLaunch: (DialLaunchRequest) -> Boolean,
 ) : Closeable {
@@ -58,7 +61,7 @@ internal class CastDialServer(
 
     private val serverDispatcher = Dispatchers.IO.limitedParallelism(4)
     private var serverSocket: ServerSocket? = null
-    private var ssdpSocket: MulticastSocket? = null
+    @Volatile private var ssdpSocket: MulticastSocket? = null
     private var multicastLock: WifiManager.MulticastLock? = null
     private var httpJob: Job? = null
     private var ssdpJob: Job? = null
@@ -92,14 +95,19 @@ internal class CastDialServer(
     override fun close() {
         if (closed) return
         closed = true
-        sendByeBye()
         httpJob?.cancel()
         httpJob = null
         ssdpJob?.cancel()
         ssdpJob = null
         runCatching { serverSocket?.close() }
         serverSocket = null
-        runCatching { ssdpSocket?.close() }
+        ssdpSocket?.let { socket ->
+            // onStop closes this on the main thread, where Android refuses the send.
+            background.execute {
+                sendByeBye(socket)
+                runCatching { socket.close() }
+            }
+        }
         ssdpSocket = null
         releaseMulticastLock()
     }
@@ -189,8 +197,7 @@ internal class CastDialServer(
         }
     }
 
-    private fun sendByeBye() {
-        val socket = ssdpSocket ?: return
+    private fun sendByeBye(socket: MulticastSocket) {
         val group = runCatching { InetAddress.getByName(SSDP_ADDRESS) }.getOrNull() ?: return
         for (nt in serviceTypes(deviceUuid)) {
             val msg = buildSsdpNotify(nt = nt, usn = "uuid:$deviceUuid::$nt", location = "", nts = "ssdp:byebye")
