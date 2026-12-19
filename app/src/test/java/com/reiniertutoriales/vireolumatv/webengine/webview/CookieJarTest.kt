@@ -2,6 +2,7 @@ package com.reiniertutoriales.vireolumatv.webengine.webview
 
 import android.app.Application
 import android.webkit.CookieManager
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -23,7 +24,8 @@ class CookieJarTest {
         override fun removeAllCookies(callback: android.webkit.ValueCallback<Boolean>?) {
             calls += "remove"; real.removeAllCookies(null); pending = callback
         }
-        override fun flush() { calls += "flush" }
+        var flushThread: Thread? = null
+        override fun flush() { calls += "flush"; flushThread = Thread.currentThread() }
         override fun setAcceptCookie(accept: Boolean) = real.setAcceptCookie(accept)
         override fun acceptCookie() = real.acceptCookie()
         override fun setAcceptThirdPartyCookies(webview: android.webkit.WebView?, accept: Boolean) = Unit
@@ -47,6 +49,20 @@ class CookieJarTest {
         cookies.pending!!.onReceiveValue(true)
         clearing.join()
         assertEquals(listOf("remove", "flush"), cookies.calls)
+    }
+
+    @Test fun theDiskFlushLeavesTheCallingThread() = runBlocking {
+        val cookies = Deferred(CookieManager.getInstance())
+        val io = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "cookie-io") }
+        try {
+            val clearing = launch(kotlinx.coroutines.Dispatchers.Unconfined) { CookieJar.clear(cookies, io.asCoroutineDispatcher()) }
+            // WebView answers on the main thread; the blocking write must not run there.
+            cookies.pending!!.onReceiveValue(true)
+            clearing.join()
+            assertEquals("cookie-io", cookies.flushThread?.name)
+        } finally {
+            io.shutdown()
+        }
     }
 
     @Test fun theStoreIsFlushedOnlyAfterTheRemovalIsConfirmed() = runBlocking {
