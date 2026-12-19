@@ -26,6 +26,8 @@ import java.net.NetworkInterface
 import java.net.SocketTimeoutException
 import java.net.URI
 import java.nio.charset.StandardCharsets
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = VireoLumaTVApp::class)
@@ -189,6 +191,41 @@ class CastDialServerTest {
             assertEquals(1, background.size)
             background.single().run()
             assertTrue(listener.awaitNotify(uuid, "ssdp:byebye", 2_000))
+        }
+    }
+
+    @Test
+    fun stoppingDoesNotWaitForAnOutstandingAliveSend() {
+        val loopback = NetworkInterface.getByInetAddress(InetAddress.getLoopbackAddress())
+        val sending = CountDownLatch(1)
+        val allowSend = CountDownLatch(1)
+        val stopped = CountDownLatch(1)
+        val socket = object : MulticastSocket(null) {
+            override fun send(packet: DatagramPacket) {
+                sending.countDown()
+                allowSend.await(5, TimeUnit.SECONDS)
+            }
+        }
+        val server = CastDialServer(
+            context = ApplicationProvider.getApplicationContext(),
+            scope = scope,
+            deviceUuid = "test",
+            hostInterfaceProvider = { CastDialServer.LocalInterface("127.0.0.1", loopback) },
+            openSocket = { socket },
+            onDialLaunch = { false },
+        )
+        try {
+            assertTrue(server.start())
+            assertTrue(sending.await(5, TimeUnit.SECONDS))
+            kotlin.concurrent.thread {
+                server.close()
+                stopped.countDown()
+            }
+            assertTrue("close waited for the network", stopped.await(2, TimeUnit.SECONDS))
+        } finally {
+            allowSend.countDown()
+            server.close()
+            socket.close()
         }
     }
 

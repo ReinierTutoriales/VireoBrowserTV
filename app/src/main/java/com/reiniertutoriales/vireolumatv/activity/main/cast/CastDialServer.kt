@@ -41,6 +41,7 @@ internal class CastDialServer(
     private val friendlyName: String = "VireoLumaTV",
     private val hostInterfaceProvider: () -> LocalInterface? = ::findLocalInterface,
     private val background: Executor = Dispatchers.IO.asExecutor(),
+    private val openSocket: (NetworkInterface) -> MulticastSocket = { openSsdpSocket(it) },
     /** Returns whether the launch succeeded (pairing code registered on the theme's session). */
     private val onDialLaunch: (DialLaunchRequest) -> Boolean,
 ) : Closeable {
@@ -63,12 +64,13 @@ internal class CastDialServer(
     private var serverSocket: ServerSocket? = null
     /** Guards [ssdpSocket]: the SSDP loop opens it on IO while close() may already run. */
     private val ssdpLock = Any()
+    // Only IO workers wait for announcements. onStop must never wait for a network send.
+    private val announcementLock = Any()
     private var ssdpSocket: MulticastSocket? = null
     private var multicastLock: WifiManager.MulticastLock? = null
     private var httpJob: Job? = null
     private var ssdpJob: Job? = null
     private var activeHost: String? = null
-    private var activeNetIf: NetworkInterface? = null
     @Volatile private var closed = false
 
     val httpPort: Int?
@@ -86,7 +88,6 @@ internal class CastDialServer(
         }
         serverSocket = http
         activeHost = localIf.hostAddress
-        activeNetIf = localIf.networkInterface
 
         acquireMulticastLock()
         startHttpAcceptLoop(http)
@@ -106,7 +107,7 @@ internal class CastDialServer(
         synchronized(ssdpLock) { ssdpSocket.also { ssdpSocket = null } }?.let { socket ->
             // onStop closes this on the main thread, where Android refuses the send.
             background.execute {
-                socket.use { sendByeBye(it) }
+                synchronized(announcementLock) { socket.use { sendByeBye(it) } }
             }
         }
         releaseMulticastLock()
@@ -149,22 +150,22 @@ internal class CastDialServer(
     private fun startSsdpLoop(localIf: LocalInterface) {
         ssdpJob = scope.launch(serverDispatcher) {
             val socket = try {
-                CastDialServer.openSsdpSocket(localIf.networkInterface)
+                openSocket(localIf.networkInterface)
             } catch (error: Exception) {
                 Log.w(TAG, "Could not join SSDP multicast", error)
                 return@launch
             }
             val owned = synchronized(ssdpLock) {
-                // A close() that ran first finds no socket: this one is closed here, unannounced.
                 if (closed) return@synchronized false
                 ssdpSocket = socket
-                // Inside the lock, so a later close() queues its byebye after this alive.
-                sendAlive(socket, localIf.hostAddress)
                 true
             }
             if (!owned) {
                 socket.close()
                 return@launch
+            }
+            synchronized(announcementLock) {
+                if (!closed) sendAlive(socket, localIf.hostAddress)
             }
             val buf = ByteArray(2048)
             while (isActive && !closed && !socket.isClosed) {

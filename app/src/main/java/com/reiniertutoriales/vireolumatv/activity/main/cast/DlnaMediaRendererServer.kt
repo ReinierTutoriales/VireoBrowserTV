@@ -69,6 +69,8 @@ internal class DlnaMediaRendererServer(
     private var serverSocket: ServerSocket? = null
     /** Guards [ssdpSocket]: the SSDP loop opens it on IO while close() may already run. */
     private val ssdpLock = Any()
+    // Only IO workers wait for announcements. onStop must never wait for a network send.
+    private val announcementLock = Any()
     private var ssdpSocket: MulticastSocket? = null
     private var multicastLock: WifiManager.MulticastLock? = null
     private var httpJob: Job? = null
@@ -108,7 +110,7 @@ internal class DlnaMediaRendererServer(
         synchronized(ssdpLock) { ssdpSocket.also { ssdpSocket = null } }?.let { socket ->
             // onStop closes this on the main thread, where Android refuses the send.
             background.execute {
-                socket.use { sendByeBye(it) }
+                synchronized(announcementLock) { socket.use { sendByeBye(it) } }
             }
         }
         releaseMulticastLock()
@@ -157,16 +159,16 @@ internal class DlnaMediaRendererServer(
                 return@launch
             }
             val owned = synchronized(ssdpLock) {
-                // A close() that ran first finds no socket: this one is closed here, unannounced.
                 if (closed) return@synchronized false
                 ssdpSocket = socket
-                // Inside the lock, so a later close() queues its byebye after this alive.
-                sendAlive(socket, localIf.hostAddress)
                 true
             }
             if (!owned) {
                 socket.close()
                 return@launch
+            }
+            synchronized(announcementLock) {
+                if (!closed) sendAlive(socket, localIf.hostAddress)
             }
             val buf = ByteArray(2048)
             while (isActive && !closed && !socket.isClosed) {
