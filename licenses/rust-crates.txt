@@ -2,7 +2,7 @@ Rust dependency notices for VireoLumaTV
 Generated from Cargo.lock and Cargo metadata for the three Android ABIs.
 Build-only entries are not reported as runtime-linked code.
 
-adblock 0.13.7 — MPL-2.0 — https://github.com/brave/adblock-rust/ — runtime arm64-v8a, armeabi-v7a, x86_64 — LICENSE: 86cf9656479f1edb
+adblock 0.13.9 — MPL-2.0 — https://github.com/brave/adblock-rust/ — runtime arm64-v8a, armeabi-v7a, x86_64 — LICENSE: 86cf9656479f1edb
 addr 0.15.6 — MIT/Apache-2.0 — https://github.com/addr-rs/addr — runtime arm64-v8a, armeabi-v7a, x86_64 — LICENSE: c7c432f69bf52338, LICENSE-APACHE: 954f335b8baf5e1a
 aho-corasick 1.1.5 — Unlicense OR MIT — https://github.com/BurntSushi/aho-corasick — runtime arm64-v8a, armeabi-v7a, x86_64 — COPYING: 65314a6c96683f76, LICENSE-MIT: 154c1af2b38e25e5, UNLICENSE: ca2abdf695884c77
 android_system_properties 0.1.7 — MIT OR Apache-2.0 — https://github.com/nical/android_system_properties — runtime arm64-v8a, armeabi-v7a, x86_64 — LICENSE-APACHE: dd0815108f8e4002, LICENSE-MIT: af6e2a74133b16af

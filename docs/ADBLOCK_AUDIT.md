@@ -38,16 +38,18 @@ document's styles and scriptlets is an explicit choice.
 
 ## Filter syntax and upstream
 
-- The pinned engine is **adblock-rust 0.13.7**; the APK includes a generated
+- The pinned engine is **adblock-rust 0.13.9**; the APK includes a generated
   license inventory for the Android build graph, with runtime and build entries
   labeled separately. The source version comes from Cargo.lock, not from a
   second version string in the notice.
+- [Hostname anchors](https://github.com/brave/adblock-rust/pull/783) now check later
+  occurrences after a partial label match. `hostname_boundary.rs` covers both cases.
 - The Kotlin bridge uses a separate small engine for popup/popunder requests.
   Mixed document/popup filters keep their explicit document rule in the main
   engine; a popup-only exception never changes document filtering. Brave's
   [native popup type](https://github.com/brave/adblock-rust/pull/759) is in
-  development, as is the [regex-set memory change](https://github.com/brave/adblock-rust/pull/714).
-  Neither is present in 0.13.7. Revisit the adapter after a stable update
+  the `0.14.x` branch, as is the [regex-set memory change](https://github.com/brave/adblock-rust/pull/714).
+  Neither is present in 0.13.9. Revisit the adapter after a stable update
   preserves the opener, mixed types, popunders, and legitimate links.
 - Scoped rules preserve precedence across the main and auxiliary engines.
   The parser routes lines in one pass and shares one redirect/scriptlet

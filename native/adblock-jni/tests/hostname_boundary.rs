@@ -23,6 +23,12 @@ fn infix_match_does_not_use_a_dot_inside_the_filter_as_the_end_boundary() {
 }
 
 #[test]
+fn hostname_anchor_skips_partial_labels_before_a_valid_match() {
+    assert!(blocks("||tracker.com^", "xtracker.com.tracker.com"));
+    assert!(!blocks("||tracker.com^", "xtracker.com"));
+}
+
+#[test]
 fn older_caches_are_rejected_and_current_rules_round_trip() {
     let v6 = include_bytes!("../../../app/src/test/resources/adblock/0.13.3.dat");
     let v8 = include_bytes!("../../../app/src/test/resources/adblock/0.13.5.dat");
