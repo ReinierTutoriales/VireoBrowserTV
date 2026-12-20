@@ -1,5 +1,6 @@
 package com.reiniertutoriales.vireolumatv.widgets
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -34,6 +35,7 @@ import java.lang.ref.WeakReference
  * A message that fades in at the bottom end of the screen and leaves after [VISIBLE_MS]. A new
  * one replaces the one on screen. It is announced to accessibility services but never focused.
  */
+@SuppressLint("ViewConstructor") // Created only by showBottomRight with a required symbol and message.
 class ToastBar private constructor(context: Context, val symbol: TvSymbol, val message: String) : FrameLayout(context) {
     private val leave = Runnable { fadeOut() }
 
