@@ -134,11 +134,20 @@ android {
         }
     }
 
+    // The in-app language picker must work offline for every translation after Play installation.
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
+
     splits {
         abi {
             // One APK per ABI avoids bundling native libraries for other architectures.
             isEnable = true
             reset()
+            // Lint cannot expand rustAbis. CI installs the x86_64 split on every emulator.
+            //noinspection ChromeOsAbiSupport
             include(*rustAbis.toTypedArray())
             isUniversalApk = false
         }
