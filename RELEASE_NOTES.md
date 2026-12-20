@@ -1,3 +1,11 @@
+# VireoLumaTV 3.1.9
+
+- Actualizado el motor del bloqueador a adblock-rust 0.13.9 y las listas incluidas de EasyList y uBlock Origin. Se corrige la detección de dominios con coincidencias parciales anteriores.
+- Reforzada la comprobación de integridad de las listas incluidas.
+- Integradas las correcciones de Cast, autenticación, avisos de Android TV, idiomas, recursos y carga del motor Rust.
+
+Compatible con Android 7.0 o superior. El modo incógnito requiere Android 9 o superior.
+
 # VireoLumaTV 3.1.8
 
 - Bloqueador: Quick fixes se reintenta sin adelantar la descarga completa. Si las reglas activas no cambiaron, el navegador evita releer y recompilar las otras listas.
