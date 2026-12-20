@@ -134,11 +134,20 @@ android {
         }
     }
 
+    // The in-app language picker must work offline for every translation after Play installation.
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
+
     splits {
         abi {
             // One APK per ABI avoids bundling native libraries for other architectures.
             isEnable = true
             reset()
+            // Lint cannot expand rustAbis. CI installs the x86_64 split on every emulator.
+            //noinspection ChromeOsAbiSupport
             include(*rustAbis.toTypedArray())
             isUniversalApk = false
         }
@@ -263,7 +272,11 @@ tasks.withType<Test>().configureEach {
     dependsOn(buildRustAdblockHost)
     val hostLib = buildRustAdblockHost.flatMap { it.outputDir.file("libvireoadblock.so") }
     inputs.files(hostLib)
-    doFirst { systemProperty("vireo.adblock.hostLib", hostLib.get().asFile.absolutePath) }
+    // Only the test JVM searches the host build directory for the JNI library.
+    doFirst {
+        val hostDir = hostLib.get().asFile.parent
+        systemProperty("java.library.path", hostDir + File.pathSeparator + System.getProperty("java.library.path"))
+    }
     // AdblockListDownloader accepts plain-HTTP loopback test servers only with this property.
     systemProperty("vireo.test.loopbackFilters", "true")
 }

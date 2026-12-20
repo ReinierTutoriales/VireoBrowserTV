@@ -9,7 +9,7 @@ agp = "9.5.3"
 kotlin = "2.5.0"
 ksp = "2.3.15"
 
-activity = "1.13.0"
+activity = "1.13.1"
 core = "1.20.0"
 webkit = "1.18.0"
 coroutines-android = "1.11.0"

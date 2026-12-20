@@ -12,7 +12,6 @@
     <!-- Android 17: pages on the user's own network (router, NAS); asked for after such a page fails. -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <!-- SSDP multicast discovery for the optional YouTube / YouTube Music Cast receiver. -->
-    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
 
     <!-- Asked for only when a page requests them (PagePermissions). -->
@@ -34,6 +33,7 @@
     <!-- A TV app: none of this hardware is required. -->
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.software.webview" android:required="false" />
+    <uses-feature android:name="android.hardware.wifi" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.hardware.faketouch" android:required="false" />
     <uses-feature android:name="android.hardware.screen.landscape" android:required="false" />

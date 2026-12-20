@@ -3,8 +3,9 @@
   Same policy as before, in the form Android keeps: plain http:// sites must open (this replaces
   android:usesCleartextTraffic, which Android plans to deprecate) and only system CAs are trusted.
 -->
-<network-security-config>
-    <base-config cleartextTrafficPermitted="true">
+<network-security-config xmlns:tools="http://schemas.android.com/tools">
+    <!-- Users can navigate to arbitrary HTTP sites, including local devices. -->
+    <base-config cleartextTrafficPermitted="true" tools:ignore="InsecureBaseConfiguration">
         <trust-anchors>
             <certificates src="system" />
         </trust-anchors>
