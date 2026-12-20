@@ -5,8 +5,11 @@ import android.webkit.CookieManager
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -53,15 +56,15 @@ class CookieJarTest {
 
     @Test fun theDiskFlushLeavesTheCallingThread() = runBlocking {
         val cookies = Deferred(CookieManager.getInstance())
-        val io = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "cookie-io") }
-        try {
-            val clearing = launch(kotlinx.coroutines.Dispatchers.Unconfined) { CookieJar.clear(cookies, io.asCoroutineDispatcher()) }
-            // WebView answers on the main thread; the blocking write must not run there.
+        java.util.concurrent.Executors.newSingleThreadExecutor().asCoroutineDispatcher().use { io ->
+            // Coroutine debugging can temporarily rename a worker. Compare the threads themselves.
+            val worker = withContext(io) { Thread.currentThread() }
+            val clearing = launch(kotlinx.coroutines.Dispatchers.Unconfined) { CookieJar.clear(cookies, io) }
+            val callbackThread = Thread.currentThread()
             cookies.pending!!.onReceiveValue(true)
             clearing.join()
-            assertEquals("cookie-io", cookies.flushThread?.name)
-        } finally {
-            io.shutdown()
+            assertSame(worker, cookies.flushThread)
+            assertNotSame(callbackThread, cookies.flushThread)
         }
     }
 
