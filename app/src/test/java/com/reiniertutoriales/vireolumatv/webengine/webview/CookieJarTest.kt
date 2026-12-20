@@ -2,10 +2,14 @@ package com.reiniertutoriales.vireolumatv.webengine.webview
 
 import android.app.Application
 import android.webkit.CookieManager
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -23,7 +27,8 @@ class CookieJarTest {
         override fun removeAllCookies(callback: android.webkit.ValueCallback<Boolean>?) {
             calls += "remove"; real.removeAllCookies(null); pending = callback
         }
-        override fun flush() { calls += "flush" }
+        var flushThread: Thread? = null
+        override fun flush() { calls += "flush"; flushThread = Thread.currentThread() }
         override fun setAcceptCookie(accept: Boolean) = real.setAcceptCookie(accept)
         override fun acceptCookie() = real.acceptCookie()
         override fun setAcceptThirdPartyCookies(webview: android.webkit.WebView?, accept: Boolean) = Unit
@@ -47,6 +52,20 @@ class CookieJarTest {
         cookies.pending!!.onReceiveValue(true)
         clearing.join()
         assertEquals(listOf("remove", "flush"), cookies.calls)
+    }
+
+    @Test fun theDiskFlushLeavesTheCallingThread() = runBlocking {
+        val cookies = Deferred(CookieManager.getInstance())
+        java.util.concurrent.Executors.newSingleThreadExecutor().asCoroutineDispatcher().use { io ->
+            // Coroutine debugging can temporarily rename a worker. Compare the threads themselves.
+            val worker = withContext(io) { Thread.currentThread() }
+            val clearing = launch(kotlinx.coroutines.Dispatchers.Unconfined) { CookieJar.clear(cookies, io) }
+            val callbackThread = Thread.currentThread()
+            cookies.pending!!.onReceiveValue(true)
+            clearing.join()
+            assertSame(worker, cookies.flushThread)
+            assertNotSame(callbackThread, cookies.flushThread)
+        }
     }
 
     @Test fun theStoreIsFlushedOnlyAfterTheRemovalIsConfirmed() = runBlocking {

@@ -17,11 +17,17 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.OutputStreamWriter
+import java.net.DatagramPacket
 import java.net.HttpURLConnection
 import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.MulticastSocket
 import java.net.NetworkInterface
+import java.net.SocketTimeoutException
 import java.net.URI
 import java.nio.charset.StandardCharsets
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = VireoLumaTVApp::class)
@@ -62,6 +68,23 @@ class CastDialServerTest {
         assertFalse(CastDialServer.isAllowedOrigin("https://youtube.com.evil.example"))
         assertFalse(CastDialServer.isAllowedOrigin("http://www.youtube.com"))
         assertFalse(CastDialServer.isAllowedOrigin("null"))
+    }
+
+    @Test
+    fun onlyAddressHostsReachTheCastServers() {
+        assertTrue(CastDialServer.isAddressHost(null))
+        assertTrue(CastDialServer.isAddressHost("192.168.1.20:41234"))
+        assertTrue(CastDialServer.isAddressHost("10.0.0.5"))
+        assertTrue(CastDialServer.isAddressHost("[fe80::1]:41234"))
+        assertFalse(CastDialServer.isAddressHost("rebind.example:41234"))
+        assertFalse(CastDialServer.isAddressHost("localhost:41234"))
+        assertFalse(CastDialServer.isAddressHost("192.168.1.20.rebind.example"))
+        assertFalse(CastDialServer.isAddressHost("256.1.1.1"))
+        assertFalse(CastDialServer.isAddressHost("[rebind.example]"))
+        for (invalid in listOf("", "[::1", "[::1]extra", "127.0.0.1:bad", "127.0.0.1:65536",
+            "127.0.0.1:80/path", "user@127.0.0.1")) {
+            assertFalse(invalid, CastDialServer.isAddressHost(invalid))
+        }
     }
 
     @Test
@@ -125,6 +148,11 @@ class CastDialServerTest {
             assertEquals(405, request("DELETE", "$base/apps/YouTube/run").code)
             // A web page on the network cannot pair with the TV.
             assertEquals(403, rawPostStatus(port!!, "/apps/YouTube", "pairingCode=pair-3&theme=m", "https://evil.example"))
+            // Nor one whose domain was rebound to the TV's address, even with an accepted Origin.
+            assertEquals(
+                403,
+                rawPostStatus(port, "/apps/YouTube", "pairingCode=pair-4&theme=m", "https://www.youtube.com", "rebind.example:$port"),
+            )
             assertEquals(2, launches.size)
             assertEquals(204, request("GET", "$base/apps").code)
         } finally {
@@ -132,14 +160,136 @@ class CastDialServerTest {
         }
     }
 
+    @Test
+    fun closeSendsByeByeAwayFromTheCallingThread() {
+        val loopbackIf = NetworkInterface.getByInetAddress(InetAddress.getLoopbackAddress())
+        val uuid = "99999999-2222-3333-4444-555555555555"
+        val group = InetAddress.getByName("239.255.255.250")
+        val background = ArrayList<Runnable>()
+        MulticastSocket(null).use { listener ->
+            listener.reuseAddress = true
+            listener.bind(InetSocketAddress(1900))
+            listener.networkInterface = loopbackIf
+            listener.joinGroup(InetSocketAddress(group, 1900), loopbackIf)
+            listener.soTimeout = 300
+            val server = CastDialServer(
+                context = ApplicationProvider.getApplicationContext(),
+                scope = scope,
+                deviceUuid = uuid,
+                hostInterfaceProvider = { CastDialServer.LocalInterface("127.0.0.1", loopbackIf) },
+                background = { background += it },
+                onDialLaunch = { false },
+            )
+            try {
+                assertTrue(server.start())
+                assertTrue(listener.awaitNotify(uuid, "ssdp:alive", 5_000))
+            } finally {
+                server.close()
+            }
+            // onStop runs this on the main thread, where Android throws NetworkOnMainThreadException.
+            assertFalse(listener.awaitNotify(uuid, "ssdp:byebye", 300))
+            assertEquals(1, background.size)
+            background.single().run()
+            assertTrue(listener.awaitNotify(uuid, "ssdp:byebye", 2_000))
+        }
+    }
+
+    @Test
+    fun stoppingDoesNotWaitForAnOutstandingAliveSend() {
+        val loopback = NetworkInterface.getByInetAddress(InetAddress.getLoopbackAddress())
+        val sending = CountDownLatch(1)
+        val allowSend = CountDownLatch(1)
+        val stopped = CountDownLatch(1)
+        val socket = object : MulticastSocket(null) {
+            override fun send(packet: DatagramPacket) {
+                sending.countDown()
+                allowSend.await(5, TimeUnit.SECONDS)
+            }
+        }
+        val server = CastDialServer(
+            context = ApplicationProvider.getApplicationContext(),
+            scope = scope,
+            deviceUuid = "test",
+            hostInterfaceProvider = { CastDialServer.LocalInterface("127.0.0.1", loopback) },
+            openSocket = { socket },
+            onDialLaunch = { false },
+        )
+        try {
+            assertTrue(server.start())
+            assertTrue(sending.await(5, TimeUnit.SECONDS))
+            kotlin.concurrent.thread {
+                server.close()
+                stopped.countDown()
+            }
+            assertTrue("close waited for the network", stopped.await(2, TimeUnit.SECONDS))
+        } finally {
+            allowSend.countDown()
+            server.close()
+            socket.close()
+        }
+    }
+
+    @Test
+    fun failedSsdpBindClosesThePartiallyConfiguredSocket() {
+        val loopback = NetworkInterface.getByInetAddress(InetAddress.getLoopbackAddress())
+        MulticastSocket(0).use { bound ->
+            // Binding a second time fails before the server can take ownership.
+            val result = runCatching { CastDialServer.openSsdpSocket(loopback, bound) }
+            assertTrue(result.isFailure)
+            assertTrue(bound.isClosed)
+        }
+    }
+
+    @Test
+    fun aServerClosedWhileItsSsdpSocketOpensLeavesNoSocketOpen() {
+        val loopbackIf = NetworkInterface.getByInetAddress(InetAddress.getLoopbackAddress())
+        val background = ArrayList<Runnable>()
+        val server = CastDialServer(
+            context = ApplicationProvider.getApplicationContext(),
+            scope = scope,
+            deviceUuid = "88888888-2222-3333-4444-555555555555",
+            hostInterfaceProvider = { CastDialServer.LocalInterface("127.0.0.1", loopbackIf) },
+            background = { synchronized(background) { background += it } },
+            onDialLaunch = { false },
+        )
+        // onStart then onStop at once: the SSDP socket is still being opened on IO.
+        assertTrue(server.start())
+        server.close()
+        val field = CastDialServer::class.java.getDeclaredField("ssdpSocket").apply { isAccessible = true }
+        val deadline = System.nanoTime() + 2_000_000_000L
+        while (System.nanoTime() < deadline) {
+            val socket = field.get(server) as MulticastSocket?
+            // Before the fix the loop stored its socket after close() and nothing ever closed it.
+            assertTrue("The closed server keeps an open SSDP socket", socket == null || socket.isClosed)
+            Thread.sleep(50)
+        }
+        synchronized(background) { background.forEach(Runnable::run) }
+    }
+
+    private fun MulticastSocket.awaitNotify(uuid: String, nts: String, timeoutMs: Long): Boolean {
+        val deadline = System.nanoTime() + timeoutMs * 1_000_000L
+        val buf = ByteArray(2048)
+        while (System.nanoTime() < deadline) {
+            val packet = DatagramPacket(buf, buf.size)
+            try {
+                receive(packet)
+            } catch (_: SocketTimeoutException) {
+                continue
+            }
+            val text = String(packet.data, packet.offset, packet.length, StandardCharsets.UTF_8)
+            if (text.startsWith("NOTIFY") && "NTS: $nts" in text && uuid in text) return true
+        }
+        return false
+    }
+
     private data class HttpResult(val code: Int, val body: String, val headers: Map<String, String>)
 
     /** HttpURLConnection will not send Origin, so a web page's POST is written by hand. */
-    private fun rawPostStatus(port: Int, path: String, body: String, origin: String): Int {
+    private fun rawPostStatus(port: Int, path: String, body: String, origin: String, host: String = "127.0.0.1:$port"): Int {
         java.net.Socket("127.0.0.1", port).use { socket ->
             socket.soTimeout = 2000
             val bytes = body.toByteArray(StandardCharsets.UTF_8)
-            val head = "POST $path HTTP/1.1\r\nHost: 127.0.0.1:$port\r\nOrigin: $origin\r\n" +
+            val head = "POST $path HTTP/1.1\r\nHost: $host\r\nOrigin: $origin\r\n" +
                 "Content-Type: text/plain\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n"
             socket.getOutputStream().apply { write(head.toByteArray(StandardCharsets.UTF_8)); write(bytes); flush() }
             val status = socket.getInputStream().bufferedReader(StandardCharsets.UTF_8).readLine().orEmpty()

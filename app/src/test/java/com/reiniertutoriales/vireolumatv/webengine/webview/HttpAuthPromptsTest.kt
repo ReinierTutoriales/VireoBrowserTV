@@ -6,6 +6,9 @@ import androidx.activity.ComponentActivity
 import com.reiniertutoriales.vireolumatv.R
 import com.reiniertutoriales.vireolumatv.VireoLumaTVApp
 import com.reiniertutoriales.vireolumatv.activity.main.compose.TvDialog
+import com.reiniertutoriales.vireolumatv.model.BrowserTab
+import com.reiniertutoriales.vireolumatv.webengine.PageWindow
+import java.lang.reflect.Proxy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -101,6 +104,64 @@ class HttpAuthPromptsTest {
         prompts.request("site.test", "Other", page, null, later)
         assertFalse(later.cancelled)
         assertFalse(open === dialog())
+    }
+
+    @Test fun aPageThatGoesAwayClosesItsPromptAndCancelsItsAnswers() {
+        val first = Recorded()
+        val second = Recorded()
+        prompts.request("intranet.test", "Staff", shown("https://intranet.test/"), null, first)
+        prompts.request("intranet.test", "Staff", shown("https://intranet.test/"), null, second)
+        val open = dialog()!!
+        assertTrue(open.isShowing)
+
+        prompts.dismiss()
+        ShadowLooper.idleMainLooper()
+        assertFalse("No prompt is left over the next page", open.isShowing)
+        assertTrue(first.cancelled && second.cancelled)
+        assertNull(first.credentials)
+
+        // The next page's own request gets a prompt of its own.
+        val next = Recorded()
+        prompts.request("other.test", "Staff", shown("https://other.test/"), null, next)
+        assertFalse(next.cancelled)
+        assertFalse(open === dialog())
+        prompts.dismiss()
+        assertTrue(next.cancelled)
+    }
+
+    @Test fun aRetainedPopupOpenerCannotKeepOrReopenItsPrompt() {
+        val engine = WebViewPageEngine(BrowserTab())
+        val page = engine.createView(activity) as BrowserWebView
+        val client = page.webViewClient as BrowserWebViewClient
+        val window = PageWindow::class.java
+        engine.window = Proxy.newProxyInstance(window.classLoader, arrayOf(window)) { _, _, _ -> null } as PageWindow
+        try {
+            val first = Recorded()
+            client.requestHttpAuth("site.test", "Staff", first)
+            val open = dialog()!!
+            engine.detach(destroyView = false)
+            assertTrue(first.cancelled)
+            assertFalse(open.isShowing)
+            val late = Recorded()
+            client.requestHttpAuth("site.test", "Staff", late)
+            assertTrue(late.cancelled)
+            assertTrue(engine.ownsView(page))
+        } finally {
+            engine.detach(destroyView = true)
+        }
+    }
+
+    @Test fun dismissingTheDialogDirectlyReleasesPendingRequests() {
+        val first = Recorded()
+        prompts.request("site.test", "Staff", shown("https://site.test/"), null, first)
+        dialog()!!.dismiss()
+        ShadowLooper.idleMainLooper()
+        assertTrue(first.cancelled)
+        val next = Recorded()
+        prompts.request("other.test", null, shown("https://other.test/"), null, next)
+        assertTrue(dialog()!!.isShowing)
+        prompts.dismiss()
+        assertTrue(next.cancelled)
     }
 
     @Test fun aLoadThatEndsWithoutAPageNoLongerLetsOtherHostsAsk() {

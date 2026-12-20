@@ -11,6 +11,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -35,6 +36,26 @@ class CertificateWarningPageTest {
             assertTrue(engine.showsCertificateWarning)
             page.onDocumentStarted("https://another.test/")
             assertFalse("Navigating away clears the warning", engine.showsCertificateWarning)
+        } finally {
+            engine.detach(destroyView = true)
+        }
+    }
+
+    @Test fun theWarningPageGetsNoMediaOrLinkScripts() {
+        val engine = WebViewPageEngine(BrowserTab())
+        val assetBase = "file:///android_asset/"
+        try {
+            val page = engine.createView(RuntimeEnvironment.getApplication()) as BrowserWebView
+            page.onDocumentStarted("https://example.test/")
+            page.onDocumentFinished("https://example.test/")
+            assertTrue("A web page gets them", shadowOf(page).lastEvaluatedJavascript.orEmpty().contains(MEDIA_SCRIPT))
+
+            page.showCertificateErrorPage("https://bad.test/", SslError.SSL_UNTRUSTED, "Untrusted issuer")
+            page.onDocumentStarted(assetBase)
+            // Shadow WebView keeps only the last script: a marker shows whether anything followed.
+            page.evaluateJavascript("void 0", null)
+            page.onDocumentFinished(assetBase)
+            assertFalse(shadowOf(page).lastEvaluatedJavascript.orEmpty().contains(MEDIA_SCRIPT))
         } finally {
             engine.detach(destroyView = true)
         }
@@ -77,5 +98,10 @@ class CertificateWarningPageTest {
         assertTrue("The fallback is the app-owned home document",
             page.contains("data-home=\"${com.reiniertutoriales.vireolumatv.Config.HOME_PAGE_URL}\""))
         assertFalse("A warning cannot approve a certificate", page.contains("VireoCertificate") || page.contains("id=\"proceed\""))
+    }
+
+    private companion object {
+        /** Defined only by generic_injects.js. */
+        const val MEDIA_SCRIPT = "vireoLumaTVTogglePlayback"
     }
 }

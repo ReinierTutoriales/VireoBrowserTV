@@ -31,6 +31,8 @@ internal class BrowserWebViewClient(private val view: BrowserWebView) : WebViewC
     private val authPrompts = HttpAuthPrompts { this.view.context }
     private val topLevel = TopLevelLoad()
 
+    fun dismissAuthPrompt() = authPrompts.dismiss()
+
     /** The top-level load became a download: no page will be shown for it. */
     fun onTopLevelLoadEnded() = topLevel.ended()
 
@@ -86,6 +88,7 @@ internal class BrowserWebViewClient(private val view: BrowserWebView) : WebViewC
 
     override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
         super.onPageStarted(view, url, favicon)
+        authPrompts.dismiss()
         topLevel.committed(url.toUri())
         this.view.onDocumentStarted(url)
         engine.onPageStarted(url)
@@ -146,10 +149,16 @@ internal class BrowserWebViewClient(private val view: BrowserWebView) : WebViewC
 
     override fun onReceivedHttpAuthRequest(view: WebView?, handler: HttpAuthHandler?, host: String?, realm: String?) {
         handler ?: return
-        authPrompts.request(host, realm, topLevel.shown, topLevel.loading, object : HttpAuthPrompts.Answer {
+        requestHttpAuth(host, realm, object : HttpAuthPrompts.Answer {
             override fun proceed(user: String, password: String) = handler.proceed(user, password)
             override fun cancel() = handler.cancel()
         })
+    }
+
+    internal fun requestHttpAuth(host: String?, realm: String?, answer: HttpAuthPrompts.Answer) {
+        // A popup opener can remain alive while its window belongs to another tab.
+        if (window == null || !engine.ownsView(view)) return answer.cancel()
+        authPrompts.request(host, realm, topLevel.shown, topLevel.loading, answer)
     }
 }
 

@@ -27,6 +27,7 @@ internal class HttpAuthPrompts(private val context: () -> Context) {
     data class Scope(val host: String, val cleartext: Boolean, val otherThan: String?)
 
     private var openKey: String? = null
+    private var dialog: TvDialog? = null
     private val waiting = mutableListOf<Answer>()
 
     fun request(host: String?, realm: String?, shown: Uri?, loading: Uri?, answer: Answer) {
@@ -42,12 +43,23 @@ internal class HttpAuthPrompts(private val context: () -> Context) {
         show(scope, realm)
     }
 
+    /** Another page started or the tab closed: WebView no longer waits for the open prompt. */
+    fun dismiss() {
+        if (openKey == null) return
+        dialog?.dismiss()
+        answerAll { it.cancel() }
+    }
+
     private fun show(scope: Scope, realm: String?) {
         val context = context()
-        TvDialog.Builder(context)
+        dialog = TvDialog.Builder(context)
             .setTitle(R.string.http_auth_title)
             .setMessage(message(context, scope, realm))
             .setCancelable(false)
+            .setOnDismissListener { dismissed ->
+                // A delayed dismissal from a previous page must not cancel a newer prompt.
+                if (dialog === dismissed) answerAll { it.cancel() }
+            }
             .setFields(TvDialog.Field(R.string.http_auth_user), TvDialog.Field(R.string.http_auth_password, password = true))
             .setPositiveButton(android.R.string.ok) { dialog, _ ->
                 val form = dialog as TvDialog
@@ -61,6 +73,7 @@ internal class HttpAuthPrompts(private val context: () -> Context) {
         val answers = waiting.toList()
         waiting.clear()
         openKey = null
+        dialog = null
         answers.forEach(action)
     }
 

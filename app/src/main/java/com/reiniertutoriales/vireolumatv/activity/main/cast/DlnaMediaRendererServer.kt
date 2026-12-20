@@ -9,6 +9,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -18,12 +19,12 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.net.DatagramPacket
 import java.net.InetAddress
-import java.net.InetSocketAddress
 import java.net.MulticastSocket
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.Locale
 import java.util.UUID
+import java.util.concurrent.Executor
 
 /**
  * Local UPnP/DLNA MediaRenderer (SSDP + HTTP/SOAP) that advertises VireoLumaTV on the LAN
@@ -36,6 +37,7 @@ internal class DlnaMediaRendererServer(
     private val friendlyName: String = "VireoLumaTV",
     private val hostInterfaceProvider: () -> CastDialServer.LocalInterface? = CastDialServer::findLocalInterface,
     private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main,
+    private val background: Executor = Dispatchers.IO.asExecutor(),
     private val stateProvider: () -> PlaybackSnapshot,
     private val onCommand: (DlnaCommand) -> Unit,
 ) : Closeable {
@@ -65,6 +67,10 @@ internal class DlnaMediaRendererServer(
 
     private val serverDispatcher = Dispatchers.IO.limitedParallelism(4)
     private var serverSocket: ServerSocket? = null
+    /** Guards [ssdpSocket]: the SSDP loop opens it on IO while close() may already run. */
+    private val ssdpLock = Any()
+    // Only IO workers wait for announcements. onStop must never wait for a network send.
+    private val announcementLock = Any()
     private var ssdpSocket: MulticastSocket? = null
     private var multicastLock: WifiManager.MulticastLock? = null
     private var httpJob: Job? = null
@@ -95,15 +101,18 @@ internal class DlnaMediaRendererServer(
     override fun close() {
         if (closed) return
         closed = true
-        sendByeBye()
         httpJob?.cancel()
         httpJob = null
         ssdpJob?.cancel()
         ssdpJob = null
         runCatching { serverSocket?.close() }
         serverSocket = null
-        runCatching { ssdpSocket?.close() }
-        ssdpSocket = null
+        synchronized(ssdpLock) { ssdpSocket.also { ssdpSocket = null } }?.let { socket ->
+            // onStop closes this on the main thread, where Android refuses the send.
+            background.execute {
+                synchronized(announcementLock) { socket.use { sendByeBye(it) } }
+            }
+        }
         releaseMulticastLock()
     }
 
@@ -144,18 +153,23 @@ internal class DlnaMediaRendererServer(
     private fun startSsdpLoop(localIf: CastDialServer.LocalInterface) {
         ssdpJob = scope.launch(serverDispatcher) {
             val socket = try {
-                MulticastSocket(null).apply {
-                    reuseAddress = true
-                    bind(InetSocketAddress(SSDP_PORT))
-                    networkInterface = localIf.networkInterface
-                    joinGroup(InetSocketAddress(InetAddress.getByName(SSDP_ADDRESS), SSDP_PORT), localIf.networkInterface)
-                }
+                CastDialServer.openSsdpSocket(localIf.networkInterface)
             } catch (error: Exception) {
                 Log.w(TAG, "Could not join DLNA SSDP multicast", error)
                 return@launch
             }
-            ssdpSocket = socket
-            sendAlive(socket, localIf.hostAddress)
+            val owned = synchronized(ssdpLock) {
+                if (closed) return@synchronized false
+                ssdpSocket = socket
+                true
+            }
+            if (!owned) {
+                socket.close()
+                return@launch
+            }
+            synchronized(announcementLock) {
+                if (!closed) sendAlive(socket, localIf.hostAddress)
+            }
             val buf = ByteArray(2048)
             while (isActive && !closed && !socket.isClosed) {
                 val packet = DatagramPacket(buf, buf.size)
@@ -193,8 +207,7 @@ internal class DlnaMediaRendererServer(
         }
     }
 
-    private fun sendByeBye() {
-        val socket = ssdpSocket ?: return
+    private fun sendByeBye(socket: MulticastSocket) {
         val group = runCatching { InetAddress.getByName(SSDP_ADDRESS) }.getOrNull() ?: return
         for (nt in ADVERTISED_TYPES + "uuid:$deviceUuid") {
             val usn = if (nt.startsWith("uuid:")) nt else "uuid:$deviceUuid::$nt"
@@ -212,6 +225,10 @@ internal class DlnaMediaRendererServer(
                 val output = client.getOutputStream()
                 val request = readHttpRequest(client, input) ?: return
                 when {
+                    !CastDialServer.isAddressHost(request.host) -> {
+                        Log.w(TAG, "DLNA ${request.method} refused for host ${request.host}")
+                        writeResponse(output, 403, "Forbidden", "text/plain; charset=utf-8", "")
+                    }
                     request.method == "GET" && request.path == "/dlna/device.xml" -> {
                         writeResponse(output, 200, "OK", "text/xml; charset=utf-8", deviceXml(deviceUuid, friendlyName))
                     }
@@ -391,6 +408,7 @@ internal class DlnaMediaRendererServer(
         val soapAction: String,
         val sid: String,
         val body: String,
+        val host: String?,
     )
 
     internal companion object {
@@ -570,6 +588,7 @@ internal class DlnaMediaRendererServer(
             var contentLength = 0
             var soapAction = ""
             var sid = ""
+            var host: String? = null
             for (i in 1 until lines.size) {
                 val line = lines[i]
                 val colon = line.indexOf(':')
@@ -582,6 +601,10 @@ internal class DlnaMediaRendererServer(
                     }
                     name.equals("SOAPAction", ignoreCase = true) -> soapAction = value
                     name.equals("SID", ignoreCase = true) -> sid = value
+                    name.equals("Host", ignoreCase = true) -> {
+                        if (host != null) return null
+                        host = value
+                    }
                 }
             }
             if (contentLength !in 0..MAX_BODY_BYTES) return null
@@ -593,7 +616,7 @@ internal class DlnaMediaRendererServer(
                 if (n < 0) return null
                 readTotal += n
             }
-            return HttpRequest(method, path, soapAction, sid, String(bodyBytes, Charsets.UTF_8))
+            return HttpRequest(method, path, soapAction, sid, String(bodyBytes, Charsets.UTF_8), host)
         }
 
         private fun writeResponse(

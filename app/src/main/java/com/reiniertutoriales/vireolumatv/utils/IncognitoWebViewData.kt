@@ -1,6 +1,7 @@
 package com.reiniertutoriales.vireolumatv.utils
 
 import android.content.Context
+import android.util.Log
 import android.webkit.WebView
 import java.io.File
 import java.io.RandomAccessFile
@@ -38,11 +39,28 @@ internal class IncognitoWebViewSession {
     private fun openProfileLock(context: Context): RandomAccessFile =
         RandomAccessFile(File(context.filesDir, "incognito-webview.lock"), "rw")
 
-    fun clear(context: Context) {
+    // Chromium can still write after the last WebView is destroyed. Detach each directory
+    // before walking it. A failed deletion must be retried before the next profile opens.
+    fun clearOnExit(context: Context) {
+        for (directory in directories(context)) {
+            val pending = pendingDeletion(directory)
+            val target = if (directory.renameTo(pending)) pending else directory
+            if (target.exists() && !target.deleteRecursively()) {
+                Log.w("IncognitoWebView", "Private profile cleanup deferred until process exit")
+            }
+        }
+    }
+
+    private fun pendingDeletion(directory: File) = File(directory.parentFile, directory.name + ".deleting")
+
+    private fun directories(context: Context): List<File> {
         val root = requireNotNull(context.filesDir.parentFile)
-        val directories = listOf(File(root, "app_webview_incognito"),
+        return listOf(File(root, "app_webview_incognito"),
             File(context.cacheDir, "WebView_incognito"), File(context.cacheDir, "webview_incognito"))
-        for (directory in directories) {
+    }
+
+    fun clear(context: Context) {
+        for (directory in directories(context).flatMap { listOf(it, pendingDeletion(it)) }) {
             check(!directory.exists() || directory.deleteRecursively()) {
                 "Could not clear previous private WebView session"
             }
@@ -55,7 +73,7 @@ internal object IncognitoWebViewData {
     // Callers check Application.getProcessName(), which is API 28 as well.
     @androidx.annotation.RequiresApi(android.os.Build.VERSION_CODES.P)
     fun configure(context: Context) = session.configure(context, WebView::setDataDirectorySuffix)
-    fun clear(context: Context) = session.clear(context)
+    fun clearOnExit(context: Context) = session.clearOnExit(context)
     fun clearStale(context: Context) = session.clearStale(context)
 }
 

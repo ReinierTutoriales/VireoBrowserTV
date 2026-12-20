@@ -7,7 +7,6 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -57,6 +56,7 @@ open class BrowserWebView(context: Context, internal val engine: WebViewPageEngi
     internal val showsCertificateWarning: Boolean
         get() = certificateWarningLoaded && currentOriginalUrl?.toString() == ASSET_BASE
 
+    private val pageClient = BrowserWebViewClient(this)
     private val ui = Handler(Looper.getMainLooper())
     private val destroyed = AtomicBoolean(false)
     private val pendingBlockedAds = AtomicInteger(0)
@@ -70,7 +70,6 @@ open class BrowserWebView(context: Context, internal val engine: WebViewPageEngi
         // A long press opens the pointer menu instead of WebView's own selection.
         setOnLongClickListener { true }
         webChromeClient = chromeClient
-        val pageClient = BrowserWebViewClient(this)
         webViewClient = pageClient
         setDownloadListener { url, userAgent, contentDisposition, mimetype, contentLength ->
             pageClient.onTopLevelLoadEnded()
@@ -149,8 +148,10 @@ open class BrowserWebView(context: Context, internal val engine: WebViewPageEngi
 
     internal fun onDocumentFinished(url: String?) {
         adblockPage.onPageFinished(url)
-        // The static home page needs no media or link scripts; other pages get them.
-        if (!BridgePagePolicy.isPackagedHomePage(currentOriginalUrl)) evaluateJavascript(genericJsInjects(), null)
+        // The static home page and the certificate warning need no media or link scripts; other pages get them.
+        if (!BridgePagePolicy.isPackagedHomePage(currentOriginalUrl) && !showsCertificateWarning) {
+            evaluateJavascript(genericJsInjects(), null)
+        }
         youtubeAdblock.onPage(url)
     }
 
@@ -206,12 +207,13 @@ open class BrowserWebView(context: Context, internal val engine: WebViewPageEngi
     fun onBlockerToggled(adblockEnabled: Boolean) {
         youtubeAdblock.setEnabled(adblockEnabled)
         adblockPage.setEnabled(adblockEnabled)
-        // Malware and phishing protection does not depend on the ad blocking choice.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) settings.safeBrowsingEnabled = true
     }
+
+    internal fun dismissAuthPrompt() = pageClient.dismissAuthPrompt()
 
     override fun destroy() {
         chromeClient.cancelFileChooser()
+        pageClient.dismissAuthPrompt()
         engine.privileged.invalidateTransfers()
         destroyed.set(true)
         pendingBlockedAds.set(0)

@@ -6,6 +6,7 @@ import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -27,6 +28,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 import java.util.UUID
+import java.util.concurrent.Executor
 
 /**
  * Local DIAL (SSDP + HTTP) responder that advertises VireoLumaTV as a YouTube / YouTube Music
@@ -38,6 +40,8 @@ internal class CastDialServer(
     private val deviceUuid: String,
     private val friendlyName: String = "VireoLumaTV",
     private val hostInterfaceProvider: () -> LocalInterface? = ::findLocalInterface,
+    private val background: Executor = Dispatchers.IO.asExecutor(),
+    private val openSocket: (NetworkInterface) -> MulticastSocket = { openSsdpSocket(it) },
     /** Returns whether the launch succeeded (pairing code registered on the theme's session). */
     private val onDialLaunch: (DialLaunchRequest) -> Boolean,
 ) : Closeable {
@@ -58,12 +62,15 @@ internal class CastDialServer(
 
     private val serverDispatcher = Dispatchers.IO.limitedParallelism(4)
     private var serverSocket: ServerSocket? = null
+    /** Guards [ssdpSocket]: the SSDP loop opens it on IO while close() may already run. */
+    private val ssdpLock = Any()
+    // Only IO workers wait for announcements. onStop must never wait for a network send.
+    private val announcementLock = Any()
     private var ssdpSocket: MulticastSocket? = null
     private var multicastLock: WifiManager.MulticastLock? = null
     private var httpJob: Job? = null
     private var ssdpJob: Job? = null
     private var activeHost: String? = null
-    private var activeNetIf: NetworkInterface? = null
     @Volatile private var closed = false
 
     val httpPort: Int?
@@ -81,7 +88,6 @@ internal class CastDialServer(
         }
         serverSocket = http
         activeHost = localIf.hostAddress
-        activeNetIf = localIf.networkInterface
 
         acquireMulticastLock()
         startHttpAcceptLoop(http)
@@ -92,15 +98,18 @@ internal class CastDialServer(
     override fun close() {
         if (closed) return
         closed = true
-        sendByeBye()
         httpJob?.cancel()
         httpJob = null
         ssdpJob?.cancel()
         ssdpJob = null
         runCatching { serverSocket?.close() }
         serverSocket = null
-        runCatching { ssdpSocket?.close() }
-        ssdpSocket = null
+        synchronized(ssdpLock) { ssdpSocket.also { ssdpSocket = null } }?.let { socket ->
+            // onStop closes this on the main thread, where Android refuses the send.
+            background.execute {
+                synchronized(announcementLock) { socket.use { sendByeBye(it) } }
+            }
+        }
         releaseMulticastLock()
     }
 
@@ -141,18 +150,23 @@ internal class CastDialServer(
     private fun startSsdpLoop(localIf: LocalInterface) {
         ssdpJob = scope.launch(serverDispatcher) {
             val socket = try {
-                MulticastSocket(null).apply {
-                    reuseAddress = true
-                    bind(InetSocketAddress(SSDP_PORT))
-                    networkInterface = localIf.networkInterface
-                    joinGroup(InetSocketAddress(InetAddress.getByName(SSDP_ADDRESS), SSDP_PORT), localIf.networkInterface)
-                }
+                openSocket(localIf.networkInterface)
             } catch (error: Exception) {
                 Log.w(TAG, "Could not join SSDP multicast", error)
                 return@launch
             }
-            ssdpSocket = socket
-            sendAlive(socket, localIf.hostAddress)
+            val owned = synchronized(ssdpLock) {
+                if (closed) return@synchronized false
+                ssdpSocket = socket
+                true
+            }
+            if (!owned) {
+                socket.close()
+                return@launch
+            }
+            synchronized(announcementLock) {
+                if (!closed) sendAlive(socket, localIf.hostAddress)
+            }
             val buf = ByteArray(2048)
             while (isActive && !closed && !socket.isClosed) {
                 val packet = DatagramPacket(buf, buf.size)
@@ -189,8 +203,7 @@ internal class CastDialServer(
         }
     }
 
-    private fun sendByeBye() {
-        val socket = ssdpSocket ?: return
+    private fun sendByeBye(socket: MulticastSocket) {
         val group = runCatching { InetAddress.getByName(SSDP_ADDRESS) }.getOrNull() ?: return
         for (nt in serviceTypes(deviceUuid)) {
             val msg = buildSsdpNotify(nt = nt, usn = "uuid:$deviceUuid::$nt", location = "", nts = "ssdp:byebye")
@@ -212,6 +225,10 @@ internal class CastDialServer(
                 val path = request.path.replace(Regex("/{2,}"), "/").trimEnd('/').ifEmpty { "/" }
 
                 when {
+                    !isAddressHost(request.host) -> {
+                        Log.w(TAG, "DIAL ${request.method} refused for host ${request.host}")
+                        writeResponse(output, 403, "Forbidden", "text/plain", "")
+                    }
                     // A text/plain POST from any web page reaches us without a CORS preflight.
                     request.method != "GET" && !isAllowedOrigin(request.origin) -> {
                         Log.w(TAG, "DIAL ${request.method} refused for origin ${request.origin}")
@@ -265,6 +282,7 @@ internal class CastDialServer(
         val query: String,
         val body: String,
         val origin: String? = null,
+        val host: String? = null,
     )
 
     internal companion object {
@@ -287,6 +305,40 @@ internal class CastDialServer(
             val host = uri.host?.lowercase(Locale.ROOT) ?: return false
             return uri.scheme.equals("https", ignoreCase = true) &&
                 (host == "youtube.com" || host.endsWith(".youtube.com"))
+        }
+
+        /**
+         * Phones reach these servers at the address that SSDP gave them, and HTTP/1.0 clients may
+         * send no Host. A name means DNS rebinding: a web page whose domain now points at the TV.
+         */
+        internal fun isAddressHost(host: String?): Boolean {
+            if (host == null) return true
+            val uri = runCatching { java.net.URI("http://$host").parseServerAuthority() }.getOrNull()
+                ?: return false
+            if (uri.rawAuthority != host || uri.rawUserInfo != null || host.endsWith(':')) return false
+            if (uri.port != -1 && uri.port !in 1..65535) return false
+            val address = uri.host ?: return false
+            if (address.startsWith('[')) return '%' !in address
+            val parts = address.split('.')
+            return parts.size == 4 && parts.all { octet ->
+                octet.length in 1..3 && octet.all { it in '0'..'9' } && octet.toInt() <= 255
+            }
+        }
+
+        internal fun openSsdpSocket(
+            localInterface: NetworkInterface,
+            socket: MulticastSocket = MulticastSocket(null),
+        ): MulticastSocket {
+            try {
+                socket.reuseAddress = true
+                socket.bind(InetSocketAddress(SSDP_PORT))
+                socket.networkInterface = localInterface
+                socket.joinGroup(InetSocketAddress(InetAddress.getByName(SSDP_ADDRESS), SSDP_PORT), localInterface)
+                return socket
+            } catch (error: Exception) {
+                socket.close()
+                throw error
+            }
         }
 
         /** Search targets peer-dial answers and announces. */
@@ -446,6 +498,7 @@ internal class CastDialServer(
 
             var contentLength = 0
             var origin: String? = null
+            var host: String? = null
             for (i in 1 until lines.size) {
                 val line = lines[i]
                 val colon = line.indexOf(':')
@@ -455,6 +508,10 @@ internal class CastDialServer(
                     name.equals("Content-Length", ignoreCase = true) ->
                         contentLength = line.substring(colon + 1).trim().toIntOrNull() ?: return null
                     name.equals("Origin", ignoreCase = true) -> origin = line.substring(colon + 1).trim()
+                    name.equals("Host", ignoreCase = true) -> {
+                        if (host != null) return null
+                        host = line.substring(colon + 1).trim()
+                    }
                 }
             }
             if (contentLength !in 0..MAX_BODY_BYTES) return null
@@ -466,7 +523,7 @@ internal class CastDialServer(
                 if (n < 0) return null
                 readTotal += n
             }
-            return HttpRequest(method, path, query, String(bodyBytes, Charsets.UTF_8), origin)
+            return HttpRequest(method, path, query, String(bodyBytes, Charsets.UTF_8), origin, host)
         }
 
         private fun writeResponse(
