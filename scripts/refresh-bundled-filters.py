@@ -29,9 +29,19 @@ def verify(directory=OUT):
     manifest = json.loads((directory / 'manifest.json').read_text())
     assert manifest['version'] == 1 and len(manifest['lists']) == 7
     assert [(x['cache'], x['url'], x['ubo']) for x in manifest['lists']] == SOURCES
+    referenced = set()
+    for entry in manifest['lists']:
+        url = entry['url']
+        assert manifest['files'][entry['file']]['url'] == url, url
+        referenced.add(entry['file'])
+        assert entry['ubo'] or not entry['includes'], url
+        for child, name in entry['includes'].items():
+            assert manifest['files'][name]['url'] == url.rsplit('/', 1)[0] + '/' + child, child
+            referenced.add(name)
+    assert referenced == set(manifest['files']), 'Unreferenced filter data'
     size = 0
     for name, info in manifest['files'].items():
-        assert re.fullmatch(r'[a-z0-9-]+\.filterdata', name), name
+        assert name == digest(info["url"].encode())[:24] + ".filterdata", name
         with gzip.open(directory / name, 'rb') as source:
             data = source.read(LIMIT + 1)
         assert len(data) == info['bytes'] <= LIMIT and digest(data) == info['sha256'], name
@@ -72,16 +82,15 @@ def refresh_to(directory):
             assert any(line.startswith('! Title: uBlock') for line in main.splitlines()[:8]), url
         else:
             assert main.startswith('[Adblock Plus') and len(main.splitlines()) >= 100, url
-        includes, visited = {}, set()
+        includes = {}
 
         def expand(text, depth):
             if depth >= 3:
                 return
             for child in re.findall(r'^!#include\s+([^\r\n]+)', text, re.M):
                 child = child.strip()
-                if not child or '://' in child or child.startswith('/') or '..' in child or child in visited:
+                if not child or '://' in child or child.startswith('/') or '..' in child or child in includes:
                     continue
-                visited.add(child)
                 child_name, _, child_text = fetch(url.rsplit('/', 1)[0] + '/' + child)
                 includes[child] = child_name
                 expand(child_text, depth + 1)
@@ -92,9 +101,6 @@ def refresh_to(directory):
                 'license': 'GPL-3.0 (filter data only; retain upstream source headers)',
                 'lists': lists, 'files': files}
     (directory / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
-    for path in directory.glob('*.filterdata'):
-        if path.name not in files:
-            path.unlink()
     verify(directory)
 
 
