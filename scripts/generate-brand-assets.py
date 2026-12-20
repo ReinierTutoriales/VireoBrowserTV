@@ -20,11 +20,10 @@ def generate():
               "values/brand.xml": ('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n'
                   '    <color name="brand_background">#000000</color>\n'
                   '    <color name="brand_foreground">#80DEEA</color>\n'
-                  '    <color name="brand_accent">#00696F</color>\n'
                   '    <color name="brand_on_primary">#00363A</color>\n'
                   '    <color name="brand_container">#004F55</color>\n'
                   '    <color name="brand_on_container">#B2EBF2</color>\n'
-                  '    <color name="brand_wordmark">#FFFFFF</color>\n</resources>\n')}
+                  '</resources>\n')}
     margin = "12.962963%"
     result["drawable/brand_icon_foreground.xml"] = (
         f'<?xml version="1.0" encoding="utf-8"?>\n'
@@ -34,7 +33,8 @@ def generate():
     result["mipmap-anydpi-v26/ic_launcher.xml"] = (
         f'<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="{ANDROID}">\n'
         '    <background android:drawable="@color/brand_background"/>\n'
-        '    <foreground android:drawable="@drawable/brand_icon_foreground"/>\n</adaptive-icon>\n')
+        '    <foreground android:drawable="@drawable/brand_icon_foreground"/>\n'
+        '    <monochrome android:drawable="@drawable/brand_icon_foreground"/>\n</adaptive-icon>\n')
     return {ROOT / "app/src/main/res" / path: text for path, text in result.items()}
 
 
