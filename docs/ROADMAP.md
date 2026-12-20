@@ -60,7 +60,7 @@ están integradas y `core-ktx` es un artefacto vacío de compatibilidad
 
 | Grupo | Versiones fijadas y contrastadas | Fuente |
 | --- | --- | --- |
-| AndroidX | Activity (activity-compose) 1.13.0; Core 1.19.1; WebKit 1.18.0; Lifecycle 2.11.1; Room3 3.0.3; SQLite 2.7.1. AppCompat, Fragment y RecyclerView retirados (8 nov.) | [AndroidX](https://developer.android.com/jetpack/androidx/versions) |
+| AndroidX | Activity (activity-compose) 1.13.1; Core 1.19.1; WebKit 1.18.0; Lifecycle 2.11.1; Room3 3.0.3; SQLite 2.7.1. AppCompat, Fragment y RecyclerView retirados (8 nov.) | [AndroidX](https://developer.android.com/jetpack/androidx/versions) |
 | Compose para TV | Compose BOM 2026.11.01 (ui, foundation); TV Material 1.1.0 | [Compose](https://developer.android.com/develop/ui/compose/bom), [Compose for TV](https://developer.android.com/jetpack/androidx/releases/tv) |
 | Perfiles y métricas | ProfileInstaller 1.4.1; Metrics 1.0.0; Benchmark 1.5.0 | [AndroidX](https://developer.android.com/jetpack/androidx/versions) |
 | Kotlin | Kotlin 2.5.0; Coroutines 1.11.0; KSP 2.3.14 | [Kotlin](https://kotlinlang.org/docs/releases.html), [Coroutines](https://github.com/Kotlin/kotlinx.coroutines/releases), [KSP](https://github.com/google/ksp/releases) |
