@@ -272,7 +272,11 @@ tasks.withType<Test>().configureEach {
     dependsOn(buildRustAdblockHost)
     val hostLib = buildRustAdblockHost.flatMap { it.outputDir.file("libvireoadblock.so") }
     inputs.files(hostLib)
-    doFirst { systemProperty("vireo.adblock.hostLib", hostLib.get().asFile.absolutePath) }
+    // Only the test JVM searches the host build directory for the JNI library.
+    doFirst {
+        val hostDir = hostLib.get().asFile.parent
+        systemProperty("java.library.path", hostDir + File.pathSeparator + System.getProperty("java.library.path"))
+    }
     // AdblockListDownloader accepts plain-HTTP loopback test servers only with this property.
     systemProperty("vireo.test.loopbackFilters", "true")
 }

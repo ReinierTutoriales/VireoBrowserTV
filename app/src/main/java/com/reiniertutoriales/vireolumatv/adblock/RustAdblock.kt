@@ -6,13 +6,9 @@ import android.util.Log
 internal object RustAdblock {
     private const val TAG = "RustAdblock"
 
-    /** JVM unit tests point this property at a host build of the same library. */
-    private const val HOST_LIBRARY_PROPERTY = "vireo.adblock.hostLib"
-
     val isAvailable: Boolean by lazy {
         try {
-            val hostLibrary = System.getProperty(HOST_LIBRARY_PROPERTY)
-            if (hostLibrary.isNullOrEmpty()) System.loadLibrary("vireoadblock") else System.load(hostLibrary)
+            System.loadLibrary("vireoadblock")
             true
         } catch (e: Throwable) {
             Log.e(TAG, "Native adblock engine unavailable", e)
