@@ -91,6 +91,43 @@ class MainSettingsFocusTest {
         return visited
     }
 
+    @Test fun sectionShortcutsFocusControlsWithoutActivatingThem() {
+        show()
+        val enabled = blocker.config.adBlockEnabled
+        for ((section, target) in listOf(
+            "Advanced" to "etAdBlockerListUrl", "Protection" to "llAdblock",
+            "Remote" to "llNavigateWithJoystickAxes", "Display" to "spAppLanguage", "Browsing" to "spEngine",
+        )) {
+            val link = "section_$section"
+            compose.onNodeWithTag(link).requestFocus()
+            compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionCenter) }
+            compose.waitForIdle()
+            assertEquals(target, focusedTag())
+            compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionLeft) }
+            assertEquals(link, focusedTag())
+            compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionRight) }
+            assertEquals(target, focusedTag())
+        }
+        assertEquals(enabled, blocker.config.adBlockEnabled)
+    }
+
+    @Config(qualifiers = "ldrtl-w960dp-h540dp-mdpi")
+    @Test fun rtlSectionNavigationFollowsTheVisualOrder() {
+        show(LayoutDirection.Rtl)
+        compose.onNodeWithTag("section_Protection").requestFocus()
+        compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionLeft) }
+        assertEquals("llAdblock", focusedTag())
+        compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionRight) }
+        assertEquals("section_Protection", focusedTag())
+    }
+
+    @Config(qualifiers = "w360dp-h540dp-mdpi")
+    @Test fun narrowSettingsKeepOneColumnAndReachTheSlider() {
+        show()
+        compose.onNodeWithTag("section_Remote").assertDoesNotExist()
+        assertEquals("sbCursorMaxSpeed", walk("llNavigateWithJoystickAxes", Key.DirectionDown, 1).last())
+    }
+
     @Test fun downAndUpVisitEveryControlOnceInSectionOrder() {
         blocker.config.adBlockEnabled = true
         show()
