@@ -28,7 +28,6 @@ class BrandResourcesTest {
         assertEquals(48, icon.intrinsicWidth)
         assertEquals(48, icon.intrinsicHeight)
         val banner = app.getDrawable(R.mipmap.tv_banner)!!
-        assertTrue(banner is VectorDrawable)
         assertEquals(160, banner.intrinsicWidth)
         assertEquals(90, banner.intrinsicHeight)
     }

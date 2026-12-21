@@ -14,7 +14,7 @@ import java.util.Arrays;
 import java.util.HexFormat;
 import javax.imageio.ImageIO;
 
-/** Generate the rounded artwork for About. */
+/** Verify the approved About artwork and export the TV banner. */
 class BrandImages {
     static Path root;
     static boolean check;
@@ -34,18 +34,25 @@ class BrandImages {
         try (var stream = Files.newInputStream(root.resolve("assets/brand/emblem.properties"))) {
             emblem.load(stream);
         }
-        emit("drawable-xxxhdpi/brand_lockup.png", render(letters, emblem));
+        emit("drawable-xxxhdpi/brand_lockup.png", render(letters, emblem, 1280, 548, 1, false));
+        emit("mipmap-xxxhdpi/tv_banner.png", render(letters, emblem, 640, 360, 0.45, true));
         System.out.println(check ? "Brand assets verified." : "Brand assets generated.");
     }
 
-    static BufferedImage render(BufferedImage letters, Properties emblem) {
-        BufferedImage output = new BufferedImage(1280, 548, BufferedImage.TYPE_INT_ARGB);
+    static BufferedImage render(BufferedImage letters, Properties emblem, int width, int height, double scale, boolean launcher) {
+        BufferedImage output = new BufferedImage(width, height,
+            launcher ? BufferedImage.TYPE_INT_RGB : BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = output.createGraphics();
         try {
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+            // VireoFlux reference coordinates, centered on the 16:9 canvas for TV.
+            g.translate(width / 2.0, height / 2.0);
+            g.scale(scale, scale);
+            g.translate(-640, -274);
             g.setColor(Color.BLACK);
-            g.fill(new RoundRectangle2D.Double(4, 5, 1272, 538, 380, 380));
+            // The launcher masks the full black RGB canvas. Only About needs a rounded plate.
+            if (!launcher) g.fill(new RoundRectangle2D.Double(4, 5, 1272, 538, 380, 380));
             var text = java.awt.geom.AffineTransform.getTranslateInstance(489, 104);
             text.scale(1.25, 1.25);
             g.drawImage(letters, text, null);

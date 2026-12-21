@@ -595,7 +595,7 @@ app/src/main/res/drawable/brand_symbol.xml	REGENERADO
 app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml	REGENERADO
 app/src/main/res/mipmap-anydpi-v26/tv_banner.xml	ELIMINADO
 app/src/main/res/mipmap-anydpi/ic_launcher.xml	REGENERADO
-app/src/main/res/mipmap-anydpi/tv_banner.xml	REGENERADO
+app/src/main/res/mipmap-anydpi/tv_banner.xml	ELIMINADO
 app/src/main/res/values/brand.xml	REGENERADO
 assets/brand/README.md	PROPIO
 assets/brand/approved-source.png	PROPIO
@@ -631,6 +631,6 @@ app/src/main/res/drawable-xxxhdpi/brand_logo.png	ELIMINADO
 app/src/main/res/drawable-xxxhdpi/brand_symbol.png	ELIMINADO
 app/src/main/res/drawable-xxxhdpi/brand_banner_pixels.png	ELIMINADO
 app/src/main/res/drawable-xxxhdpi/brand_lockup.png	REGENERADO
-app/src/main/res/mipmap-xxxhdpi/tv_banner.png	ELIMINADO
+app/src/main/res/mipmap-xxxhdpi/tv_banner.png	REGENERADO
 assets/brand/emblem.properties	MODIFICADO
 app/src/test/resources/adblock/0.13.9.dat	REGENERADO
