@@ -23,17 +23,21 @@ def generate():
     points = list(map(int, properties["points"].split(",")))
     mark = "M" + "L".join(f"{x},{y}" for x, y in zip(points[::2], points[1::2])) + "Z"
 
-    def vector(size, viewport, offset):
+    def vector(size, diameter, background=""):
+        scale = diameter / (2 * outer)
+        offset = size / 2 - c * scale
         return (f'<vector xmlns:android="{ANDROID}" android:width="{size}dp" '
-                f'android:height="{size}dp" android:viewportWidth="{viewport}" '
-                f'android:viewportHeight="{viewport}">\n'
-                f'    <group android:translateX="{offset}" android:translateY="{offset}">\n'
+                f'android:height="{size}dp" android:viewportWidth="{size}" '
+                f'android:viewportHeight="{size}">\n{background}'
+                f'    <group android:translateX="{offset:.8f}" android:translateY="{offset:.8f}" '
+                f'android:scaleX="{scale:.8f}" android:scaleY="{scale:.8f}">\n'
                 + "".join(f'        <path android:fillColor="#{properties["color"]}" '
                           f'android:pathData="{path}"/>\n' for path in (ring, mark))
                 + '    </group>\n</vector>\n')
 
-    result = {"drawable/brand_logo.xml": vector(80, 640, 64),
-              "drawable/brand_symbol.xml": vector(26, 512, 0),
+    result = {"drawable/brand_logo.xml": vector(48, 36,
+                  '    <path android:fillColor="#000000" android:pathData="M2,24a22,22 0 1,0 44,0a22,22 0 1,0 -44,0Z"/>\n'),
+              "drawable/brand_symbol.xml": vector(26, 26 * outer / c),
               "mipmap-anydpi/ic_launcher.xml":
                   f'<inset xmlns:android="{ANDROID}" android:drawable="@drawable/brand_logo"/>\n',
               "values/brand.xml": ('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n'
@@ -43,10 +47,8 @@ def generate():
                   '    <color name="brand_container">#004F55</color>\n'
                   '    <color name="brand_on_container">#B2EBF2</color>\n'
                   '</resources>\n')}
-    result["drawable/brand_icon_foreground.xml"] = (
-        f'<inset xmlns:android="{ANDROID}" android:drawable="@drawable/brand_logo" '
-        'android:insetLeft="12.962963%" android:insetTop="12.962963%" '
-        'android:insetRight="12.962963%" android:insetBottom="12.962963%"/>\n')
+    # 65 dp diameter on a 108 dp adaptive layer.
+    result["drawable/brand_icon_foreground.xml"] = vector(108, 65)
     result["mipmap-anydpi-v26/ic_launcher.xml"] = (
         f'<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="{ANDROID}">\n'
         '    <background android:drawable="@color/brand_background"/>\n'

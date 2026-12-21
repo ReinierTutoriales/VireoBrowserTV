@@ -7,8 +7,7 @@ trademark clearance.
 
 The original wordmark source remains in `assets/brand/approved-source.png`.
 The owner approved the circular emblem from VireoFlux and the rounded composite
-in `app/src/main/res/drawable-xxxhdpi/brand_lockup.png`. About uses this PNG
-directly and the TV banner is generated from it. The launcher and home favicon
+in `app/src/main/res/drawable-xxxhdpi/brand_lockup.png`. About and the TV banner are rendered independently from the same emblem and original lettering. The launcher and home favicon
 use Android vectors derived from the shared emblem. See `assets/brand/README.md`.
 
 Promotional screenshots must be captured from an actual released build. Historical

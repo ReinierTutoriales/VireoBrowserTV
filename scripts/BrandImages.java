@@ -1,6 +1,11 @@
+import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
-import java.awt.geom.AffineTransform;
+import java.awt.geom.Area;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.Path2D;
+import java.awt.geom.RoundRectangle2D;
+import java.util.Properties;
 import java.awt.image.BufferedImage;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -17,31 +22,56 @@ class BrandImages {
     public static void main(String[] args) throws Exception {
         root = Path.of(args[0]);
         check = args.length > 1 && args[1].equals("--check");
-        Path artwork = root.resolve("app/src/main/res/drawable-xxxhdpi/brand_lockup.png");
+        Path artwork = root.resolve("assets/brand/approved-source.png");
         byte[] bytes = Files.readAllBytes(artwork);
         byte[] digest = MessageDigest.getInstance("SHA-256").digest(bytes);
-        if (!HexFormat.of().formatHex(digest).equals("3daaad5be97b866efd44fd453d80f54ac726736cb7d074989b37cac1cddada30"))
-            throw new IllegalStateException("The About logo differs from the approved 1280 x 548 artwork");
-        BufferedImage lockup = ImageIO.read(new java.io.ByteArrayInputStream(bytes));
-        // Keep the approved rounded silhouette visible inside the 16:9 canvas.
-        emit("mipmap-xxxhdpi/tv_banner.png", fit(lockup, 640, 360, 576.0 * 548 / 1280));
-        System.out.println(check ? "Approved About artwork and TV banner verified." : "Lossless PNG resources generated.");
+        if (!HexFormat.of().formatHex(digest).equals("7f7a4166828ad1d1c32cc252e2424817dd87b5be14831167cdb185d04c804772"))
+            throw new IllegalStateException("Review the wordmark bounds before changing the source");
+        BufferedImage source = ImageIO.read(new java.io.ByteArrayInputStream(bytes));
+        // The first letter starts at x=340. Keep the original type and caption together.
+        BufferedImage letters = source.getSubimage(340, 120, 580, 272);
+        Properties emblem = new Properties();
+        try (var stream = Files.newInputStream(root.resolve("assets/brand/emblem.properties"))) {
+            emblem.load(stream);
+        }
+        emit("drawable-xxxhdpi/brand_lockup.png", render(letters, emblem, 1280, 548, 1));
+        emit("mipmap-xxxhdpi/tv_banner.png", render(letters, emblem, 640, 360, 0.45));
+        System.out.println(check ? "Brand assets verified." : "Brand assets generated.");
     }
 
-    static BufferedImage fit(BufferedImage input, int width, int height, double contentHeight) {
-        if (contentHeight > height || input.getWidth() * contentHeight / input.getHeight() > width)
-            throw new IllegalArgumentException("Artwork exceeds canvas");
+    static BufferedImage render(BufferedImage letters, Properties emblem, int width, int height, double scale) {
         BufferedImage output = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D graphics = output.createGraphics();
+        Graphics2D g = output.createGraphics();
         try {
-            graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-            graphics.setRenderingHint(RenderingHints.KEY_ALPHA_INTERPOLATION, RenderingHints.VALUE_ALPHA_INTERPOLATION_QUALITY);
-            double scale = contentHeight / input.getHeight();
-            AffineTransform transform = AffineTransform.getTranslateInstance(
-                (width - input.getWidth() * scale) / 2, (height - contentHeight) / 2);
-            transform.scale(scale, scale);
-            graphics.drawImage(input, transform, null);
-        } finally { graphics.dispose(); }
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+            // VireoFlux reference coordinates, centered on the 16:9 canvas for TV.
+            g.translate(width / 2.0, height / 2.0);
+            g.scale(scale, scale);
+            g.translate(-640, -274);
+            g.setColor(Color.BLACK);
+            g.fill(new RoundRectangle2D.Double(4, 5, 1272, 538, 380, 380));
+            var text = java.awt.geom.AffineTransform.getTranslateInstance(489, 104);
+            text.scale(1.25, 1.25);
+            g.drawImage(letters, text, null);
+            double radius = Double.parseDouble(emblem.getProperty("outer"));
+            double inner = Double.parseDouble(emblem.getProperty("inner"));
+            double center = Double.parseDouble(emblem.getProperty("center"));
+            g.translate(268, 274);
+            g.scale(195 / radius, 195 / radius);
+            g.setColor(Color.decode("#" + emblem.getProperty("color")));
+            Area ring = new Area(new Ellipse2D.Double(-radius, -radius, radius * 2, radius * 2));
+            ring.subtract(new Area(new Ellipse2D.Double(-inner, -inner, inner * 2, inner * 2)));
+            g.fill(ring);
+            g.translate(-center, -center);
+            String[] points = emblem.getProperty("points").split(",");
+            Path2D mark = new Path2D.Double();
+            mark.moveTo(Double.parseDouble(points[0]), Double.parseDouble(points[1]));
+            for (int i = 2; i < points.length; i += 2)
+                mark.lineTo(Double.parseDouble(points[i]), Double.parseDouble(points[i + 1]));
+            mark.closePath();
+            g.fill(mark);
+        } finally { g.dispose(); }
         return output;
     }
 

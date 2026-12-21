@@ -25,8 +25,8 @@ class BrandResourcesTest {
     @Test fun legacyTvLaunchersKeepTheirRequiredLogicalSizes() {
         val app = RuntimeEnvironment.getApplication()
         val icon = app.getDrawable(R.mipmap.ic_launcher)!!
-        assertEquals(80, icon.intrinsicWidth)
-        assertEquals(80, icon.intrinsicHeight)
+        assertEquals(48, icon.intrinsicWidth)
+        assertEquals(48, icon.intrinsicHeight)
         val banner = app.getDrawable(R.mipmap.tv_banner)!!
         assertEquals(160, banner.intrinsicWidth)
         assertEquals(90, banner.intrinsicHeight)
@@ -81,6 +81,18 @@ class BrandResourcesTest {
                 val pixels = IntArray(width * height)
                 bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
                 assertTrue("Visible mark in $name", pixels.count { (it shr 8 and 255) > 100 && (it and 255) > 100 && (it shr 16 and 255) < 40 } > width * height / 100)
+                if (name == "banner" || name == "about") {
+                    // Measure the ring along its horizontal diameter, before the wordmark.
+                    val scan = if (name == "banner") 0 until 246 else 0 until 480
+                    val ring = scan.filter { x ->
+                        val pixel = bitmap.getPixel(x, height / 2)
+                        (pixel shr 8 and 255) > 128 && (pixel shr 16 and 255) < 40
+                    }
+                    val left = if (name == "banner") 65 else 73
+                    val diameter = if (name == "banner") 176 else 390
+                    assertEquals("$name ring position", left.toDouble(), ring.first().toDouble(), 3.0)
+                    assertEquals("$name ring diameter", diameter.toDouble(), (ring.last() - ring.first() + 1).toDouble(), 4.0)
+                }
                 if (drawable is AdaptiveIconDrawable) {
                     assertTrue("Adaptive backdrop", pixels.count { it == background } > width * height / 100)
                 } else if (name == "banner") {
