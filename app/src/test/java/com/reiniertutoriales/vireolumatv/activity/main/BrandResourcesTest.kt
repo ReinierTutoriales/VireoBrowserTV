@@ -4,7 +4,9 @@ import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.VectorDrawable
 import android.os.Build
 import com.reiniertutoriales.vireolumatv.R
@@ -71,6 +73,10 @@ class BrandResourcesTest {
         val app = RuntimeEnvironment.getApplication()
         val icon = app.getDrawable(R.mipmap.ic_launcher)!!
         val banner = app.getDrawable(R.mipmap.tv_banner)!!
+        // Preserve the full wordmark when a launcher draws above the mdpi intrinsic size.
+        val art = (banner as LayerDrawable).getDrawable(0) as BitmapDrawable
+        assertEquals(640, art.bitmap.width)
+        assertEquals(360, art.bitmap.height)
         assertTrue(icon is AdaptiveIconDrawable)
         val background = app.getColor(R.color.brand_background)
         fun render(name: String, drawable: Drawable, width: Int, height: Int) {

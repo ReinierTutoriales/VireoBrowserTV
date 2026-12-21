@@ -48,7 +48,7 @@ class BrandImages {
         }
         if (!bounds.equals(new java.awt.Rectangle(65, 91, 516, 178)))
             throw new IllegalStateException("Unexpected TV artwork bounds: " + bounds);
-        emit("mipmap-xxxhdpi/tv_banner.png", banner);
+        emit("drawable-nodpi/tv_banner_art.png", banner);
         System.out.println(check ? "Brand assets verified." : "Brand assets generated.");
     }
 

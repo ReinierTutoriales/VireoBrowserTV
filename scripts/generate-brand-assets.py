@@ -38,6 +38,10 @@ def generate():
     result = {"drawable/brand_logo.xml": vector(48, 36,
                   '    <path android:fillColor="#000000" android:pathData="M2,24a22,22 0 1,0 44,0a22,22 0 1,0 -44,0Z"/>\n'),
               "drawable/brand_symbol.xml": vector(26, 26 * outer / c),
+              "mipmap-anydpi/tv_banner.xml":
+                  f'<layer-list xmlns:android="{ANDROID}">\n'
+                  '    <item android:width="160dp" android:height="90dp" android:gravity="fill"\n'
+                  '        android:drawable="@drawable/tv_banner_art"/>\n</layer-list>\n',
               "mipmap-anydpi/ic_launcher.xml":
                   f'<inset xmlns:android="{ANDROID}" android:drawable="@drawable/brand_logo"/>\n',
               "values/brand.xml": ('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n'
