@@ -1,3 +1,10 @@
+# VireoLumaTV 3.1.11
+
+- Marca: el banner de Android TV iguala el tamaño visible de VireoFlux y conserva las tres líneas originales sobre un fondo opaco completo.
+- Ajustes: la pestaña General permite saltar a Navegación, Protección, Vídeo, Mando y Avanzado. En pantallas anchas un índice lateral se maneja con OK y las flechas; en pantallas pequeñas y con texto grande se conserva una columna. Los controles compactos del puntero muestran el valor bajo el título.
+
+Compatible con Android 7.0 o superior. El modo incógnito requiere Android 9 o superior.
+
 # VireoLumaTV 3.1.10
 
 - Marca: el logotipo, el banner de Android TV y los iconos del lanzador usan el emblema vectorial con las proporciones aprobadas. El banner conserva las esquinas transparentes.
