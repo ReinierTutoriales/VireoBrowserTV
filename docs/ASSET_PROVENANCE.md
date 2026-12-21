@@ -5,11 +5,10 @@ with ChatGPT, without reference images. The original generation record has not
 been inspected here; this declaration does not establish exclusive rights or
 trademark clearance.
 
-The current owner-supplied ring-and-V reference is `assets/brand/approved-source.png`.
-Its original pixels are retained; the resource generator exports proportional PNGs
-for the launcher, TV banner, About and home favicon. The earlier bird artwork and
-traced flat-color SVG are retired. Retain the original outputs and applicable
-service terms with the artwork records.
+The original wordmark source remains in `assets/brand/approved-source.png`.
+The owner approved the circular emblem from VireoFlux and the rounded composite
+in `app/src/main/res/drawable-xxxhdpi/brand_lockup.png`. About and the TV banner are rendered independently from the same emblem and original lettering. The launcher and home favicon
+use Android vectors derived from the shared emblem. See `assets/brand/README.md`.
 
 Promotional screenshots must be captured from an actual released build. Historical
 screenshots removed from the current tree remain recoverable from Git and backups.

@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.VectorDrawable
 import android.os.Build
 import com.reiniertutoriales.vireolumatv.R
 import org.junit.Assert.assertEquals
@@ -24,8 +25,8 @@ class BrandResourcesTest {
     @Test fun legacyTvLaunchersKeepTheirRequiredLogicalSizes() {
         val app = RuntimeEnvironment.getApplication()
         val icon = app.getDrawable(R.mipmap.ic_launcher)!!
-        assertEquals(80, icon.intrinsicWidth)
-        assertEquals(80, icon.intrinsicHeight)
+        assertEquals(48, icon.intrinsicWidth)
+        assertEquals(48, icon.intrinsicHeight)
         val banner = app.getDrawable(R.mipmap.tv_banner)!!
         assertEquals(160, banner.intrinsicWidth)
         assertEquals(90, banner.intrinsicHeight)
@@ -34,9 +35,11 @@ class BrandResourcesTest {
     @Test fun inAppArtworkCoversItsComposeBoundsAtMdpi() {
         val app = RuntimeEnvironment.getApplication()
         val mark = app.getDrawable(R.drawable.brand_lockup)!!
-        assertEquals(240, mark.intrinsicWidth)
-        assertEquals(103, mark.intrinsicHeight)
+        assertEquals(320, mark.intrinsicWidth)
+        assertEquals(137, mark.intrinsicHeight)
         val symbol = app.getDrawable(R.drawable.brand_symbol)!!
+        assertTrue(symbol is VectorDrawable)
+        assertTrue(app.getDrawable(R.drawable.brand_logo) is VectorDrawable)
         assertEquals(26, symbol.intrinsicWidth)
         assertEquals(26, symbol.intrinsicHeight)
     }
@@ -78,14 +81,30 @@ class BrandResourcesTest {
                 val pixels = IntArray(width * height)
                 bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
                 assertTrue("Visible mark in $name", pixels.count { (it shr 8 and 255) > 100 && (it and 255) > 100 && (it shr 16 and 255) < 40 } > width * height / 100)
+                if (name == "banner" || name == "about") {
+                    // Measure the ring along its horizontal diameter, before the wordmark.
+                    val scan = if (name == "banner") 0 until 246 else 0 until 480
+                    val ring = scan.filter { x ->
+                        val pixel = bitmap.getPixel(x, height / 2)
+                        (pixel shr 8 and 255) > 128 && (pixel shr 16 and 255) < 40
+                    }
+                    val left = if (name == "banner") 65 else 73
+                    val diameter = if (name == "banner") 176 else 390
+                    assertEquals("$name ring position", left.toDouble(), ring.first().toDouble(), 3.0)
+                    assertEquals("$name ring diameter", diameter.toDouble(), (ring.last() - ring.first() + 1).toDouble(), 4.0)
+                }
                 if (drawable is AdaptiveIconDrawable) {
                     assertTrue("Adaptive backdrop", pixels.count { it == background } > width * height / 100)
                 } else if (name == "banner") {
-                    for (x in listOf(0, width - 1)) {
-                        for (y in listOf(0, height - 1)) {
-                            assertEquals("Opaque black corner in $name", background, bitmap.getPixel(x, y))
+                    // Probe inside the artwork rectangle, where a square crop would be opaque.
+                    for (x in listOf(48, width - 49)) {
+                        for (y in listOf(72, height - 73)) {
+                            assertTrue("Rounded banner corner", (bitmap.getPixel(x, y) ushr 24) < 8)
                         }
+                        assertEquals("Solid banner side", 255, bitmap.getPixel(x, height / 2) ushr 24)
                     }
+                    assertEquals("Transparent upper margin", 0, bitmap.getPixel(width / 2, 20) ushr 24)
+                    assertEquals("Solid upper edge", 255, bitmap.getPixel(width / 2, 72) ushr 24)
                 } else {
                     for (x in listOf(width / 80, width - width / 80 - 1)) {
                         for (y in listOf(height / 40, height - height / 40 - 1)) {
@@ -102,6 +121,6 @@ class BrandResourcesTest {
         render("banner", banner, 640, 360)
         render("favicon", app.getDrawable(R.drawable.brand_symbol)!!, 104, 104)
         render("internal", app.getDrawable(R.drawable.brand_logo)!!, 320, 320)
-        render("about", app.getDrawable(R.drawable.brand_lockup)!!, 960, 413)
+        render("about", app.getDrawable(R.drawable.brand_lockup)!!, 1280, 548)
     }
 }

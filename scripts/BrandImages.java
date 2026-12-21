@@ -1,7 +1,11 @@
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
-import java.awt.geom.AffineTransform;
+import java.awt.geom.Area;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.Path2D;
+import java.awt.geom.RoundRectangle2D;
+import java.util.Properties;
 import java.awt.image.BufferedImage;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -10,7 +14,7 @@ import java.util.Arrays;
 import java.util.HexFormat;
 import javax.imageio.ImageIO;
 
-/** Build-time exports from the approved pixels; no tracing, palette reduction or runtime library. */
+/** Verify the approved About artwork and export the TV banner. */
 class BrandImages {
     static Path root;
     static boolean check;
@@ -18,55 +22,56 @@ class BrandImages {
     public static void main(String[] args) throws Exception {
         root = Path.of(args[0]);
         check = args.length > 1 && args[1].equals("--check");
-        byte[] bytes = Files.readAllBytes(root.resolve("assets/brand/approved-source.png"));
-        String hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
-        if (!hash.equals("7f7a4166828ad1d1c32cc252e2424817dd87b5be14831167cdb185d04c804772"))
-            throw new IllegalStateException("Review the approved artwork and emblem bounds before regenerating.");
+        Path artwork = root.resolve("assets/brand/approved-source.png");
+        byte[] bytes = Files.readAllBytes(artwork);
+        byte[] digest = MessageDigest.getInstance("SHA-256").digest(bytes);
+        if (!HexFormat.of().formatHex(digest).equals("7f7a4166828ad1d1c32cc252e2424817dd87b5be14831167cdb185d04c804772"))
+            throw new IllegalStateException("Review the wordmark bounds before changing the source");
         BufferedImage source = ImageIO.read(new java.io.ByteArrayInputStream(bytes));
-        if (source.getWidth() != 1024 || source.getHeight() != 441)
-            throw new IllegalStateException("Unexpected artwork dimensions");
-        // This region contains the complete ring and V, before the first wordmark letter at x=340.
-        BufferedImage emblem = source.getSubimage(82, 81, 256, 280);
-        BufferedImage transparent = new BufferedImage(256, 280, BufferedImage.TYPE_INT_ARGB);
-        for (int y = 0; y < 280; y++) for (int x = 0; x < 256; x++) {
-            int rgb = emblem.getRGB(x, y);
-            int r = rgb >> 16 & 255, g = rgb >> 8 & 255, b = rgb & 255;
-            int peak = Math.max(r, Math.max(g, b));
-            // Fade the faint rectangular glow out of the crop. Keep the dark teal gradient opaque.
-            if (peak <= 32) continue;
-            int a = Math.min(255, Math.max(peak, (peak - 32) * 4));
-            // Remove the black matte; compositing on black retains the original channel values.
-            transparent.setRGB(x, y, (a << 24)
-                | ((r * 255 + a / 2) / a << 16)
-                | ((g * 255 + a / 2) / a << 8) | (b * 255 + a / 2) / a);
+        // The first letter starts at x=340. Keep the original type and caption together.
+        BufferedImage letters = source.getSubimage(340, 120, 580, 272);
+        Properties emblem = new Properties();
+        try (var stream = Files.newInputStream(root.resolve("assets/brand/emblem.properties"))) {
+            emblem.load(stream);
         }
-        emit("drawable-xxxhdpi/brand_logo.png", fit(transparent, 320, 320, 256, null));
-        emit("drawable-xxxhdpi/brand_symbol.png", fit(transparent, 104, 104, 96, null));
-        // Full-bleed opaque black canvas so TV launchers apply their card mask without grey borders; 5% side clearance.
-        emit("mipmap-xxxhdpi/tv_banner.png", fit(source, 640, 360, 576.0 * source.getHeight() / source.getWidth(), Color.BLACK));
-        emit("drawable-xxxhdpi/brand_lockup.png", fit(source, 960, 413, 413, null));
-        System.out.println(check ? "Artwork pixels and proportions match the approved PNG." : "Lossless PNG resources generated.");
+        emit("drawable-xxxhdpi/brand_lockup.png", render(letters, emblem, 1280, 548, 1));
+        emit("mipmap-xxxhdpi/tv_banner.png", render(letters, emblem, 640, 360, 0.45));
+        System.out.println(check ? "Brand assets verified." : "Brand assets generated.");
     }
 
-    static BufferedImage fit(BufferedImage input, int width, int height, double contentHeight, Color backdrop) {
-        if (contentHeight > height || input.getWidth() * contentHeight / input.getHeight() > width)
-            throw new IllegalArgumentException("Artwork exceeds canvas");
-        BufferedImage output = new BufferedImage(width, height,
-            backdrop != null ? BufferedImage.TYPE_INT_RGB : BufferedImage.TYPE_INT_ARGB);
-        Graphics2D graphics = output.createGraphics();
+    static BufferedImage render(BufferedImage letters, Properties emblem, int width, int height, double scale) {
+        BufferedImage output = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = output.createGraphics();
         try {
-            if (backdrop != null) {
-                graphics.setColor(backdrop);
-                graphics.fillRect(0, 0, width, height);
-            }
-            graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-            graphics.setRenderingHint(RenderingHints.KEY_ALPHA_INTERPOLATION, RenderingHints.VALUE_ALPHA_INTERPOLATION_QUALITY);
-            double scale = contentHeight / input.getHeight();
-            AffineTransform transform = AffineTransform.getTranslateInstance(
-                (width - input.getWidth() * scale) / 2, (height - contentHeight) / 2);
-            transform.scale(scale, scale);
-            graphics.drawImage(input, transform, null);
-        } finally { graphics.dispose(); }
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+            // VireoFlux reference coordinates, centered on the 16:9 canvas for TV.
+            g.translate(width / 2.0, height / 2.0);
+            g.scale(scale, scale);
+            g.translate(-640, -274);
+            g.setColor(Color.BLACK);
+            g.fill(new RoundRectangle2D.Double(4, 5, 1272, 538, 380, 380));
+            var text = java.awt.geom.AffineTransform.getTranslateInstance(489, 104);
+            text.scale(1.25, 1.25);
+            g.drawImage(letters, text, null);
+            double radius = Double.parseDouble(emblem.getProperty("outer"));
+            double inner = Double.parseDouble(emblem.getProperty("inner"));
+            double center = Double.parseDouble(emblem.getProperty("center"));
+            g.translate(268, 274);
+            g.scale(195 / radius, 195 / radius);
+            g.setColor(Color.decode("#" + emblem.getProperty("color")));
+            Area ring = new Area(new Ellipse2D.Double(-radius, -radius, radius * 2, radius * 2));
+            ring.subtract(new Area(new Ellipse2D.Double(-inner, -inner, inner * 2, inner * 2)));
+            g.fill(ring);
+            g.translate(-center, -center);
+            String[] points = emblem.getProperty("points").split(",");
+            Path2D mark = new Path2D.Double();
+            mark.moveTo(Double.parseDouble(points[0]), Double.parseDouble(points[1]));
+            for (int i = 2; i < points.length; i += 2)
+                mark.lineTo(Double.parseDouble(points[i]), Double.parseDouble(points[i + 1]));
+            mark.closePath();
+            g.fill(mark);
+        } finally { g.dispose(); }
         return output;
     }
 
