@@ -37,10 +37,10 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.reiniertutoriales.vireolumatv.R
+import com.reiniertutoriales.vireolumatv.activity.main.compose.LocalChromeMetrics
 import com.reiniertutoriales.vireolumatv.activity.main.compose.TvDialog
 import com.reiniertutoriales.vireolumatv.activity.main.compose.TvListRow
 
@@ -54,8 +54,10 @@ private val RowGap = Modifier.padding(bottom = 6.dp)
 /** A heading that groups the rows after it; read as a heading by accessibility. */
 @Composable
 internal fun SettingsSection(@StringRes title: Int) {
-    Text(stringResource(title), color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp,
-        modifier = Modifier.padding(top = 18.dp, bottom = 8.dp, start = 4.dp).semantics { heading() })
+    val metrics = LocalChromeMetrics.current
+    Text(stringResource(title), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.padding(top = metrics.gap * 2, bottom = metrics.gap, start = metrics.gap / 2)
+            .semantics { heading() })
 }
 
 /** Read-only text between rows. */
@@ -66,15 +68,15 @@ internal fun SettingsInfo(text: String, modifier: Modifier = Modifier) {
 
 /** A row that opens or runs something; [value] is shown below the title. */
 @Composable
-internal fun SettingsValue(title: String, value: String?, tag: String, onClick: () -> Unit) {
-    TvListRow(title = title, supporting = value, onClick = onClick, modifier = RowGap.testTag(tag))
+internal fun SettingsValue(title: String, value: String?, tag: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    TvListRow(title = title, supporting = value, onClick = onClick, modifier = modifier.then(RowGap).testTag(tag))
 }
 
 /** A list choice: the row shows the chosen option and opens a dialog with the current one marked. */
 @Composable
 internal fun SettingsChoice(context: Context, @StringRes title: Int, tag: String, options: Array<String>,
-                            selected: Int, onSelected: (Int) -> Unit) {
-    SettingsValue(stringResource(title), options.getOrNull(selected), tag) {
+                            selected: Int, modifier: Modifier = Modifier, onSelected: (Int) -> Unit) {
+    SettingsValue(stringResource(title), options.getOrNull(selected), tag, modifier) {
         TvDialog.Builder(context)
             .setTitle(title)
             .setSingleChoiceItems(options, selected) { _, which -> if (which != selected) onSelected(which) }
@@ -119,10 +121,10 @@ internal fun SettingsToggle(@StringRes title: Int, tag: String, checked: Boolean
 
 @Composable
 private fun SwitchMark(checked: Boolean) {
-    val track = if (checked) Color.White else Color.DarkGray
+    val track = if (checked) MaterialTheme.colorScheme.primary else Color.DarkGray
     Box(Modifier.width(44.dp).height(24.dp).background(track, CircleShape).padding(3.dp),
         contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart) {
-        Box(Modifier.size(18.dp).background(if (checked) Color.Black else Color.LightGray, CircleShape))
+        Box(Modifier.size(18.dp).background(if (checked) MaterialTheme.colorScheme.onPrimary else Color.LightGray, CircleShape))
     }
 }
 
@@ -137,9 +139,13 @@ internal fun SettingsSlider(@StringRes title: Int, tag: String, min: Int, max: I
     val currentSet = rememberUpdatedState<(Int) -> Unit> { set(it) }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val signedStep = if (rtl) -step else step
+    val metrics = LocalChromeMetrics.current
+    val trackWidth = if (metrics.stacked) metrics.row * 2 else metrics.gap * 20
+    val valueLabel = label(value)
     TvListRow(
         title = stringResource(title),
-        trailing = label(value),
+        supporting = if (metrics.stacked) valueLabel else null,
+        trailing = if (metrics.stacked) null else valueLabel,
         onClick = {},
         modifier = RowGap.testTag(tag)
             .onKeyEvent { event ->
@@ -157,7 +163,7 @@ internal fun SettingsSlider(@StringRes title: Int, tag: String, min: Int, max: I
             },
         trailingContent = {
             val fraction = (value - min).toFloat() / (max - min)
-            Box(Modifier.width(160.dp).height(24.dp).pointerInput(min, max, rtl) {
+            Box(Modifier.width(trackWidth).height(metrics.row / 2).pointerInput(min, max, rtl) {
                 detectTapGestures { offset ->
                     val ratio = if (rtl) 1f - offset.x / size.width else offset.x / size.width
                     currentSet.value(min + Math.round(ratio * (max - min)))
@@ -165,7 +171,7 @@ internal fun SettingsSlider(@StringRes title: Int, tag: String, min: Int, max: I
             }, contentAlignment = Alignment.CenterStart) {
                 val shape = RoundedCornerShape(3.dp)
                 Box(Modifier.fillMaxWidth().height(6.dp).background(Color.DarkGray, shape))
-                Box(Modifier.fillMaxWidth(fraction).height(6.dp).background(Color.White, shape))
+                Box(Modifier.fillMaxWidth(fraction).height(6.dp).background(MaterialTheme.colorScheme.primary, shape))
             }
         },
     )

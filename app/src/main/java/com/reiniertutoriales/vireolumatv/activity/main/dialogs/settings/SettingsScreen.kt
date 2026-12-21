@@ -18,13 +18,14 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -38,10 +39,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -57,8 +61,11 @@ import com.reiniertutoriales.vireolumatv.R
 import com.reiniertutoriales.vireolumatv.activity.main.AdBlocker
 import com.reiniertutoriales.vireolumatv.activity.main.BrowserSettings
 import com.reiniertutoriales.vireolumatv.activity.main.MainActivity
-import com.reiniertutoriales.vireolumatv.activity.main.compose.TvControlColors
 import com.reiniertutoriales.vireolumatv.activity.main.compose.LocalChromeMetrics
+import com.reiniertutoriales.vireolumatv.activity.main.compose.TvControlColors
+import com.reiniertutoriales.vireolumatv.activity.main.compose.TvListRow
+import com.reiniertutoriales.vireolumatv.activity.main.compose.TvSymbol
+import com.reiniertutoriales.vireolumatv.activity.main.compose.TvSymbolIcon
 import com.reiniertutoriales.vireolumatv.activity.main.compose.VireoTvTheme
 import com.reiniertutoriales.vireolumatv.utils.activemodel.ScreenModels
 import kotlinx.coroutines.CoroutineScope
@@ -68,10 +75,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 
 /** The settings pages, in tab order. */
-internal enum class SettingsTab(@StringRes val label: Int, val tag: String) {
-    GENERAL(R.string.settings_tab_general, "general_page_tab"),
-    SHORTCUTS(R.string.settings_tab_shortcuts, "shortcuts_page_tab"),
-    ABOUT(R.string.settings_tab_about, "about_page_tab"),
+internal enum class SettingsTab(@StringRes val label: Int, val tag: String, val icon: TvSymbol) {
+    GENERAL(R.string.settings_tab_general, "general_page_tab", TvSymbol.Settings),
+    SHORTCUTS(R.string.settings_tab_shortcuts, "shortcuts_page_tab", TvSymbol.Dpad),
+    ABOUT(R.string.settings_tab_about, "about_page_tab", TvSymbol.Globe),
 }
 
 /**
@@ -154,20 +161,28 @@ internal fun SettingsContent(general: GeneralPage, about: AboutPage) {
     ) {
         // One focus group: Up from the page returns to the tab focused last, else the shown one.
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-            .focusRestorer(requesters.getValue(page)).focusGroup().padding(vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            .focusRestorer(requesters.getValue(page)).focusGroup().padding(vertical = metrics.gap / 2),
+            horizontalArrangement = Arrangement.spacedBy(metrics.gap)) {
             SettingsTab.entries.forEach { tab ->
                 SettingsTabChip(tab, tab == page, Modifier.focusRequester(requesters.getValue(tab))) { page = tab }
             }
         }
         // An outgoing page must not compete with the selected page for D-pad focus.
         key(page) {
-            Column(Modifier.fillMaxWidth().weight(1f).padding(top = 16.dp)
-                .verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-                when (page) {
-                    SettingsTab.GENERAL -> general.Content()
-                    SettingsTab.SHORTCUTS -> ShortcutsPage(context)
-                    SettingsTab.ABOUT -> about.Content()
+            val window = LocalWindowInfo.current.containerDpSize
+            val indexed = page == SettingsTab.GENERAL && window.width >= metrics.row * 18 &&
+                window.height >= metrics.row * 10 && LocalDensity.current.fontScale <= 1.2f
+            val index = if (indexed) remember { SectionIndex(requesters.getValue(SettingsTab.GENERAL)) } else null
+            Row(Modifier.fillMaxWidth().weight(1f).padding(top = metrics.gap * 2),
+                horizontalArrangement = Arrangement.spacedBy(metrics.gap * 3)) {
+                if (index != null) SectionMenu(index)
+                Column(Modifier.weight(1f).focusGroup().verticalScroll(rememberScrollState())
+                    .padding(bottom = metrics.top)) {
+                    when (page) {
+                        SettingsTab.GENERAL -> general.Content(index)
+                        SettingsTab.SHORTCUTS -> ShortcutsPage(context)
+                        SettingsTab.ABOUT -> about.Content()
+                    }
                 }
             }
         }
@@ -181,21 +196,70 @@ private fun SettingsTabChip(tab: SettingsTab, selected: Boolean, modifier: Modif
     val focused by interaction.collectIsFocusedAsState()
     val hovered by interaction.collectIsHoveredAsState()
     val pressed by interaction.collectIsPressedAsState()
-    val shape = RoundedCornerShape(24.dp)
     val metrics = LocalChromeMetrics.current
-    Box(
+    val shape = RoundedCornerShape(metrics.row / 2)
+    val colors = MaterialTheme.colorScheme
+    val foreground = when {
+        focused && !pressed -> colors.onPrimary
+        selected && !pressed -> colors.onPrimaryContainer
+        else -> colors.onSurface
+    }
+    Row(
         modifier.testTag(tab.tag).semantics { this.selected = selected }
-            .defaultMinSize(minWidth = 120.dp, minHeight = metrics.row)
-            .background(if (selected && !focused && !pressed) TvControlColors.Selected
-                else TvControlColors.surface(focused, hovered, pressed), shape)
-            .then(if (focused || selected) Modifier.border(if (focused) 2.dp else 1.dp,
-                TvControlColors.border(focused, hovered || selected), shape) else Modifier)
+            .defaultMinSize(minWidth = metrics.row * 2, minHeight = metrics.row)
+            .background(when {
+                pressed -> TvControlColors.Pressed
+                focused -> colors.primary
+                selected -> colors.primaryContainer
+                else -> TvControlColors.surface(false, hovered)
+            }, shape)
+            .then(if (focused || hovered) Modifier.border(2.dp,
+                TvControlColors.border(focused, hovered), shape) else Modifier)
             .clickable(interactionSource = interaction, indication = null, role = Role.Tab, onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 10.dp),
-        contentAlignment = Alignment.Center,
+            .padding(horizontal = metrics.gap * 2, vertical = metrics.gap),
+        horizontalArrangement = Arrangement.spacedBy(metrics.gap, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(stringResource(tab.label), fontSize = metrics.body,
-            color = if (selected || focused) MaterialTheme.colorScheme.onSurface
-                else MaterialTheme.colorScheme.onSurfaceVariant)
+        TvSymbolIcon(tab.icon, Modifier.size(metrics.icon), tint = foreground)
+        Text(stringResource(tab.label), fontSize = metrics.body, color = foreground)
+    }
+}
+
+internal enum class GeneralSection(@StringRes val title: Int, val icon: TvSymbol) {
+    Browsing(R.string.settings_section_browsing, TvSymbol.Globe),
+    Protection(R.string.settings_section_protection, TvSymbol.Block),
+    Display(R.string.settings_section_display, TvSymbol.Video),
+    Remote(R.string.settings_section_remote, TvSymbol.Dpad),
+    Advanced(R.string.settings_section_advanced, TvSymbol.Settings),
+}
+
+internal class SectionIndex(val tab: FocusRequester) {
+    val links = GeneralSection.entries.associateWith { FocusRequester() }
+    val targets = GeneralSection.entries.associateWith { FocusRequester() }
+    var current by mutableStateOf(GeneralSection.Browsing)
+}
+
+@Composable
+private fun SectionMenu(index: SectionIndex) {
+    val metrics = LocalChromeMetrics.current
+    Column(Modifier.width(metrics.row * 5).focusGroup().verticalScroll(rememberScrollState())
+        .padding(bottom = metrics.top), verticalArrangement = Arrangement.spacedBy(metrics.gap)) {
+        GeneralSection.entries.forEach { section ->
+            val target = index.targets.getValue(section)
+            TvListRow(
+                title = stringResource(section.title),
+                symbol = section.icon,
+                selected = index.current == section,
+                modifier = Modifier.testTag("section_${section.name}")
+                    .focusRequester(index.links.getValue(section))
+                    .focusProperties {
+                        end = target
+                        if (section == GeneralSection.Browsing) up = index.tab
+                        if (section == GeneralSection.Advanced) down = FocusRequester.Cancel
+                    }
+                    .semantics { selected = index.current == section },
+                onClick = { target.requestFocus() },
+            )
+        }
     }
 }
