@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "fetched_at": "2026-12-20T02:38:16.518751+00:00",
+  "fetched_at": "2026-12-21T04:21:04.292177+00:00",
   "license": "GPL-3.0 (filter data only; retain upstream source headers)",
   "lists": [
     {
@@ -67,18 +67,18 @@
   "files": {
     "a18a64c9fbdb14dbe489b65b.filterdata": {
       "url": "https://easylist-downloads.adblockplus.org/easylist.txt",
-      "bytes": 2185280,
-      "sha256": "a62dedd695fa3d93ee9e5fb13813123fe8760ffec0f81b2a72e6608696993315"
+      "bytes": 2194224,
+      "sha256": "dd7f8e070b85643042c77c2a7c0b49c721ef6f236f239f84ae8e63588d5992c2"
     },
     "f02d04743997168835a20f67.filterdata": {
       "url": "https://easylist-downloads.adblockplus.org/easyprivacy.txt",
-      "bytes": 1457994,
-      "sha256": "06ba4eba082d8622e533f114ae99f9e14f6436d5109edd54aa3110ddc355913f"
+      "bytes": 1458113,
+      "sha256": "daecf347d7c6653e12fca86b6efc1f7fdecff919e376c6a589bd2687ebcef451"
     },
     "9a255626cf492c1be8cef96f.filterdata": {
       "url": "https://easylist-downloads.adblockplus.org/easylistspanish.txt",
       "bytes": 129003,
-      "sha256": "4c81c2fcb950aae1957e1cf438e697fb0b7c14eb033ae6cb828d3930e66becdb"
+      "sha256": "36af55425048659e5f775068bfc05b78b2ac5e07884a1b7c1422a8319df3e122"
     },
     "5ad5e06cbbab2035756685fe.filterdata": {
       "url": "https://ublockorigin.github.io/uAssets/filters/filters.txt",
@@ -87,8 +87,8 @@
     },
     "a899bae8f1a4a3442c1dd1f3.filterdata": {
       "url": "https://ublockorigin.github.io/uAssets/filters/filters-general.txt",
-      "bytes": 709909,
-      "sha256": "ab9d3fce10e40175b647f2ce18bee35f2f02b4a6795e75bdfcf2d47dbcc78694"
+      "bytes": 710722,
+      "sha256": "791c96772ce572d1ce0a128d114233dd655ba91f43934dbd082596c0136c3fc0"
     },
     "ff02a40fad1300d0aca30a43.filterdata": {
       "url": "https://ublockorigin.github.io/uAssets/filters/filters-2020.txt",
@@ -122,8 +122,8 @@
     },
     "8304f80a3ddd332d4d057cf3.filterdata": {
       "url": "https://ublockorigin.github.io/uAssets/filters/filters-2026.txt",
-      "bytes": 125289,
-      "sha256": "6c20f1a69d6d91c1e87d07317e8c1f4fd5513ed326374068946142566074f52f"
+      "bytes": 125409,
+      "sha256": "8dbe54a91fe26b42d9b2e636ed9c29bc4d5e92699728317d7a5158d1f4122148"
     },
     "48438fd84bac161a7dc9b3fd.filterdata": {
       "url": "https://ublockorigin.github.io/uAssets/filters/ubo-link-shorteners.txt",
@@ -137,8 +137,8 @@
     },
     "4371c134ba65509982a7b2ad.filterdata": {
       "url": "https://ublockorigin.github.io/uAssets/filters/quick-fixes.txt",
-      "bytes": 101132,
-      "sha256": "a86978d9728d7f6d59a481a515d843bead530e7ac0c95c027dea88954d9fef20"
+      "bytes": 104163,
+      "sha256": "dd6c4525228fac8cc66d184d37cadd3143948091ab718aece3097a2ce370a26d"
     },
     "dfb1abd3d0c9c7ee2c2fd239.filterdata": {
       "url": "https://ublockorigin.github.io/uAssets/filters/unbreak.txt",
