@@ -2,7 +2,7 @@
 
 The owner approved the circular VireoFlux emblem and rounded reference outline for VireoLumaTV. The VireoLumaTV Browser wordmark and android tv caption remain from the unchanged approved-source.png. The original PNG stays outside the APK.
 
-emblem.properties is the shared geometry for generated Android vectors and build-time Java2D rendering. Its ring and polygon come from ReinierTutoriales/VireoFlux-TV at commit 6a6cff4742a0422ee82724ae63985e1285f83a18, assets/brand/vireoflux-emblem.svg. The owner approved using this emblem on both applications.
+The exact approved composite lives in app/src/main/res/drawable-xxxhdpi/brand_lockup.png. Its SHA-256 is checked before exporting the TV banner. The generator never redraws its letters or contours. emblem.properties supplies the standalone Android vectors. Its ring and polygon come from ReinierTutoriales/VireoFlux-TV at commit 6a6cff4742a0422ee82724ae63985e1285f83a18, assets/brand/vireoflux-emblem.svg. The owner approved using this emblem on both applications.
 
 Run python scripts/generate-brand-assets.py to regenerate, or pass --check to verify resource declarations and exported pixels. The build uses JDK image APIs and adds no runtime library.
 

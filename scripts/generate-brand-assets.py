@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Generate Android vectors and PNGs from the approved wordmark and shared emblem."""
 import argparse
+import hashlib
 from pathlib import Path
 import subprocess
 
@@ -9,8 +10,10 @@ ANDROID = "http://schemas.android.com/apk/res/android"
 
 
 def generate():
-    properties = dict(line.split("=", 1) for line in
-        (ROOT / "assets/brand/emblem.properties").read_text().splitlines()
+    emblem = (ROOT / "assets/brand/emblem.properties").read_bytes()
+    if hashlib.sha256(emblem).hexdigest() != "3cf691e5ad73b8d5b31abf5749e0fa71bd7f8efe51d2586889216f8e2483ed20":
+        raise SystemExit("Review changes to the approved circular emblem before generating icons")
+    properties = dict(line.split("=", 1) for line in emblem.decode("utf-8").splitlines()
         if line and not line.startswith("#"))
     c, outer, inner = (int(properties[key]) for key in ("center", "outer", "inner"))
     ring = (f"M{c-outer},{c}a{outer},{outer} 0 1,0 {outer*2},0"
