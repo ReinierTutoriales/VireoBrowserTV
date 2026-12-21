@@ -60,7 +60,7 @@ class AboutPage(private val context: Context, private val scope: CoroutineScope,
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(metrics.gap)) {
             Image(painterResource(R.drawable.brand_lockup), contentDescription = null,
                 modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth(0.5f)
-                    .aspectRatio(960f / 413f).testTag("aboutBrand"))
+                    .aspectRatio(1280f / 548f).testTag("aboutBrand"))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(metrics.gap)) {
                 Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.semantics { heading() })

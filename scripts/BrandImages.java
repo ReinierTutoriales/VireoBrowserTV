@@ -10,7 +10,7 @@ import java.util.Arrays;
 import java.util.HexFormat;
 import javax.imageio.ImageIO;
 
-/** Build-time exports from the approved pixels; no tracing, palette reduction or runtime library. */
+/** Build-time exports from the approved wordmark and shared vector geometry. */
 class BrandImages {
     static Path root;
     static boolean check;
@@ -25,27 +25,46 @@ class BrandImages {
         BufferedImage source = ImageIO.read(new java.io.ByteArrayInputStream(bytes));
         if (source.getWidth() != 1024 || source.getHeight() != 441)
             throw new IllegalStateException("Unexpected artwork dimensions");
-        // This region contains the complete ring and V, before the first wordmark letter at x=340.
-        BufferedImage emblem = source.getSubimage(82, 81, 256, 280);
-        BufferedImage transparent = new BufferedImage(256, 280, BufferedImage.TYPE_INT_ARGB);
-        for (int y = 0; y < 280; y++) for (int x = 0; x < 256; x++) {
-            int rgb = emblem.getRGB(x, y);
-            int r = rgb >> 16 & 255, g = rgb >> 8 & 255, b = rgb & 255;
-            int peak = Math.max(r, Math.max(g, b));
-            // Fade the faint rectangular glow out of the crop. Keep the dark teal gradient opaque.
-            if (peak <= 32) continue;
-            int a = Math.min(255, Math.max(peak, (peak - 32) * 4));
-            // Remove the black matte; compositing on black retains the original channel values.
-            transparent.setRGB(x, y, (a << 24)
-                | ((r * 255 + a / 2) / a << 16)
-                | ((g * 255 + a / 2) / a << 8) | (b * 255 + a / 2) / a);
+        java.util.Properties emblem = new java.util.Properties();
+        try (var input = Files.newInputStream(root.resolve("assets/brand/emblem.properties"))) {
+            emblem.load(input);
         }
-        emit("drawable-xxxhdpi/brand_logo.png", fit(transparent, 320, 320, 256, null));
-        emit("drawable-xxxhdpi/brand_symbol.png", fit(transparent, 104, 104, 96, null));
-        // Full-bleed opaque black canvas so TV launchers apply their card mask without grey borders; 5% side clearance.
-        emit("mipmap-xxxhdpi/tv_banner.png", fit(source, 640, 360, 576.0 * source.getHeight() / source.getWidth(), Color.BLACK));
-        emit("drawable-xxxhdpi/brand_lockup.png", fit(source, 960, 413, 413, null));
-        System.out.println(check ? "Artwork pixels and proportions match the approved PNG." : "Lossless PNG resources generated.");
+        BufferedImage lockup = new BufferedImage(1280, 548, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = lockup.createGraphics();
+        try {
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+            var outline = new java.awt.geom.RoundRectangle2D.Double(4, 5, 1272, 538, 380, 380);
+            g.setColor(Color.BLACK);
+            g.fill(outline);
+            g.setClip(outline);
+            // Keep only the original wordmark. The old oval emblem and its glow are excluded.
+            g.clip(new java.awt.geom.Rectangle2D.Double(425, 0, 855, 548));
+            g.drawImage(source, AffineTransform.getScaleInstance(1.25, 1.25), null);
+            g.setClip(outline);
+            g.translate(96.25, 107.125);
+            g.scale(0.64453125, 0.64453125);
+            g.setColor(Color.decode("#" + emblem.getProperty("color")));
+            double center = Double.parseDouble(emblem.getProperty("center"));
+            double outer = Double.parseDouble(emblem.getProperty("outer"));
+            double inner = Double.parseDouble(emblem.getProperty("inner"));
+            var ring = new java.awt.geom.Area(new java.awt.geom.Ellipse2D.Double(
+                center - outer, center - outer, outer * 2, outer * 2));
+            ring.subtract(new java.awt.geom.Area(new java.awt.geom.Ellipse2D.Double(
+                center - inner, center - inner, inner * 2, inner * 2)));
+            g.fill(ring);
+            String[] points = emblem.getProperty("points").split(",");
+            var mark = new java.awt.geom.Path2D.Double();
+            mark.moveTo(Double.parseDouble(points[0]), Double.parseDouble(points[1]));
+            for (int i = 2; i < points.length; i += 2)
+                mark.lineTo(Double.parseDouble(points[i]), Double.parseDouble(points[i + 1]));
+            mark.closePath();
+            g.fill(mark);
+        } finally { g.dispose(); }
+        emit("drawable-xxxhdpi/brand_lockup.png", lockup);
+        // TV launchers provide their own card mask. Retain an opaque 16:9 canvas.
+        emit("mipmap-xxxhdpi/tv_banner.png", fit(lockup, 640, 360, 576.0 * 548 / 1280, Color.BLACK));
+        System.out.println(check ? "Artwork pixels match the approved wordmark and shared emblem." : "Lossless PNG resources generated.");
     }
 
     static BufferedImage fit(BufferedImage input, int width, int height, double contentHeight, Color backdrop) {

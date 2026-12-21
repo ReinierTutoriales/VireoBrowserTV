@@ -1,24 +1,17 @@
 # VireoLumaTV identity
 
-VireoLumaTV is the application and project name. The approved artwork combines the ring-and-V emblem, the VireoLumaTV Browser wordmark and the android tv pill.
+The owner approved the circular VireoFlux emblem and rounded reference outline for VireoLumaTV. The VireoLumaTV Browser wordmark and android tv caption remain from the unchanged approved-source.png. The original PNG stays outside the APK.
 
-`approved-source.png` is the unchanged owner-supplied reference (1024 × 441 px; SHA-256 `7f7a4166828ad1d1c32cc252e2424817dd87b5be14831167cdb185d04c804772`). It remains outside the APK. Do not trace its contours or replace its gradients with flat fills.
+emblem.properties is the shared geometry for generated Android vectors and build-time Java2D rendering. Its ring and polygon come from ReinierTutoriales/VireoFlux-TV at commit 6a6cff4742a0422ee82724ae63985e1285f83a18, assets/brand/vireoflux-emblem.svg. The owner approved using this emblem on both applications.
 
-Run `python scripts/generate-brand-assets.py` with a JDK (21+) to export PNG resources. `--check` checks the source hash, dimensions, exported pixels and resource declarations. The JDK image APIs provide proportional bicubic resampling and lossless PNG encoding; there is no additional app dependency.
+Run python scripts/generate-brand-assets.py to regenerate, or pass --check to verify resource declarations and exported pixels. The build uses JDK image APIs and adds no runtime library.
 
-- Legacy launcher: 80 × 80 dp; emblem height 64 dp.
-- Adaptive launcher: 108 × 108 dp layer; emblem fits inside the centered 66 dp safe circle.
-- TV banner on all API levels: 160 × 90 dp static PNG (`640 × 360 px` at `xxxhdpi`) on a full-bleed opaque `#000000` canvas with 5% horizontal artwork clearance so TV launchers apply their own rounded corner mask without grey borders.
-- About: 960 × 413 px complete artwork with its original aspect ratio.
-- In-app favicon: 26 dp isolated emblem with the faint background glow removed.
+- Legacy launcher uses an 80 dp vector with a centered emblem.
+- Adaptive launcher keeps its artwork inside the 66 dp safe circle.
+- The 26 dp home icon uses the same vector geometry.
+- About uses a 1280 × 548 transparent PNG with the reference outline at x=4, y=5, width=1272, height=538 and corner radius=190. Its layout preserves that aspect ratio.
+- TV banner uses an opaque 640 × 360 PNG at xxxhdpi, corresponding to 160 × 90 dp. The launcher supplies the card mask, as in VireoFlux. Artwork keeps 5% horizontal clearance.
 
-PNG resources are tagged xxxhdpi; Android selects and scales them for lower densities. The largest exported image is 960 × 413 px; the adaptive launcher uses a proportional inset. The launcher supplies its own mask. The superseded traced SVG and XML contours are removed.
+Standalone emblems scale as vectors. The wordmark remains raster artwork and retains the limits of its original resolution. No sharpened or reconstructed lettering is used.
 
-The native UI uses TV Material 3 color roles: cyan `#80DEEA` primary on black, `#00363A` on primary, `#004F55` primary container and `#B2EBF2` on container. These are UI colors; they do not recolor the artwork. Existing neutral surfaces, white focus outline and semantic shield colors are retained.
-
-Official guidance consulted 2026-12-11:
-- https://developer.android.com/design/ui/tv/guides/system/tv-app-icon-guidelines
-- https://developer.android.com/design/ui/tv/guides/styles/color-system
-- https://developer.android.com/design/ui/tv/guides/styles/focus-system
-
-Resource exports were inspected locally. Android rendering, minified builds and startup require CI on the exact commit; physical TV acceptance remains separate.
+Official platform guidance is at https://developer.android.com/design/ui/tv/guides/system/tv-app-icon-guidelines. Android builds and startup are checked by CI. Physical TV rendering remains a separate acceptance check.
