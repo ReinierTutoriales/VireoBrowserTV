@@ -10,7 +10,7 @@ Run python scripts/generate-brand-assets.py to regenerate, or pass --check to ve
 - Adaptive launcher uses a 65 dp emblem on a 108 dp layer.
 - The 26 dp home icon uses the same vector geometry.
 - About uses a 1280 × 548 transparent PNG with the reference outline at x=4, y=5, width=1272, height=538 and corner radius=190. Its layout preserves that aspect ratio.
-- TV banner uses a transparent 640 × 360 PNG at xxxhdpi, corresponding to 160 × 90 dp. Alpha preserves the approved rounded outline within the launcher card. Artwork keeps 5% horizontal clearance.
+- TV banner uses an opaque 640 × 360 PNG in drawable-nodpi with a 160 × 90 dp layer-list wrapper. The launcher masks the full black canvas. The original VireoLumaTV Browser lettering and android tv caption stay intact. Each original line is scaled proportionally. The visible artwork spans 516 × 178 pixels at (65, 91), measured with the same green-channel threshold as the VireoFlux reference.
 
 Standalone emblems scale as vectors. The wordmark remains raster artwork and retains the limits of its original resolution. No sharpened or reconstructed lettering is used.
 

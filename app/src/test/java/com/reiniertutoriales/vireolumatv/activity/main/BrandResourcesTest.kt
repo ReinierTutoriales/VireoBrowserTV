@@ -4,7 +4,9 @@ import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.VectorDrawable
 import android.os.Build
 import com.reiniertutoriales.vireolumatv.R
@@ -71,6 +73,10 @@ class BrandResourcesTest {
         val app = RuntimeEnvironment.getApplication()
         val icon = app.getDrawable(R.mipmap.ic_launcher)!!
         val banner = app.getDrawable(R.mipmap.tv_banner)!!
+        // Preserve the full wordmark when a launcher draws above the mdpi intrinsic size.
+        val art = (banner as LayerDrawable).getDrawable(0) as BitmapDrawable
+        assertEquals(640, art.bitmap.width)
+        assertEquals(360, art.bitmap.height)
         assertTrue(icon is AdaptiveIconDrawable)
         val background = app.getColor(R.color.brand_background)
         fun render(name: String, drawable: Drawable, width: Int, height: Int) {
@@ -96,15 +102,13 @@ class BrandResourcesTest {
                 if (drawable is AdaptiveIconDrawable) {
                     assertTrue("Adaptive backdrop", pixels.count { it == background } > width * height / 100)
                 } else if (name == "banner") {
-                    // Probe inside the artwork rectangle, where a square crop would be opaque.
-                    for (x in listOf(48, width - 49)) {
-                        for (y in listOf(72, height - 73)) {
-                            assertTrue("Rounded banner corner", (bitmap.getPixel(x, y) ushr 24) < 8)
+                    assertTrue("The launcher must not show a second card behind the logo",
+                        pixels.all { (it ushr 24) == 255 })
+                    for (x in listOf(0, width - 1)) {
+                        for (y in listOf(0, height - 1)) {
+                            assertEquals(background, bitmap.getPixel(x, y))
                         }
-                        assertEquals("Solid banner side", 255, bitmap.getPixel(x, height / 2) ushr 24)
                     }
-                    assertEquals("Transparent upper margin", 0, bitmap.getPixel(width / 2, 20) ushr 24)
-                    assertEquals("Solid upper edge", 255, bitmap.getPixel(width / 2, 72) ushr 24)
                 } else {
                     for (x in listOf(width / 80, width - width / 80 - 1)) {
                         for (y in listOf(height / 40, height - height / 40 - 1)) {
