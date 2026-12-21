@@ -1,3 +1,11 @@
+# VireoLumaTV 3.1.10
+
+- Marca: el logotipo, el banner de Android TV y los iconos del lanzador usan el emblema vectorial con las proporciones aprobadas. El banner conserva las esquinas transparentes.
+- Bloqueador: actualizado a adblock-rust 0.13.11. Las reglas guardadas se cargan sin retener una copia completa del archivo durante la restauración. Tras actualizar, la caché de reglas se reconstruye una vez.
+- Se actualizan seis archivos de las listas incluidas de EasyList y uAssets.
+
+Compatible con Android 7.0 o superior. El modo incógnito requiere Android 9 o superior.
+
 # VireoLumaTV 3.1.9
 
 - Actualizado el motor del bloqueador a adblock-rust 0.13.9 y las listas incluidas de EasyList y uBlock Origin. Se corrige la detección de dominios con coincidencias parciales anteriores.
