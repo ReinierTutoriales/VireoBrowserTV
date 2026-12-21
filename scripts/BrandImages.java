@@ -35,7 +35,20 @@ class BrandImages {
             emblem.load(stream);
         }
         emit("drawable-xxxhdpi/brand_lockup.png", render(letters, emblem, 1280, 548, 1, false));
-        emit("mipmap-xxxhdpi/tv_banner.png", render(letters, emblem, 640, 360, 0.45, true));
+        BufferedImage banner = render(letters, emblem, 640, 360, 0.45, true);
+        // Ignore faint edge pixels when measuring visible artwork against VireoFlux.
+        var bounds = new java.awt.Rectangle(0, 0, -1, -1);
+        for (int y = 0; y < banner.getHeight(); y++) {
+            for (int x = 0; x < banner.getWidth(); x++) {
+                if ((banner.getRGB(x, y) >>> 8 & 255) > 85) {
+                    bounds.add(x + 1, y + 1);
+                    bounds.add(x, y);
+                }
+            }
+        }
+        if (!bounds.equals(new java.awt.Rectangle(65, 91, 516, 178)))
+            throw new IllegalStateException("Unexpected TV artwork bounds: " + bounds);
+        emit("mipmap-xxxhdpi/tv_banner.png", banner);
         System.out.println(check ? "Brand assets verified." : "Brand assets generated.");
     }
 
@@ -46,16 +59,22 @@ class BrandImages {
         try {
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-            // VireoFlux reference coordinates, centered on the 16:9 canvas for TV.
+            if (launcher) {
+                // Source coordinates are relative to the original 580 x 272 lettering crop.
+                drawLine(g, letters, 0, 93, 287.5, 46, 115, 329.0 / 573);
+                drawLine(g, letters, 93, 106, 269, 145.5, 179.5, 59.0 / 81);
+                drawLine(g, letters, 199, 73, 259, 237.5, 244, 50.0 / 61);
+            } else {
+                g.setColor(Color.BLACK);
+                g.fill(new RoundRectangle2D.Double(4, 5, 1272, 538, 380, 380));
+                var text = java.awt.geom.AffineTransform.getTranslateInstance(489, 104);
+                text.scale(1.25, 1.25);
+                g.drawImage(letters, text, null);
+            }
+            // Center the shared emblem using VireoFlux reference coordinates.
             g.translate(width / 2.0, height / 2.0);
             g.scale(scale, scale);
             g.translate(-640, -274);
-            g.setColor(Color.BLACK);
-            // The launcher masks the full black RGB canvas. Only About needs a rounded plate.
-            if (!launcher) g.fill(new RoundRectangle2D.Double(4, 5, 1272, 538, 380, 380));
-            var text = java.awt.geom.AffineTransform.getTranslateInstance(489, 104);
-            text.scale(1.25, 1.25);
-            g.drawImage(letters, text, null);
             double radius = Double.parseDouble(emblem.getProperty("outer"));
             double inner = Double.parseDouble(emblem.getProperty("inner"));
             double center = Double.parseDouble(emblem.getProperty("center"));
@@ -75,6 +94,14 @@ class BrandImages {
             g.fill(mark);
         } finally { g.dispose(); }
         return output;
+    }
+
+    private static void drawLine(Graphics2D g, BufferedImage letters, int top, int height,
+                                 double sourceX, double sourceY, double targetY, double scale) {
+        var transform = java.awt.geom.AffineTransform.getTranslateInstance(416.5, targetY);
+        transform.scale(scale, scale);
+        transform.translate(-sourceX, top - sourceY);
+        g.drawImage(letters.getSubimage(0, top, letters.getWidth(), height), transform, null);
     }
 
     static void emit(String name, BufferedImage image) throws Exception {
