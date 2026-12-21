@@ -27,9 +27,11 @@ def generate():
     margin = "12.962963%"
     result["drawable/brand_icon_foreground.xml"] = (
         f'<?xml version="1.0" encoding="utf-8"?>\n'
-        f'<inset xmlns:android="{ANDROID}" android:drawable="@drawable/brand_logo" '
+        f'<inset xmlns:android="{ANDROID}" '
         f'android:insetLeft="{margin}" android:insetTop="{margin}" '
-        f'android:insetRight="{margin}" android:insetBottom="{margin}"/>\n')
+        f'android:insetRight="{margin}" android:insetBottom="{margin}">\n'
+        '    <bitmap android:src="@drawable/brand_logo" android:filter="true" android:gravity="fill"/>\n'
+        '</inset>\n')
     result["mipmap-anydpi-v26/ic_launcher.xml"] = (
         f'<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="{ANDROID}">\n'
         '    <background android:drawable="@color/brand_background"/>\n'

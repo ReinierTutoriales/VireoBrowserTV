@@ -1,2 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<inset xmlns:android="http://schemas.android.com/apk/res/android" android:drawable="@drawable/brand_logo" android:insetLeft="12.962963%" android:insetTop="12.962963%" android:insetRight="12.962963%" android:insetBottom="12.962963%"/>
+<inset xmlns:android="http://schemas.android.com/apk/res/android" android:insetLeft="12.962963%" android:insetTop="12.962963%" android:insetRight="12.962963%" android:insetBottom="12.962963%">
+    <bitmap android:src="@drawable/brand_logo" android:filter="true" android:gravity="fill"/>
+</inset>
