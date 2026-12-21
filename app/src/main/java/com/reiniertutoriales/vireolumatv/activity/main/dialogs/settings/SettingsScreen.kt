@@ -46,12 +46,14 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
@@ -241,6 +243,7 @@ internal class SectionIndex(val tab: FocusRequester) {
 
 @Composable
 private fun SectionMenu(index: SectionIndex) {
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val metrics = LocalChromeMetrics.current
     Column(Modifier.width(metrics.row * 5).focusGroup().verticalScroll(rememberScrollState())
         .padding(bottom = metrics.top), verticalArrangement = Arrangement.spacedBy(metrics.gap)) {
@@ -253,7 +256,7 @@ private fun SectionMenu(index: SectionIndex) {
                 modifier = Modifier.testTag("section_${section.name}")
                     .focusRequester(index.links.getValue(section))
                     .focusProperties {
-                        end = target
+                        if (rtl) left = target else right = target
                         if (section == GeneralSection.Browsing) up = index.tab
                         if (section == GeneralSection.Advanced) down = FocusRequester.Cancel
                     }

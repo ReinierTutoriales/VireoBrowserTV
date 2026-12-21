@@ -105,6 +105,8 @@ class MainSettingsFocusTest {
             assertEquals(target, focusedTag())
             compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionLeft) }
             assertEquals(link, focusedTag())
+            compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionRight) }
+            assertEquals(target, focusedTag())
         }
         assertEquals(enabled, blocker.config.adBlockEnabled)
     }

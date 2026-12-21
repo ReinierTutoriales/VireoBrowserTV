@@ -17,8 +17,10 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.LayoutDirection
 import com.reiniertutoriales.vireolumatv.AppContext
 import com.reiniertutoriales.vireolumatv.Config
 import com.reiniertutoriales.vireolumatv.R
@@ -277,11 +279,15 @@ class GeneralPage(
 
 @Composable
 private fun Section(index: SectionIndex?, section: GeneralSection, content: @Composable () -> Unit) {
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val navigation = if (index == null) Modifier else Modifier
         .onFocusChanged { if (it.hasFocus) index.current = section }
         .focusGroup()
         .focusRequester(index.targets.getValue(section))
-        .focusProperties { start = index.links.getValue(section) }
+        .focusProperties {
+            val link = index.links.getValue(section)
+            if (rtl) right = link else left = link
+        }
     Column(navigation) {
         SettingsSection(section.title)
         content()
