@@ -2,7 +2,7 @@ Rust dependency notices for VireoLumaTV
 Generated from Cargo.lock and Cargo metadata for the three Android ABIs.
 Build-only entries are not reported as runtime-linked code.
 
-adblock 0.13.9 — MPL-2.0 — https://github.com/brave/adblock-rust/ — runtime arm64-v8a, armeabi-v7a, x86_64 — LICENSE: 86cf9656479f1edb
+adblock 0.13.11 — MPL-2.0 — https://github.com/brave/adblock-rust/ — runtime arm64-v8a, armeabi-v7a, x86_64 — LICENSE: 86cf9656479f1edb
 addr 0.15.6 — MIT/Apache-2.0 — https://github.com/addr-rs/addr — runtime arm64-v8a, armeabi-v7a, x86_64 — LICENSE: c7c432f69bf52338, LICENSE-APACHE: 954f335b8baf5e1a
 aho-corasick 1.1.5 — Unlicense OR MIT — https://github.com/BurntSushi/aho-corasick — runtime arm64-v8a, armeabi-v7a, x86_64 — COPYING: 65314a6c96683f76, LICENSE-MIT: 154c1af2b38e25e5, UNLICENSE: ca2abdf695884c77
 android_system_properties 0.1.7 — MIT OR Apache-2.0 — https://github.com/nical/android_system_properties — runtime arm64-v8a, armeabi-v7a, x86_64 — LICENSE-APACHE: dd0815108f8e4002, LICENSE-MIT: af6e2a74133b16af
@@ -28,14 +28,14 @@ jni 0.22.5 — MIT OR Apache-2.0 — https://github.com/jni-rs/jni-rs — runtim
 jni-macros 0.22.5 — MIT OR Apache-2.0 — https://github.com/jni-rs/jni-rs — build arm64-v8a, armeabi-v7a, x86_64 — See declared license and upstream package
 jni-sys 0.4.1 — MIT OR Apache-2.0 — https://github.com/jni-rs/jni-sys — runtime arm64-v8a, armeabi-v7a, x86_64 — LICENSE-APACHE: 6dc0e068dcf3a5bc, LICENSE-MIT: 3a771adcf280ae32
 jni-sys-macros 0.4.1 — MIT OR Apache-2.0 — https://github.com/jni-rs/jni-sys — build arm64-v8a, armeabi-v7a, x86_64 — See declared license and upstream package
-libc 0.2.191 — MIT OR Apache-2.0 — https://github.com/rust-lang/libc — runtime arm64-v8a, armeabi-v7a, x86_64 — LICENSE-APACHE: 85ad950cce8752f7, LICENSE-MIT: c96302294382bf16
+libc 0.2.192 — MIT OR Apache-2.0 — https://github.com/rust-lang/libc — runtime arm64-v8a, armeabi-v7a, x86_64 — LICENSE-APACHE: 85ad950cce8752f7, LICENSE-MIT: c96302294382bf16
 litemap 0.8.3 — Unicode-3.0 — https://github.com/unicode-org/icu4x — runtime arm64-v8a, armeabi-v7a, x86_64 — LICENSE: cde87abe221f413f
 log 0.4.35 — MIT OR Apache-2.0 — https://github.com/rust-lang/log — runtime arm64-v8a, armeabi-v7a, x86_64 — LICENSE-APACHE: 954f335b8baf5e1a, LICENSE-MIT: 14435fbcd271e278
 memchr 2.8.4 — Unlicense OR MIT — https://github.com/BurntSushi/memchr — runtime arm64-v8a, armeabi-v7a, x86_64 — COPYING: 65314a6c96683f76, LICENSE-MIT: 154c1af2b38e25e5, UNLICENSE: ca2abdf695884c77
 percent-encoding 2.3.2 — MIT OR Apache-2.0 — https://github.com/servo/rust-url/ — runtime arm64-v8a, armeabi-v7a, x86_64 — LICENSE-APACHE: 954f335b8baf5e1a, LICENSE-MIT: 7a8093fb4a93f23e
 potential_utf 0.1.6 — Unicode-3.0 — https://github.com/unicode-org/icu4x — runtime arm64-v8a, armeabi-v7a, x86_64 — LICENSE: cde87abe221f413f
 proc-macro2 1.0.107 — MIT OR Apache-2.0 — https://github.com/dtolnay/proc-macro2 — build arm64-v8a, armeabi-v7a, x86_64 — LICENSE-APACHE: 85ad950cce8752f7, LICENSE-MIT: 30fefc3a7d6a0041
-psl 2.1.280 — MIT/Apache-2.0 — https://github.com/addr-rs/psl — runtime arm64-v8a, armeabi-v7a, x86_64 — LICENSE: c7c432f69bf52338
+psl 2.1.282 — MIT/Apache-2.0 — https://github.com/addr-rs/psl — runtime arm64-v8a, armeabi-v7a, x86_64 — LICENSE: c7c432f69bf52338
 psl-types 2.0.11 — MIT/Apache-2.0 — https://github.com/addr-rs/psl-types — runtime arm64-v8a, armeabi-v7a, x86_64 — LICENSE: 327af956a156f112, LICENSE-APACHE: 954f335b8baf5e1a
 quote 1.0.47 — MIT OR Apache-2.0 — https://github.com/dtolnay/quote — build arm64-v8a, armeabi-v7a, x86_64 — LICENSE-APACHE: 85ad950cce8752f7, LICENSE-MIT: 30fefc3a7d6a0041
 regex 1.13.2 — MIT OR Apache-2.0 — https://github.com/rust-lang/regex — runtime arm64-v8a, armeabi-v7a, x86_64 — LICENSE-APACHE: 954f335b8baf5e1a, LICENSE-MIT: 14435fbcd271e278
@@ -51,7 +51,7 @@ serde_derive 1.0.230 — MIT OR Apache-2.0 — https://github.com/serde-rs/serde
 serde_json 1.0.157 — MIT OR Apache-2.0 — https://github.com/serde-rs/json — runtime arm64-v8a, armeabi-v7a, x86_64 — LICENSE-APACHE: 85ad950cce8752f7, LICENSE-MIT: 30fefc3a7d6a0041
 simd_cesu8 1.2.1 — Apache-2.0 OR MIT — https://github.com/seancroach/simd_cesu8 — runtime arm64-v8a, armeabi-v7a, x86_64; build arm64-v8a, armeabi-v7a, x86_64 — LICENSE-APACHE: 954f335b8baf5e1a, LICENSE-MIT: 30fefc3a7d6a0041
 simdutf8 0.1.5 — MIT OR Apache-2.0 — https://github.com/rusticstuff/simdutf8 — runtime arm64-v8a, armeabi-v7a, x86_64; build arm64-v8a, armeabi-v7a, x86_64 — LICENSE-Apache: 4bf96504d6e83ce5, LICENSE-MIT: 1847e0e0698142ed
-smallvec 1.16.6 — MIT OR Apache-2.0 — https://github.com/smallvec/smallvec — runtime arm64-v8a, armeabi-v7a, x86_64 — LICENSE-APACHE: 954f335b8baf5e1a, LICENSE-MIT: 7f194ae45c2525a5
+smallvec 1.16.7 — MIT OR Apache-2.0 — https://github.com/smallvec/smallvec — runtime arm64-v8a, armeabi-v7a, x86_64 — LICENSE-APACHE: 954f335b8baf5e1a, LICENSE-MIT: 7f194ae45c2525a5
 stable_deref_trait 1.2.1 — MIT OR Apache-2.0 — https://github.com/storyyeller/stable_deref_trait — runtime arm64-v8a, armeabi-v7a, x86_64 — LICENSE-APACHE: 954f335b8baf5e1a, LICENSE-MIT: 5e05b024f653a5ce
 syn 2.0.119 — MIT OR Apache-2.0 — https://github.com/dtolnay/syn — build arm64-v8a, armeabi-v7a, x86_64 — LICENSE-APACHE: 85ad950cce8752f7, LICENSE-MIT: 30fefc3a7d6a0041
 syn 3.0.10 — MIT OR Apache-2.0 — https://github.com/dtolnay/syn — build arm64-v8a, armeabi-v7a, x86_64 — LICENSE-APACHE: 85ad950cce8752f7, LICENSE-MIT: 30fefc3a7d6a0041

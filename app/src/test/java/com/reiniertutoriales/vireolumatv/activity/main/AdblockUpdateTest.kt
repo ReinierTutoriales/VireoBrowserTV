@@ -159,7 +159,10 @@ class AdblockUpdateTest {
     @Test fun incompatibleViro1CacheRebuildsFromSavedTextWithoutNetwork() =
         incompatibleCacheRebuildsFromSavedTextWithoutNetwork(useViro1 = true)
 
-    private fun incompatibleCacheRebuildsFromSavedTextWithoutNetwork(useViro1: Boolean) {
+    @Test fun incompatibleV9ContainerRebuildsFromSavedTextWithoutNetwork() =
+        incompatibleCacheRebuildsFromSavedTextWithoutNetwork(useViro1 = false, useV9 = true)
+
+    private fun incompatibleCacheRebuildsFromSavedTextWithoutNetwork(useViro1: Boolean, useV9: Boolean = false) {
         assertTrue("The real native engine must be loaded", RustAdblock.isAvailable)
         val native = RustAdBlockEngine { AdblockResources.json(VireoLumaTVApp.instance) }
         var compiles = 0
@@ -201,6 +204,11 @@ class AdblockUpdateTest {
                 val scopedStart = mainEnd + Long.SIZE_BYTES + header.getLong(mainEnd).toInt()
                 cache.writeBytes("VIRO1".toByteArray(Charsets.US_ASCII) +
                     current.copyOfRange(5, mainEnd) + current.copyOfRange(scopedStart, current.size))
+            } else if (useV9) {
+                val dat = requireNotNull(javaClass.getResourceAsStream("/adblock/0.13.9.dat")).use { it.readBytes() }
+                val container = java.nio.ByteBuffer.allocate(5 + 16 + dat.size).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+                container.put("VIRO2".toByteArray(Charsets.US_ASCII)).putLong(dat.size.toLong()).put(dat).putLong(0L)
+                cache.writeBytes(container.array())
             } else {
                 cache.writeBytes(requireNotNull(javaClass.getResourceAsStream("/adblock/0.13.3.dat")).use { it.readBytes() })
                 assertEquals("Fixture was serialized by adblock 0.13.3", 6, cache.readBytes()[4].toInt())
@@ -217,7 +225,7 @@ class AdblockUpdateTest {
             // The VIRO2 container retains the engine payload at the same offset as VIRO1.
             val written = cache.readBytes()
             assertEquals("The replacement cache uses the current container", "VIRO2", String(written, 0, 5, Charsets.US_ASCII))
-            assertEquals("The replacement cache uses the current engine format", 9, written[5 + 8 + 4].toInt())
+            assertEquals("The replacement cache uses the current engine format", 10, written[5 + 8 + 4].toInt())
             val restored = requireNotNull(native.deserialize(cache))
             try {
                 assertEquals(ContentBlocker.BLOCK, restored.check(Uri.parse("https://old-cache.test/banner.js"),

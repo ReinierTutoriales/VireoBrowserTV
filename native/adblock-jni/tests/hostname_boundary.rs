@@ -32,14 +32,15 @@ fn hostname_anchor_skips_partial_labels_before_a_valid_match() {
 fn older_caches_are_rejected_and_current_rules_round_trip() {
     let v6 = include_bytes!("../../../app/src/test/resources/adblock/0.13.3.dat");
     let v8 = include_bytes!("../../../app/src/test/resources/adblock/0.13.5.dat");
-    for (legacy, version) in [(v6.as_slice(), 6), (v8.as_slice(), 8)] {
+    let v9 = include_bytes!("../../../app/src/test/resources/adblock/0.13.9.dat");
+    for (legacy, version) in [(v6.as_slice(), 6), (v8.as_slice(), 8), (v9.as_slice(), 9)] {
         assert_eq!(legacy[4], version);
         assert!(Engine::default().deserialize(legacy).is_err());
     }
     let mut filters = FilterSet::new(false);
     filters.add_filter_list("||old-cache.test^".to_owned(), ParseOptions::default());
     let serialized = Engine::new_with_filter_set(filters).serialize();
-    assert_eq!(serialized[4], 9);
+    assert_eq!(serialized[4], 10);
     let mut restored = Engine::default();
     restored.deserialize(&serialized).unwrap();
     let request = Request::new("https://old-cache.test/banner.js", "https://page.test/", "script", "GET").unwrap();
