@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.VectorDrawable
 import android.os.Build
 import com.reiniertutoriales.vireolumatv.R
 import org.junit.Assert.assertEquals
@@ -34,9 +35,11 @@ class BrandResourcesTest {
     @Test fun inAppArtworkCoversItsComposeBoundsAtMdpi() {
         val app = RuntimeEnvironment.getApplication()
         val mark = app.getDrawable(R.drawable.brand_lockup)!!
-        assertEquals(240, mark.intrinsicWidth)
-        assertEquals(103, mark.intrinsicHeight)
+        assertEquals(320, mark.intrinsicWidth)
+        assertEquals(137, mark.intrinsicHeight)
         val symbol = app.getDrawable(R.drawable.brand_symbol)!!
+        assertTrue(symbol is VectorDrawable)
+        assertTrue(app.getDrawable(R.drawable.brand_logo) is VectorDrawable)
         assertEquals(26, symbol.intrinsicWidth)
         assertEquals(26, symbol.intrinsicHeight)
     }
@@ -102,6 +105,6 @@ class BrandResourcesTest {
         render("banner", banner, 640, 360)
         render("favicon", app.getDrawable(R.drawable.brand_symbol)!!, 104, 104)
         render("internal", app.getDrawable(R.drawable.brand_logo)!!, 320, 320)
-        render("about", app.getDrawable(R.drawable.brand_lockup)!!, 960, 413)
+        render("about", app.getDrawable(R.drawable.brand_lockup)!!, 1280, 548)
     }
 }
