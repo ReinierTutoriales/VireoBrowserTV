@@ -63,6 +63,9 @@ def main():
     args = parser.parse_args()
     subprocess.run(["java", "-Djava.awt.headless=true", str(ROOT / "scripts/BrandImages.java"),
                     str(ROOT)] + (["--check"] if args.check else []), check=True)
+    banner = ROOT / "app/src/main/res/mipmap-anydpi/tv_banner.xml"
+    if hashlib.sha256(banner.read_bytes()).hexdigest() != "01b15364f79e4441c2c2f502df1837959aeaf9dc06c7f94932f622e50221e405":
+        raise SystemExit("Review the full-bleed TV banner before changing the launcher artwork")
     stale = []
     for name in ("brand_logo", "brand_symbol"):
         retired = ROOT / f"app/src/main/res/drawable-xxxhdpi/{name}.png"
