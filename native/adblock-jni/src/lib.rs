@@ -20,7 +20,7 @@ use jni::objects::{JBooleanArray, JClass, JObjectArray, JString};
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs::File;
-use std::io::{self, BufWriter, Write};
+use std::io::{self, BufWriter, Read, Write};
 use std::sync::{Arc, Mutex};
 use jni::sys::{jboolean, jint, jlong};
 use jni::{Env, EnvUnowned};
@@ -198,17 +198,35 @@ impl Blocker {
         out
     }
 
+    #[cfg(test)]
     fn deserialize(bytes: &[u8], resources: &str) -> Option<Self> {
-        let rest = bytes.strip_prefix(MAGIC.as_slice())?;
-        let length = usize::try_from(u64::from_le_bytes(rest.get(..8)?.try_into().ok()?)).ok()?;
-        let after_main = rest.get(8usize.checked_add(length)?..)?;
-        let main = &rest[8..8 + length];
-        let prio_len = usize::try_from(u64::from_le_bytes(after_main.get(..8)?.try_into().ok()?)).ok()?;
-        let prio_end = 8usize.checked_add(prio_len)?;
-        let prio_source = std::str::from_utf8(after_main.get(8..prio_end)?).ok()?.to_owned();
-        let source = std::str::from_utf8(after_main.get(prio_end..)?).ok()?.to_owned();
+        Self::restore(bytes, bytes.len() as u64, resources)
+    }
+
+    fn restore(mut input: impl Read, size: u64, resources: &str) -> Option<Self> {
+        let mut header = [0; MAGIC.len() + 8];
+        input.read_exact(&mut header).ok()?;
+        let length = u64::from_le_bytes(header.strip_prefix(MAGIC.as_slice())?.try_into().ok()?);
+        let tail = size.checked_sub(header.len() as u64 + 8)?.checked_sub(length)?;
+        // Keep the DAT separate from the unaligned VIRO2 header and auxiliary sources.
+        fn section(input: &mut impl Read, length: u64) -> Option<Vec<u8>> {
+            let len = usize::try_from(length).ok()?;
+            let mut bytes = Vec::new();
+            bytes.try_reserve_exact(len).ok()?;
+            input.take(length).read_to_end(&mut bytes).ok()?;
+            (bytes.len() == len).then_some(bytes)
+        }
+        let main = section(&mut input, length)?;
+        let mut field = [0; 8];
+        input.read_exact(&mut field).ok()?;
+        let priority = u64::from_le_bytes(field);
+        let scoped = tail.checked_sub(priority)?;
+        let prio_source = String::from_utf8(section(&mut input, priority)?).ok()?;
+        let source = String::from_utf8(section(&mut input, scoped)?).ok()?;
         let mut engine = Engine::default();
-        engine.deserialize(main).ok()?;
+        // SAFETY: ownership of the private Vec moves into Engine. Its slice is stable
+        // and no writer or file mapping can modify those bytes after the transfer.
+        unsafe { engine.deserialize_from_owner(main) }.ok()?;
         let storage = SharedResources::new(parse_resources(resources));
         let main_priorities = MainPriorities::build(prio_source, &storage);
         engine.use_resource_storage(storage.clone());
@@ -438,9 +456,10 @@ pub extern "system" fn Java_com_reiniertutoriales_vireolumatv_adblock_RustAdbloc
 ) -> jlong {
     unowned
         .with_env(|env| -> jni::errors::Result<jlong> {
-            let Ok(bytes) = std::fs::read(text(env, &path)?) else { return Ok(0) };
+            let Ok(file) = File::open(text(env, &path)?) else { return Ok(0) };
+            let Ok(metadata) = file.metadata() else { return Ok(0) };
             let resources = text(env, &resources)?;
-            Ok(Blocker::deserialize(&bytes, &resources).map_or(0, into_handle))
+            Ok(Blocker::restore(file, metadata.len(), &resources).map_or(0, into_handle))
         })
         .resolve::<ThrowRuntimeExAndDefault>()
 }
@@ -607,6 +626,21 @@ mod tests {
         let mut builder = Builder::new(parse_resources(NOOPJS));
         builder.add(rules.to_owned(), false);
         builder.finish()
+    }
+
+    #[test]
+    fn restore_rejects_invalid_section_sizes_and_short_reads() {
+        let bytes = engine_for("||ads.test^").serialize();
+        let main = MAGIC.len() + 8;
+        let end = main + u64::from_le_bytes(bytes[MAGIC.len()..main].try_into().unwrap()) as usize;
+        for offset in [MAGIC.len(), end] {
+            let mut bad = bytes.clone();
+            bad[offset..offset + 8].copy_from_slice(&u64::MAX.to_le_bytes());
+            assert!(Blocker::deserialize(&bad, NOOPJS).is_none());
+        }
+        for length in [0, main - 1, main, end - 1, end, end + 7] {
+            assert!(Blocker::restore(&bytes[..length], bytes.len() as u64, NOOPJS).is_none());
+        }
     }
 
     #[test]
