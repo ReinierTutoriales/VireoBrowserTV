@@ -10,7 +10,7 @@ Run python scripts/generate-brand-assets.py to regenerate, or pass --check to ve
 - Adaptive launcher keeps its artwork inside the 66 dp safe circle.
 - The 26 dp home icon uses the same vector geometry.
 - About uses a 1280 × 548 transparent PNG with the reference outline at x=4, y=5, width=1272, height=538 and corner radius=190. Its layout preserves that aspect ratio.
-- TV banner uses an opaque 640 × 360 PNG at xxxhdpi, corresponding to 160 × 90 dp. The launcher supplies the card mask, as in VireoFlux. Artwork keeps 5% horizontal clearance.
+- TV banner uses a transparent 640 × 360 PNG at xxxhdpi, corresponding to 160 × 90 dp. Alpha preserves the approved rounded outline within the launcher card. Artwork keeps 5% horizontal clearance.
 
 Standalone emblems scale as vectors. The wordmark remains raster artwork and retains the limits of its original resolution. No sharpened or reconstructed lettering is used.
 

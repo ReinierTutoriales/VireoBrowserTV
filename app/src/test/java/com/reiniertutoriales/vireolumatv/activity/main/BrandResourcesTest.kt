@@ -84,11 +84,15 @@ class BrandResourcesTest {
                 if (drawable is AdaptiveIconDrawable) {
                     assertTrue("Adaptive backdrop", pixels.count { it == background } > width * height / 100)
                 } else if (name == "banner") {
-                    for (x in listOf(0, width - 1)) {
-                        for (y in listOf(0, height - 1)) {
-                            assertEquals("Opaque black corner in $name", background, bitmap.getPixel(x, y))
+                    // Probe inside the artwork rectangle, where a square crop would be opaque.
+                    for (x in listOf(48, width - 49)) {
+                        for (y in listOf(72, height - 73)) {
+                            assertTrue("Rounded banner corner", (bitmap.getPixel(x, y) ushr 24) < 8)
                         }
+                        assertEquals("Solid banner side", 255, bitmap.getPixel(x, height / 2) ushr 24)
                     }
+                    assertEquals("Transparent upper margin", 0, bitmap.getPixel(width / 2, 20) ushr 24)
+                    assertEquals("Solid upper edge", 255, bitmap.getPixel(width / 2, 72) ushr 24)
                 } else {
                     for (x in listOf(width / 80, width - width / 80 - 1)) {
                         for (y in listOf(height / 40, height - height / 40 - 1)) {

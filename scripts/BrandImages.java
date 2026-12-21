@@ -1,4 +1,3 @@
-import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.geom.AffineTransform;
@@ -24,22 +23,17 @@ class BrandImages {
         if (!HexFormat.of().formatHex(digest).equals("3daaad5be97b866efd44fd453d80f54ac726736cb7d074989b37cac1cddada30"))
             throw new IllegalStateException("The About logo differs from the approved 1280 x 548 artwork");
         BufferedImage lockup = ImageIO.read(new java.io.ByteArrayInputStream(bytes));
-        // TV launchers provide their own card mask. Retain an opaque 16:9 canvas.
-        emit("mipmap-xxxhdpi/tv_banner.png", fit(lockup, 640, 360, 576.0 * 548 / 1280, Color.BLACK));
+        // Keep the approved rounded silhouette visible inside the 16:9 canvas.
+        emit("mipmap-xxxhdpi/tv_banner.png", fit(lockup, 640, 360, 576.0 * 548 / 1280));
         System.out.println(check ? "Approved About artwork and TV banner verified." : "Lossless PNG resources generated.");
     }
 
-    static BufferedImage fit(BufferedImage input, int width, int height, double contentHeight, Color backdrop) {
+    static BufferedImage fit(BufferedImage input, int width, int height, double contentHeight) {
         if (contentHeight > height || input.getWidth() * contentHeight / input.getHeight() > width)
             throw new IllegalArgumentException("Artwork exceeds canvas");
-        BufferedImage output = new BufferedImage(width, height,
-            backdrop != null ? BufferedImage.TYPE_INT_RGB : BufferedImage.TYPE_INT_ARGB);
+        BufferedImage output = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
         Graphics2D graphics = output.createGraphics();
         try {
-            if (backdrop != null) {
-                graphics.setColor(backdrop);
-                graphics.fillRect(0, 0, width, height);
-            }
             graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
             graphics.setRenderingHint(RenderingHints.KEY_ALPHA_INTERPOLATION, RenderingHints.VALUE_ALPHA_INTERPOLATION_QUALITY);
             double scale = contentHeight / input.getHeight();
