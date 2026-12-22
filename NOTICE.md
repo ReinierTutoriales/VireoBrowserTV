@@ -106,3 +106,9 @@ El acceso preinstalado incluye el favicon de YouTube distribuido por Google. La 
 
 - Fuente: https://www.gstatic.com/youtube/img/branding/favicon/favicon_144x144.png
 - SHA-256: 8639db0dbaa462e7bc11d7884c3a6cb84275dc988811cd2bfaf5cf2e65bc0fe0
+
+## Google Sans Flex
+
+- Uso: contornos de las letras del logotipo en `assets/brand/`, `app/src/main/res/drawable/brand_lockup.xml` y `app/src/main/res/mipmap-anydpi/tv_banner.xml`. La aplicación no incluye el archivo de la fuente.
+- Fuente: https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/googlesansflex
+- Licencia: SIL Open Font License 1.1, https://openfontlicense.org

@@ -5,10 +5,10 @@ with ChatGPT, without reference images. The original generation record has not
 been inspected here; this declaration does not establish exclusive rights or
 trademark clearance.
 
-The original wordmark source remains in `assets/brand/approved-source.png`.
-The owner approved the circular emblem from VireoFlux and the rounded composite
-in `app/src/main/res/drawable-xxxhdpi/brand_lockup.png`. About and the TV banner are rendered independently from the same emblem and original lettering. The launcher and home favicon
-use Android vectors derived from the shared emblem. See `assets/brand/README.md`.
+That bird logo and the later VireoLumaTV Browser artwork are no longer used; both remain in
+the Git history. The current emblem is drawn as geometry in `scripts/generate-brand-assets.py`
+and was approved by the owner on 2026-12-22. The lettering is outlined from Google Sans Flex
+(SIL Open Font License 1.1). See `assets/brand/README.md`.
 
 Promotional screenshots must be captured from an actual released build. Historical
 screenshots removed from the current tree remain recoverable from Git and backups.

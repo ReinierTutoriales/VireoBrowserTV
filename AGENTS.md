@@ -5,7 +5,7 @@ Simple WebView-only Android TV browser optimized for remote control and low-memo
 
 ## Product name (owner decision, 2026-11-11)
 - **VireoLumaTV** is the official application and project name. **VLTV** is only its initials; never interpret it as a rename or separate brand.
-- Use VireoLumaTV in app labels, repository descriptions and release titles. The approved logo uses the ring-and-V emblem and VireoLumaTV Browser wordmark; the small favicon uses the emblem. Keep the initials unchanged across languages.
+- Use VireoLumaTV in app labels, repository descriptions and release titles. The approved logo (owner decision, 2026-12-22) uses the ring with the folded V and play mark, the name VireoLuma and the caption Android TV; the small favicon uses the emblem. Keep the initials unchanged across languages.
 - Preserve this naming contract in future branding work; see `assets/brand/README.md`.
 
 ## Stack
