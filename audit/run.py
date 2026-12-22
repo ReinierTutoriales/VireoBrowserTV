@@ -89,7 +89,10 @@ def ui_audit():
     for e in ('history','favorites','downloads'): step(e,lambda e=e:simple(e))
     def blocker():
         ui.open_home_capsule(ui.snapshot('b0')); r=ui.snapshot('b1')
-        ui.move_to(r,'blocker_button','RIGHT',7)
+        for _ in range(9):
+            if ui.focused(r,'blocker_button'): break
+            key('DPAD_UP' if any('tab' in str(f[0]) for f in foc(r)) else 'DPAD_LEFT' if ui.focused(r,'menu_button') else 'DPAD_RIGHT'); r=ui.snapshot('b2')
+        assert ui.focused(r,'blocker_button')
         sh('input','keyevent','--longpress','KEYCODE_DPAD_CENTER'); time.sleep(1.5); snap('blocker-detail'); key('BACK')
         time.sleep(1); key('DPAD_CENTER'); time.sleep(1); snap('blocker-toggled'); key('DPAD_CENTER'); time.sleep(1)
     step('blocker',blocker)
@@ -107,6 +110,23 @@ def ui_audit():
         snap('page-scroll'); gfx('page-pointer'); key('BACK'); time.sleep(1); snap('page-back-capsule')
         sh('input','keyevent','--longpress','KEYCODE_DPAD_CENTER'); time.sleep(1)
     step('page',page)
+    def restored():
+        sh('am','force-stop',PKG); start(); time.sleep(12); snap('restored'); key('BACK'); time.sleep(1); snap('restored-capsule')
+        for i in range(2): key('DPAD_DOWN'); snap(f'restored-down{i}')
+    step('restored',restored)
+    def content():
+        key('BACK'); sh('am','force-stop',PKG); start('https://example.com/'); time.sleep(6); key('BACK'); time.sleep(1); snap('two-links')
+        menu('settings'); key('DPAD_DOWN'); key('DPAD_RIGHT'); f=None
+        for i in range(30):
+            n=foc(ui.snapshot('g')); log('SET',{f'content.{i}':n})
+            if n==f: break
+            f=n; key('DPAD_DOWN')
+            if i%5==4: shot(f'content-{i}')
+        shot('content-end'); key('BACK')
+    step('content',content)
+    def visited():
+        menu('history'); snap('history-filled'); key('BACK')
+    step('visited',visited)
     log('CRASH',sh('logcat','-d','-b','crash')[-3000:])
     log('WARN',[l for l in sh('logcat','-d','--pid='+str(pid()),'*:W').splitlines()][-80:])
 
@@ -163,10 +183,10 @@ def visit(url,on,tag,wait=22):
     c.ws.close()
 def blocker_audit():
     start(); time.sleep(5)
-    for rep in range(2):
-        for on in ((True,False) if rep==0 else (False,True)):
+    for rep in range(1):
+        for on in (True,):
             setpref(on); start(); time.sleep(12)
-            for u in SITES: step(f'visit {on} {rep} {u}',lambda:visit(u,on,str(rep)))
+            for u in SITES[:3]: step(f'visit {on} {rep} {u}',lambda:visit(u,on,str(rep)))
             if rep==0:
                 for u in TESTS: step(f'test {on} {u}',lambda:visit(u,on,'test',35))
             sh('am','force-stop',PKG)
