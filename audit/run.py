@@ -194,4 +194,56 @@ def blocker_audit():
             sh('am','force-stop',PKG)
     log('LOG',[l for l in sh('logcat','-d').splitlines() if 'AdBlocker' in l or 'vireo' in l.lower() and ('W ' in l or 'E ' in l)][-60:])
     sh('logcat','-c')
-{'ui':ui_audit,'blocker':blocker_audit}[sys.argv[1]]()
+
+L='http://localhost:8000'
+ADS=['https://www.popads.net/x','https://onclickads.net/x','https://popcash.net/x','https://main.exoclick.com/x','https://ad.doubleclick.net/x']
+CASES=[('anuncio directo '+u.split('/')[2],'open',u) for u in ADS]+[('anuncio tras about:blank','delayed',ADS[0]),('anuncio por enlace _blank','blank_link',ADS[1]),
+ ('anuncio tras redireccion','redirect',ADS[2]),('anuncio sin pulsar','auto',ADS[0]),('pagina original cambiada a anuncio','tabunder',ADS[0]),('doble ventana','double',ADS[1]),
+ ('legitima directa','open','https://example.com/'),('legitima _blank','blank_link','https://example.com/'),('legitima tras about:blank','delayed','https://example.com/'),
+ ('legitima escrita con document.write','write','x'),('legitima sin pulsar','auto','https://example.com/')]
+def targets(): return [x['url'] for x in json.load(urllib.request.urlopen('http://127.0.0.1:9222/json',timeout=20)) if x['type']=='page']
+def ev(c,x): return (c.send('Runtime.evaluate',expression=x,returnByValue=True).get('result') or {}).get('value')
+def blocked_lines(): return [l.split(': ',1)[-1][:120] for l in sh('logcat','-d').splitlines() if re.search(r'Blocked (a|tab)',l)]
+def click(c,expr,n=4):
+    for i in range(n):
+        key('DPAD_CENTER'); time.sleep(1.2)
+        try:
+            if ev(c,expr): return i+1
+        except Exception: return i+1
+    return 0
+def popup(name,kind,u,on):
+    from urllib.parse import quote
+    sh('am','force-stop',PKG); sh('logcat','-c'); start(f'{L}/popup.html?c={kind}&u={quote(u,safe="")}'); time.sleep(6)
+    c=Cdp(); n=0 if kind=='auto' else click(c,'window.clicked>0'); time.sleep(5)
+    try: ret=ev(c,'window.ret')
+    except Exception: ret='cerrada'
+    log('POPUP',dict(case=name,on=on,presses=n,ret=ret,targets=[t[:90] for t in targets()],log=blocked_lines()))
+    shot(('on-' if on else 'off-')+'popup-'+re.sub(r'\W+','_',name)); c.ws.close()
+WALLS=['https://blockadblock.com/','https://www.detectadblock.com/','https://www.bild.de/','https://www.spiegel.de/','https://www.dailymail.co.uk/home/index.html','https://www.forbes.com/','https://www.elmundo.es/','https://www.larazon.es/','https://www.20minutos.es/','https://www.independent.co.uk/','https://www.businessinsider.com/','https://www.geeksforgeeks.org/','https://www.programme-tv.net/','https://www.wetteronline.de/','https://www.clarin.com/']
+WORDS=r"""(()=>{const re=/ad.?block|adblocker|bloqueador|werbeblocker|bloqueur|turn off.{0,20}ad|disable.{0,25}ad|desactiva.{0,30}(anuncio|publicidad)/i;const out=[];
+const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;while((n=w.nextNode())&&out.length<6){const t=n.data.trim();if(!t||!re.test(t))continue;const p=n.parentElement;if(!p||/SCRIPT|STYLE|NOSCRIPT/.test(p.tagName))continue;const r=p.getBoundingClientRect();if(r.width&&r.height&&p.checkVisibility())out.push([Math.round(r.top),t.slice(0,160)])}
+return {scroll:getComputedStyle(document.body).overflow,chars:document.body.innerText.length,title:document.title.slice(0,80),hits:out}})()"""
+def wall(u,on):
+    sh('am','force-stop',PKG); start('https://example.com/'); time.sleep(5); c=Cdp(); c.send('Page.enable'); c.send('Page.navigate',url=u); time.sleep(16)
+    log('WALL',dict(url=u,on=on,r=ev(c,WORDS))); shot(('on-' if on else 'off-')+'wall-'+re.sub(r'\W+','_',u)[8:30]); c.ws.close()
+def detect(on):
+    sh('am','force-stop',PKG); start(L+'/detect.html'); time.sleep(12); c=Cdp()
+    log('DETECT',dict(on=on,r=ev(c,'window.R'))); shot(('on-' if on else 'off-')+'detect'); c.ws.close()
+def real(on):
+    sh('am','force-stop',PKG); sh('logcat','-c'); start('https://canyoublockit.com/extreme-test/'); time.sleep(14)
+    for i in range(6):
+        key('DPAD_CENTER'); time.sleep(4)
+    log('REAL',dict(on=on,targets=[t[:110] for t in targets()],log=blocked_lines())); shot(('on-' if on else 'off-')+'real')
+    sh('logcat','-c')
+def popup_audit():
+    subprocess.run(['adb','reverse','tcp:8000','tcp:8000'],check=True); start(); time.sleep(6)
+    for on in (True,False):
+        setpref(on); start(); time.sleep(12)
+        step(f'detect {on}',lambda:detect(on)); step(f'real {on}',lambda:real(on))
+        for n,k,u in CASES: step(f'popup {on} {n}',lambda:popup(n,k,u,on))
+def wall_audit():
+    start(); time.sleep(5)
+    for on in (True,False):
+        setpref(on); start(); time.sleep(12)
+        for u in WALLS: step(f'wall {on} {u}',lambda:wall(u,on))
+{'ui':ui_audit,'blocker':blocker_audit,'popups':popup_audit,'walls':wall_audit}[sys.argv[1]]()

@@ -1,0 +1,15 @@
+<!doctype html><meta charset=utf-8><title>popup</title><style>html,body{height:100%;margin:0}a,div{display:block;height:100%;font-size:40px}</style><body><script>
+const q=new URLSearchParams(location.search),c=q.get('c'),u=q.get('u');window.clicked=0;window.ret='';
+if(c==='blank_link'){document.body.innerHTML='<a target=_blank href="'+u+'">enlace</a>';document.addEventListener('click',()=>clicked++)}
+else{document.body.insertAdjacentHTML('beforeend','<div>pulsa</div>');
+const go=()=>{let w;
+ if(c==='open')w=window.open(u);
+ if(c==='delayed'){w=window.open('about:blank');setTimeout(()=>{try{w.location=u}catch(e){}},300)}
+ if(c==='write'){w=window.open('');try{w.document.write('<h1>ventana legitima escrita</h1>')}catch(e){}}
+ if(c==='tabunder'){w=window.open(location.href.replace('tabunder','none'));setTimeout(()=>location.href=u,200)}
+ if(c==='double'){w=window.open('https://example.com/');window.open(u)}
+ if(c==='redirect')w=window.open('/r?u='+encodeURIComponent(u));
+ window.ret=String(!!w)};
+if(c==='auto')setTimeout(()=>{const w=window.open(u);window.ret=String(!!w)},1500);
+else document.addEventListener('click',()=>{if(clicked++===0)go()})}
+</script>

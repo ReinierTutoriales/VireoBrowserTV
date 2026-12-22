@@ -1,0 +1,27 @@
+<!doctype html><meta charset=utf-8><title>detect</title><body><h1>Detectores</h1><div id=o></div>
+<script src="/lib/blockadblock.js"></script><script src="/lib/fuckadblock.js"></script>
+<script>
+const R=window.R={};const set=(k,v)=>{R[k]=v};
+const script=(k,u,ok)=>{const s=document.createElement('script');s.src=u;s.onerror=()=>set(k,'DETECTADO: onerror');s.onload=()=>setTimeout(()=>{let v;try{v=ok()}catch(e){v=String(e)}set(k,v===true?'no':'DETECTADO: falta API '+v)},400);document.head.append(s)};
+const bait=(k,cls,id)=>{const d=document.createElement('div');d.className=cls;if(id)d.id=id;d.innerHTML='&nbsp;';d.style.cssText='width:1px;height:1px;position:absolute;left:-9999px';document.body.append(d);
+ setTimeout(()=>{const c=getComputedStyle(d);set(k,(!d.isConnected||d.offsetHeight===0||d.offsetParent===null||c.display==='none'||c.visibility==='hidden')?'DETECTADO: cebo oculto':'no')},3000)};
+bait('cebo adsbox','ad ads doubleclick ad-placement ad-placeholder adbadge BannerAd adsbox');
+bait('cebo pub_300x250','pub_300x250 pub_300x250m pub_728x90 text-ad textAd text_ad text_ads text-ads text-ad-links');
+bait('cebo adsbygoogle','adsbygoogle');bait('cebo banner_ad','banner_ad','banner_ad');
+script('script propio ads.js','/ads.js',()=>window.canRunAds===true);
+script('script propio pagead.js','/js/pagead.js',()=>window.showAdsLoaded===true);
+script('adsbygoogle','https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js',()=>window.adsbygoogle&&(adsbygoogle.loaded===true||adsbygoogle.push!==Array.prototype.push));
+script('gpt','https://securepubads.g.doubleclick.net/tag/js/gpt.js',()=>window.googletag&&googletag.apiReady===true);
+script('ima','https://imasdk.googleapis.com/js/sdkloader/ima3.js',()=>!!(window.google&&google.ima&&google.ima.AdsLoader));
+script('analytics','https://www.google-analytics.com/analytics.js',()=>typeof window.ga==='function');
+script('amazon apstag','https://c.amazon-adsystem.com/aax2/apstag.js',()=>!!window.apstag);
+const f=(k,u,o)=>fetch(u,o).then(async r=>set(k,(r.type==='opaque'||r.ok)?'no':'DETECTADO: estado '+r.status)).catch(e=>set(k,'DETECTADO: fetch rechazado'));
+f('fetch no-cors adsbygoogle','https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js',{mode:'no-cors'});
+f('fetch HEAD adsbygoogle','https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js',{method:'HEAD',mode:'no-cors'});
+f('fetch no-cors doubleclick','https://static.doubleclick.net/instream/ad_status.js',{mode:'no-cors'});
+f('fetch propio ads.js','/ads.js');
+const i=new Image();i.onload=()=>set('imagen anuncio','no');i.onerror=()=>set('imagen anuncio','DETECTADO: onerror');i.src='https://www.google.com/favicon.ico?adsize=1&advertiser=1&ad_box_=1';
+const g=(k,o)=>{try{if(!o)return set(k,'biblioteca ausente');set(k,'sin respuesta');o.onDetected(()=>set(k,'DETECTADO'));o.onNotDetected(()=>set(k,'no'));o.check&&o.check(false)}catch(e){set(k,String(e))}};
+addEventListener('load',()=>{g('BlockAdBlock',window.blockAdBlock);g('FuckAdBlock',window.fuckAdBlock)});
+setTimeout(()=>{o.innerHTML=Object.entries(R).map(([k,v])=>'<p>'+k+': '+v).join('')},7000);
+</script>

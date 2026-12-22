@@ -6,4 +6,8 @@ adb shell settings put system accelerometer_rotation 0; adb shell settings put s
 adb shell dumpsys webviewupdate | head -8
 adb install --no-incremental -g candidate/*.apk
 adb shell am wait-for-broadcast-idle; sleep 5
-python3 audit/run.py "$1"
+mkdir -p audit/www/lib
+curl -sSfL https://cdn.jsdelivr.net/npm/blockadblock@3.2.1/blockadblock.js -o audit/www/lib/blockadblock.js || echo "@@NOLIB blockadblock"
+curl -sSfL https://cdn.jsdelivr.net/npm/fuckadblock@3.2.1/fuckadblock.js -o audit/www/lib/fuckadblock.js || echo "@@NOLIB fuckadblock"
+python3 audit/server.py & sleep 1
+python3 audit/run.py "$1"; kill %1 || true
