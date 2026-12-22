@@ -4,9 +4,7 @@ import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.AdaptiveIconDrawable
-import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
-import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.VectorDrawable
 import android.os.Build
 import com.reiniertutoriales.vireolumatv.R
@@ -37,8 +35,9 @@ class BrandResourcesTest {
     @Test fun inAppArtworkCoversItsComposeBoundsAtMdpi() {
         val app = RuntimeEnvironment.getApplication()
         val mark = app.getDrawable(R.drawable.brand_lockup)!!
-        assertEquals(320, mark.intrinsicWidth)
-        assertEquals(137, mark.intrinsicHeight)
+        assertTrue(mark is VectorDrawable)
+        assertEquals(480, mark.intrinsicWidth)
+        assertEquals(180, mark.intrinsicHeight)
         val symbol = app.getDrawable(R.drawable.brand_symbol)!!
         assertTrue(symbol is VectorDrawable)
         assertTrue(app.getDrawable(R.drawable.brand_logo) is VectorDrawable)
@@ -73,10 +72,8 @@ class BrandResourcesTest {
         val app = RuntimeEnvironment.getApplication()
         val icon = app.getDrawable(R.mipmap.ic_launcher)!!
         val banner = app.getDrawable(R.mipmap.tv_banner)!!
-        // Preserve the full wordmark when a launcher draws above the mdpi intrinsic size.
-        val art = (banner as LayerDrawable).getDrawable(0) as BitmapDrawable
-        assertEquals(640, art.bitmap.width)
-        assertEquals(360, art.bitmap.height)
+        // A vector stays sharp when a launcher draws above the mdpi intrinsic size.
+        assertTrue(banner is VectorDrawable)
         assertTrue(icon is AdaptiveIconDrawable)
         val background = app.getColor(R.color.brand_background)
         fun render(name: String, drawable: Drawable, width: Int, height: Int) {
@@ -89,13 +86,13 @@ class BrandResourcesTest {
                 assertTrue("Visible mark in $name", pixels.count { (it shr 8 and 255) > 100 && (it and 255) > 100 && (it shr 16 and 255) < 40 } > width * height / 100)
                 if (name == "banner" || name == "about") {
                     // Measure the ring along its horizontal diameter, before the wordmark.
-                    val scan = if (name == "banner") 0 until 246 else 0 until 480
+                    val scan = if (name == "banner") 0 until 310 else 0 until 400
                     val ring = scan.filter { x ->
                         val pixel = bitmap.getPixel(x, height / 2)
-                        (pixel shr 8 and 255) > 128 && (pixel shr 16 and 255) < 40
+                        (pixel shr 8 and 255) > 110
                     }
-                    val left = if (name == "banner") 65 else 73
-                    val diameter = if (name == "banner") 176 else 390
+                    val left = if (name == "banner") 24 else 63
+                    val diameter = if (name == "banner") 280 else 322
                     assertEquals("$name ring position", left.toDouble(), ring.first().toDouble(), 3.0)
                     assertEquals("$name ring diameter", diameter.toDouble(), (ring.last() - ring.first() + 1).toDouble(), 4.0)
                 }
@@ -125,6 +122,6 @@ class BrandResourcesTest {
         render("banner", banner, 640, 360)
         render("favicon", app.getDrawable(R.drawable.brand_symbol)!!, 104, 104)
         render("internal", app.getDrawable(R.drawable.brand_logo)!!, 320, 320)
-        render("about", app.getDrawable(R.drawable.brand_lockup)!!, 1280, 548)
+        render("about", app.getDrawable(R.drawable.brand_lockup)!!, 1280, 480)
     }
 }

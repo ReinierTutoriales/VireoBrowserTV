@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/brand/approved-source.png" width="480" alt="VireoLumaTV Browser para Android TV">
+  <img src="assets/brand/vireoluma-logo.svg" width="480" alt="VireoLuma para Android TV">
 </p>
 
 <h1 align="center">VireoLumaTV</h1>
