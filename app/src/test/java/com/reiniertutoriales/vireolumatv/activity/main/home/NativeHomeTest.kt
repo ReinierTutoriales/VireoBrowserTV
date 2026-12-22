@@ -400,6 +400,12 @@ class NativeHomeTest {
         assertTrue(f.activity.isFinishing)
     }
 
+    @Test fun aRestoredHomeTabCountsAsHomeAtStartup() = Fixture().use { f ->
+        assertFalse("Its stored address is the page's, not the setting", f.tab.url == f.activity.config.homePage)
+        f.home.update(f.tab)
+        assertTrue("The capsule opens and takes focus, as on the first start", f.activity.startsOnHome(f.tab))
+    }
+
     @Test fun backWhileTheCapsulePreviewsAnotherTabReturnsToHome() = Fixture().use { f ->
         f.home.update(f.tab)
         f.finishRead()

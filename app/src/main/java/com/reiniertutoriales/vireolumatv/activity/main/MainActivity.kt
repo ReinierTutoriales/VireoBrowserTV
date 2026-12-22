@@ -225,10 +225,15 @@ open class MainActivity : ComponentActivity() {
             else -> changeTab(tabStore.openTabs.firstOrNull { it.selected } ?: tabStore.openTabs[0])
         }
         val shown = tabStore.currentTab.value
-        if (shown == null || shown.url == browserSettings.homePage) openCapsule()
+        if (shown == null || startsOnHome(shown)) openCapsule()
         startupDone = true
         checkForUpdateIfDue()
     }
+
+    /** A new tab holds the home address setting ("about:home"); a restored one, the address its page reported. */
+    @VisibleForTesting
+    internal fun startsOnHome(shown: BrowserTab): Boolean =
+        nativeHome?.isVisible == true || shown.url == config.homePage
 
     @VisibleForTesting internal var updateCheck: Job? = null
     @VisibleForTesting internal var updateTimer: Job? = null
