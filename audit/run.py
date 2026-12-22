@@ -32,7 +32,7 @@ def step(name, fn):
     except Exception as e: log('STEP',{name:'FAIL '+repr(e)[:400]}); traceback.print_exc(); shot('fail-'+name)
 def start(url=None):
     a=['am','start','-W','-n',f'{PKG}/.activity.main.MainActivity']
-    if url: a+=['-a','android.intent.action.VIEW','-d',url]
+    if url: a+=['-a','android.intent.action.VIEW','-d',"'"+url+"'"]
     return sh(*a)
 
 def ui_audit():
@@ -219,31 +219,64 @@ def popup(name,kind,u,on):
     except Exception: ret='cerrada'
     log('POPUP',dict(case=name,on=on,presses=n,ret=ret,targets=[t[:90] for t in targets()],log=blocked_lines()))
     shot(('on-' if on else 'off-')+'popup-'+re.sub(r'\W+','_',name)); c.ws.close()
-WALLS=['https://blockadblock.com/','https://www.detectadblock.com/','https://www.bild.de/','https://www.spiegel.de/','https://www.dailymail.co.uk/home/index.html','https://www.forbes.com/','https://www.elmundo.es/','https://www.larazon.es/','https://www.20minutos.es/','https://www.independent.co.uk/','https://www.businessinsider.com/','https://www.geeksforgeeks.org/','https://www.programme-tv.net/','https://www.wetteronline.de/','https://www.clarin.com/']
+WALLS=['https://blockadblock.com/','https://www.detectadblock.com/','https://www.bild.de/','https://www.spiegel.de/','https://www.dailymail.co.uk/home/index.html','https://www.forbes.com/','https://www.elmundo.es/','https://www.larazon.es/','https://www.20minutos.es/','https://www.independent.co.uk/','https://www.businessinsider.com/','https://www.geeksforgeeks.org/','https://www.programme-tv.net/','https://www.wetteronline.de/','https://www.clarin.com/','https://www.thewindowsclub.com/','https://www.wunderground.com/','https://www.macrumors.com/','https://www.onlinegdb.com/']
 WORDS=r"""(()=>{const re=/ad.?block|adblocker|bloqueador|werbeblocker|bloqueur|turn off.{0,20}ad|disable.{0,25}ad|desactiva.{0,30}(anuncio|publicidad)/i;const out=[];
 const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;while((n=w.nextNode())&&out.length<6){const t=n.data.trim();if(!t||!re.test(t))continue;const p=n.parentElement;if(!p||/SCRIPT|STYLE|NOSCRIPT/.test(p.tagName))continue;const r=p.getBoundingClientRect();if(r.width&&r.height&&p.checkVisibility())out.push([Math.round(r.top),t.slice(0,160)])}
 return {scroll:getComputedStyle(document.body).overflow,chars:document.body.innerText.length,title:document.title.slice(0,80),hits:out}})()"""
+NAIVE=['*googlesyndication.com*','*doubleclick.net*','*imasdk.googleapis.com*','*amazon-adsystem.com*','*google-analytics.com*','*googletagservices.com*','*adsbygoogle*','*/ads.js*','*pagead*','*prebid*','*adnxs*','*taboola*','*outbrain*','*criteo*']
+HIDE="addEventListener('DOMContentLoaded',()=>{const s=document.createElement('style');s.textContent='.adsbox,.ad-placement,.pub_300x250,.textAd,.text-ad,.banner_ad,.adsbygoogle,.ads,.ad{display:none!important}';document.documentElement.append(s)})"
+def naive(c): # positive control: a blocker with no anti-detection
+    c.send('Network.enable'); c.send('Network.setCacheDisabled',cacheDisabled=True); c.send('Network.setBlockedURLs',urls=NAIVE); c.send('Page.addScriptToEvaluateOnNewDocument',source=HIDE)
+def frames(c):
+    out=[]
+    def walk(t):
+        f=t['frame']; w=c.send('Page.createIsolatedWorld',frameId=f['id']).get('executionContextId')
+        if w:
+            v=(c.send('Runtime.evaluate',expression=WORDS,contextId=w,returnByValue=True).get('result') or {}).get('value')
+            if v and v['hits']: out.append([f['url'][:80],v['hits']])
+        for k in t.get('childFrames',[])[:25]: walk(k)
+    walk(c.send('Page.getFrameTree')['frameTree']); return out
 def wall(u,on):
-    sh('am','force-stop',PKG); start('https://example.com/'); time.sleep(5); c=Cdp(); c.send('Page.enable'); c.send('Page.navigate',url=u); time.sleep(16)
-    log('WALL',dict(url=u,on=on,r=ev(c,WORDS))); shot(('on-' if on else 'off-')+'wall-'+re.sub(r'\W+','_',u)[8:30]); c.ws.close()
+    mode={True:'on',False:'off',None:'naive'}[on]
+    sh('am','force-stop',PKG); start('https://example.com/'); time.sleep(5); c=Cdp(); c.send('Page.enable'); c.send('Network.enable')
+    if on is None: naive(c)
+    c.ev=[]; c.send('Page.navigate',url=u); c.drain(16)
+    log('WALL',dict(url=u,mode=mode,r=ev(c,WORDS),frames=frames(c))); shot(mode+'-wall-'+re.sub(r'\W+','_',u)[8:30])
+    if 'detectadblock' in u:
+        bad=[(e['params']['response']['url'][:160],e['params']['response']['status'],e['params']['response']['mimeType']) for e in c.ev if e.get('method')=='Network.responseReceived' and (e['params']['response']['status']>=400 or re.search('ad|pub',e['params']['response']['url'].split('detectadblock.com')[-1]))]
+        log('DETAIL',dict(mode=mode,resp=bad,failed=[e['params'] for e in c.ev if e.get('method')=='Network.loadingFailed'][:10],
+            urls=[e['params']['request']['url'][:160] for e in c.ev if e.get('method')=='Network.requestWillBeSent'],
+            inline=ev(c,"[...document.scripts].filter(s=>!s.src&&/block|bait|ads/i.test(s.text)).map(s=>s.text.slice(0,3000)).slice(0,4)"),
+            text=ev(c,"document.body.innerText.slice(0,5000)")))
+    c.ws.close()
 def detect(on):
-    sh('am','force-stop',PKG); start(L+'/detect.html'); time.sleep(12); c=Cdp()
-    log('DETECT',dict(on=on,r=ev(c,'window.R'))); shot(('on-' if on else 'off-')+'detect'); c.ws.close()
+    mode={True:'on',False:'off',None:'naive'}[on]
+    sh('am','force-stop',PKG); start('https://example.com/'); time.sleep(5); c=Cdp(); c.send('Page.enable')
+    if on is None: naive(c)
+    c.send('Page.navigate',url=L+'/detect.html'); time.sleep(11)
+    log('DETECT',dict(mode=mode,r=ev(c,'window.R'))); shot(('on-' if on else 'off-')+'detect'); c.ws.close()
 def real(on):
     sh('am','force-stop',PKG); sh('logcat','-c'); start('https://canyoublockit.com/extreme-test/'); time.sleep(14)
     for i in range(6):
         key('DPAD_CENTER'); time.sleep(4)
+    Cdp().ws.close()
     log('REAL',dict(on=on,targets=[t[:110] for t in targets()],log=blocked_lines())); shot(('on-' if on else 'off-')+'real')
     sh('logcat','-c')
+def home_restored():
+    ui=RemoteUi(OUT,PKG,'ui'); sh('pm','clear',PKG); start(); time.sleep(12)
+    for n in ('home-first','home-restored'):
+        r=ui.snapshot(n); log('FOCUS',{n:foc(r)}); shot(n); key('HOME'); time.sleep(3); sh('am','force-stop',PKG); start(); time.sleep(12)
 def popup_audit():
+    step('home restored',home_restored)
     subprocess.run(['adb','reverse','tcp:8000','tcp:8000'],check=True); start(); time.sleep(6)
     for on in (True,False):
         setpref(on); start(); time.sleep(12)
         step(f'detect {on}',lambda:detect(on)); step(f'real {on}',lambda:real(on))
+        if not on: step('detect naive',lambda:detect(None))
         for n,k,u in CASES: step(f'popup {on} {n}',lambda:popup(n,k,u,on))
 def wall_audit():
     start(); time.sleep(5)
-    for on in (True,False):
-        setpref(on); start(); time.sleep(12)
+    for on in (True,False,None):
+        setpref(bool(on)); start(); time.sleep(12)
         for u in WALLS: step(f'wall {on} {u}',lambda:wall(u,on))
 {'ui':ui_audit,'blocker':blocker_audit,'popups':popup_audit,'walls':wall_audit}[sys.argv[1]]()
