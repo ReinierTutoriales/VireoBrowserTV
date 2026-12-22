@@ -31,8 +31,19 @@ import org.json.JSONTokener
  */
 class WebViewPageEngine(val tab: BrowserTab) : PageEngine {
     private var webView: BrowserWebView? = null
+        set(value) {
+            field = value
+            if (value == null) blocking = null
+        }
     /** The window the tab is shown in; JavaScript bridge calls use it as well. */
     internal var window: PageWindow? = null
+    /**
+     * The window whose blocker answers for this page, read on WebView's worker threads. It outlives
+     * [window] while the page does: a pop-up's opener keeps running behind it, and that is when
+     * pages send their own tab to an ad.
+     */
+    @Volatile internal var blocking: PageWindow? = null
+        private set
     private var container: PointerLayout? = null
     private var fullscreenView: View? = null
     /** The page's pointer mode before fullscreen, restored after it (D-pad mode stays D-pad mode). */
@@ -141,6 +152,7 @@ class WebViewPageEngine(val tab: BrowserTab) : PageEngine {
         val view = checkNotNull(webView) { "The WebView must exist before it is attached" }
         val cursor = parent as PointerLayout
         this.window = window
+        blocking = window
         container = cursor
         cursor.removeAllViews()
         cursor.addView(view)
@@ -250,7 +262,7 @@ class WebViewPageEngine(val tab: BrowserTab) : PageEngine {
 
     /** The request classified once and matched once (or found in the decision cache). */
     internal fun adVerdict(request: WebResourceRequest, page: Uri): AdVerdict {
-        val target = window ?: return AdVerdict.ALLOW
+        val target = blocking ?: return AdVerdict.ALLOW
         val url = request.url
         val mainFrame = request.isForMainFrame
         val method = request.method ?: "GET"
@@ -269,7 +281,7 @@ class WebViewPageEngine(val tab: BrowserTab) : PageEngine {
 
     internal fun onPopupPageFinished(url: String?) { tab.popupGuard?.onPageFinished(url) }
 
-    internal fun isTabUnderAd(url: Uri): Boolean = window?.isTabUnderAd(url, webView?.currentOriginalUrl) ?: false
+    internal fun isTabUnderAd(url: Uri): Boolean = blocking?.isTabUnderAd(url, webView?.currentOriginalUrl) ?: false
 
     /** The renderer died: the dead view goes, and the tab reloads its address instead of its history. */
     internal fun onRenderProcessGone(affectedView: WebView): Boolean {

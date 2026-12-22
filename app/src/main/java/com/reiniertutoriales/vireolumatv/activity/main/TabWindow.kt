@@ -374,7 +374,7 @@ internal class TabWindow(private val browser: MainActivity, private val tab: Bro
     private companion object {
         const val TAG = "TabWindow"
         const val PREVIEW_DELAY_MS = 1500L
-        // A pop-up that has requested no page by then (about:blank and document.write) is shown.
+        // A pop-up that has requested no page by then (about:blank and document.write) is closed.
         const val POPUP_DECISION_TIMEOUT_MS = 1200L
     }
 }

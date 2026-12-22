@@ -59,7 +59,7 @@ open class BrowserWebView(context: Context, internal val engine: WebViewPageEngi
     private val pendingBlockedAds = AtomicInteger(0)
     private val reportBlockedAds = Runnable {
         val count = pendingBlockedAds.getAndSet(0)
-        if (count > 0 && !destroyed.get()) window?.onAdsBlocked(count)
+        if (count > 0 && !destroyed.get()) engine.blocking?.onAdsBlocked(count)
     }
 
     init {

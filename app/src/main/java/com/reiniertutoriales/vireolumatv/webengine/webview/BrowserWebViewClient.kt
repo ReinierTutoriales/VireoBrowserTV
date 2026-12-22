@@ -15,7 +15,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.core.net.toUri
 import com.reiniertutoriales.vireolumatv.Config
-import com.reiniertutoriales.vireolumatv.adblock.AdblockSurrogates
+import com.reiniertutoriales.vireolumatv.adblock.AdblockRequestClassifier
 import java.io.IOException
 import java.net.URLConnection
 
@@ -65,12 +65,13 @@ internal class BrowserWebViewClient(private val view: BrowserWebView) : WebViewC
                 return homePageAsset(homeAsset) ?: super.shouldInterceptRequest(view, request)
             }
         }
-        if (page == null || window?.blocksAds != true) return super.shouldInterceptRequest(view, request)
+        if (page == null || engine.blocking?.blocksAds != true) return super.shouldInterceptRequest(view, request)
         val verdict = engine.adVerdict(request, page)
         if (!verdict.blocked) return super.shouldInterceptRequest(view, request)
         this.view.countBlockedAd()
-        verdict.redirect?.let { BlockedResponses.dataUrl(it, request.requestHeaders) }?.let { return it }
-        return AdblockSurrogates.responseFor(resourceContext, request.url, request.requestHeaders) ?: BlockedResponses.blocked()
+        val headers = request.requestHeaders.orEmpty()
+        val type = AdblockRequestClassifier.classify(request.url, headers, request.isForMainFrame, request.method ?: "GET")
+        return BlockedResponses.answer(resourceContext, request.url, headers, type, verdict)
     }
 
     /** The packaged home page is served from assets/pages/home under its own https address. */

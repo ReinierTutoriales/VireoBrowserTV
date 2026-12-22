@@ -1,12 +1,27 @@
 package com.reiniertutoriales.vireolumatv.webengine.webview
 
+import android.content.Context
 import android.net.Uri
 import android.util.Base64
 import android.webkit.WebResourceResponse
+import com.reiniertutoriales.vireolumatv.adblock.AdVerdict
 import com.reiniertutoriales.vireolumatv.adblock.AdblockSurrogates
 
 /** Answers for blocked requests, shared by page and service worker interception. */
 internal object BlockedResponses {
+    /** A transparent 1x1 GIF. */
+    private const val EMPTY_IMAGE = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+
+    /**
+     * What a blocked request receives: the lists' replacement, then a library surrogate. A blocked
+     * image loads empty, since its error event is what "ad blocker detected" checks listen for.
+     */
+    fun answer(context: Context, url: Uri, headers: Map<String, String>, type: String, verdict: AdVerdict): WebResourceResponse =
+        verdict.redirect?.let { dataUrl(it, headers) }
+            ?: AdblockSurrogates.responseFor(context, url, headers)
+            ?: (if (type == "image") dataUrl(EMPTY_IMAGE, headers) else null)
+            ?: blocked()
+
     fun blocked() = WebResourceResponse("text/plain", "utf-8", "".byteInputStream()).apply {
         setStatusCodeAndReasonPhrase(403, "Blocked")
     }

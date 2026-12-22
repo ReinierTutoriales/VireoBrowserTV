@@ -1,0 +1,63 @@
+package com.reiniertutoriales.vireolumatv.webengine.webview
+
+import android.net.Uri
+import android.webkit.WebResourceRequest
+import com.reiniertutoriales.vireolumatv.VireoLumaTVApp
+import com.reiniertutoriales.vireolumatv.adblock.AdVerdict
+import com.reiniertutoriales.vireolumatv.model.BrowserTab
+import com.reiniertutoriales.vireolumatv.webengine.PageWindow
+import com.reiniertutoriales.vireolumatv.widgets.cursor.PointerLayout
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import java.lang.reflect.Proxy
+
+/** A pop-up's opener runs on behind it; its requests and navigations are still filtered. */
+@RunWith(RobolectricTestRunner::class)
+@Config(application = VireoLumaTVApp::class, sdk = [28])
+class BackgroundPageBlockingTest {
+    private class Request(private val address: String, private val mainFrame: Boolean) : WebResourceRequest {
+        override fun getUrl(): Uri = Uri.parse(address)
+        override fun isForMainFrame() = mainFrame
+        override fun isRedirect() = false
+        override fun hasGesture() = false
+        override fun getMethod() = "GET"
+        override fun getRequestHeaders() = emptyMap<String, String>()
+    }
+
+    private fun isAd(url: Any?) = (url as Uri).host == "ads.test"
+
+    private val window = Proxy.newProxyInstance(PageWindow::class.java.classLoader, arrayOf(PageWindow::class.java)) { _, method, args ->
+        when (method.name) {
+            "getBlocksAds" -> true
+            "adVerdict" -> if (isAd(args[0])) AdVerdict.BLOCK else AdVerdict.ALLOW
+            "isTabUnderAd" -> isAd(args[0])
+            "interceptNavigation" -> false
+            else -> null
+        }
+    } as PageWindow
+
+    @Test fun anOpenerSetAsideForItsPopupIsStillFiltered() {
+        val app = RuntimeEnvironment.getApplication()
+        val engine = WebViewPageEngine(BrowserTab())
+        try {
+            val page = engine.createView(app) as BrowserWebView
+            val client = page.webViewClient
+            page.currentOriginalUrl = Uri.parse("https://site.test/")
+            engine.attach(window, PointerLayout(app))
+            engine.detach(destroyView = false)
+            assertTrue("The opener may not send its own tab to an ad",
+                client.shouldOverrideUrlLoading(page, Request("https://ads.test/go", mainFrame = true)))
+            assertFalse(client.shouldOverrideUrlLoading(page, Request("https://site.test/next", mainFrame = true)))
+            assertEquals(403, client.shouldInterceptRequest(page, Request("https://ads.test/tag.js", mainFrame = false))!!.statusCode)
+            assertNull(client.shouldInterceptRequest(page, Request("https://site.test/app.js", mainFrame = false)))
+        } finally { engine.detach(destroyView = true) }
+        assertNull("A destroyed page keeps no window", engine.blocking)
+    }
+}
