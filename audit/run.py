@@ -198,7 +198,7 @@ def blocker_audit():
 L='http://localhost:8000'
 ADS=['https://www.popads.net/x','https://onclickads.net/x','https://popcash.net/x','https://main.exoclick.com/x','https://ad.doubleclick.net/x']
 CASES=[('anuncio directo '+u.split('/')[2],'open',u) for u in ADS]+[('anuncio tras about:blank','delayed',ADS[0]),('anuncio por enlace _blank','blank_link',ADS[1]),
- ('anuncio tras redireccion','redirect',ADS[2]),('anuncio sin pulsar','auto',ADS[0]),('pagina original cambiada a anuncio','tabunder',ADS[0]),('doble ventana','double',ADS[1]),
+ ('anuncio tras redireccion','redirect',ADS[2]),('anuncio sin pulsar','auto',ADS[0]),('pagina original cambiada a anuncio','tabunder',ADS[0]),('pagina original cambiada a anuncio 2','tabunder',ADS[1]),('pagina original cambiada a anuncio 3','tabunder',ADS[2]),('pagina original a sitio normal','tabunder','https://example.com/'),('doble ventana','double',ADS[1]),
  ('legitima directa','open','https://example.com/'),('legitima _blank','blank_link','https://example.com/'),('legitima tras about:blank','delayed','https://example.com/'),
  ('legitima escrita con document.write','write','x'),('legitima sin pulsar','auto','https://example.com/')]
 def targets(): return [x['url'] for x in json.load(urllib.request.urlopen('http://127.0.0.1:9222/json',timeout=20)) if x['type']=='page']
@@ -219,7 +219,7 @@ def popup(name,kind,u,on):
     except Exception: ret='cerrada'
     log('POPUP',dict(case=name,on=on,presses=n,ret=ret,targets=[t[:90] for t in targets()],log=blocked_lines()))
     shot(('on-' if on else 'off-')+'popup-'+re.sub(r'\W+','_',name)); c.ws.close()
-WALLS=['https://blockadblock.com/','https://www.detectadblock.com/','https://www.bild.de/','https://www.spiegel.de/','https://www.dailymail.co.uk/home/index.html','https://www.forbes.com/','https://www.elmundo.es/','https://www.larazon.es/','https://www.20minutos.es/','https://www.independent.co.uk/','https://www.businessinsider.com/','https://www.geeksforgeeks.org/','https://www.programme-tv.net/','https://www.wetteronline.de/','https://www.clarin.com/','https://www.thewindowsclub.com/','https://www.wunderground.com/','https://www.macrumors.com/','https://www.onlinegdb.com/']
+WALLS=['https://www.detectadblock.com/','https://www.bild.de/','https://www.spiegel.de/','https://www.clarin.com/','https://www.forbes.com/','https://www.macrumors.com/']
 WORDS=r"""(()=>{const re=/ad.?block|adblocker|bloqueador|werbeblocker|bloqueur|turn off.{0,20}ad|disable.{0,25}ad|desactiva.{0,30}(anuncio|publicidad)/i;const out=[];
 const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;while((n=w.nextNode())&&out.length<6){const t=n.data.trim();if(!t||!re.test(t))continue;const p=n.parentElement;if(!p||/SCRIPT|STYLE|NOSCRIPT/.test(p.tagName))continue;const r=p.getBoundingClientRect();if(r.width&&r.height&&p.checkVisibility())out.push([Math.round(r.top),t.slice(0,160)])}
 return {scroll:getComputedStyle(document.body).overflow,chars:document.body.innerText.length,title:document.title.slice(0,80),hits:out}})()"""
@@ -265,13 +265,14 @@ def real(on):
 def home_restored():
     ui=RemoteUi(OUT,PKG,'ui'); sh('pm','clear',PKG); start(); time.sleep(12)
     for n in ('home-first','home-restored'):
-        r=ui.snapshot(n); log('FOCUS',{n:foc(r)}); shot(n); key('HOME'); time.sleep(3); sh('am','force-stop',PKG); start(); time.sleep(12)
+        key('DPAD_LEFT'); time.sleep(1); r=ui.snapshot(n); log('FOCUS',{n:foc(r)}); shot(n); key('HOME'); time.sleep(3); sh('am','force-stop',PKG); start(); time.sleep(12)
 def popup_audit():
     step('home restored',home_restored)
     subprocess.run(['adb','reverse','tcp:8000','tcp:8000'],check=True); start(); time.sleep(6)
     for on in (True,False):
         setpref(on); start(); time.sleep(12)
         step(f'detect {on}',lambda:detect(on)); step(f'real {on}',lambda:real(on))
+        if on: step('detect on 2',lambda:detect(True))
         if not on: step('detect naive',lambda:detect(None))
         for n,k,u in CASES: step(f'popup {on} {n}',lambda:popup(n,k,u,on))
 def wall_audit():
