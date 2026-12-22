@@ -55,6 +55,14 @@ class ServiceWorkerFilterTest {
         assertEquals(Triple("https://ads.example/tag.js", "script", "https://video.example/sw.js"), rules.asked.single())
     }
 
+    @Test fun aBlockedImageLoadsEmptyInsteadOfFailing() {
+        val headers = mapOf("Referer" to "https://video.example/sw.js", "Sec-Fetch-Dest" to "image")
+        val response = filter(Rules()).shouldInterceptRequest(Request("https://ads.example/banner?1", headers))!!
+        assertEquals("An image error event is what ad blocker checks listen for", 200, response.statusCode)
+        assertEquals("image/gif", response.mimeType)
+        assertEquals("GIF89a", response.data.readBytes().decodeToString(0, 6))
+    }
+
     @Test fun aRedirectedWorkerRequestIsServedFromTheSameSingleVerdict() {
         val rules = Rules()
         val response = filter(rules).shouldInterceptRequest(Request("https://player.example/ads.js", workerHeaders))

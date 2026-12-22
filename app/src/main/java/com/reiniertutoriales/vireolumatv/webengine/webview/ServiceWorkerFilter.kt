@@ -10,7 +10,6 @@ import androidx.webkit.ServiceWorkerControllerCompat
 import androidx.webkit.WebViewFeature
 import com.reiniertutoriales.vireolumatv.adblock.AdVerdict
 import com.reiniertutoriales.vireolumatv.adblock.AdblockRequestClassifier
-import com.reiniertutoriales.vireolumatv.adblock.AdblockSurrogates
 
 /**
  * Ad blocking for requests a service worker makes. Once a worker controls a site, the page's own
@@ -55,8 +54,7 @@ internal class ServiceWorkerFilter(context: Context, private val policy: () -> P
         val type = AdblockRequestClassifier.classify(url, headers, mainFrame = false, method = method)
         val verdict = rules.verdict(url, type, site, method)
         if (!verdict.blocked) return null
-        verdict.redirect?.let { BlockedResponses.dataUrl(it, headers) }?.let { return it }
-        return AdblockSurrogates.responseFor(appContext, url, headers) ?: BlockedResponses.blocked()
+        return BlockedResponses.answer(appContext, url, headers, type, verdict)
     }
 
     companion object {
