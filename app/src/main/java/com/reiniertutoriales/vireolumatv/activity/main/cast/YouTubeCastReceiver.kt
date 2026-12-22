@@ -32,7 +32,6 @@ internal class YouTubeCastReceiver(private val player: CastPlayer) {
     private var activeSession: CastSession? = null
     private val connectedSenders = ArrayList<Sender>()
 
-    private var queueId: String? = null
     private var videoIds: List<String> = emptyList()
     private var current: CastVideo? = null
 
@@ -202,15 +201,12 @@ internal class YouTubeCastReceiver(private val player: CastPlayer) {
         if (listId == null && name == "setPlaylist" && loneVideoId != null) {
             // The lounge can forward a YouTube Music setPlaylist with only videoId and currentTime;
             // the reference would ignore it, so it plays as a one-track queue here.
-            queueId = null
             videoIds = listOf(loneVideoId)
             current = CastVideo(id = loneVideoId, theme = session.theme, index = 0)
         } else if (listId == null) {
-            queueId = null
             videoIds = emptyList()
             current = null
         } else {
-            queueId = listId
             videoIds = data.optString("videoIds").split(',').filter { it.isNotEmpty() }
             if (name == "setPlaylist") {
                 val videoId = data.optString("videoId").takeIf { it.isNotEmpty() }

@@ -309,7 +309,7 @@ impl Builder {
         let flag = if trusted { 'T' } else { 'U' };
         let mut offset = 0;
         for original in list.split_inclusive('\n') {
-            let line = main_document_rule(original.trim());
+            let line = popunder_as_popup(original.trim());
             let drop = !has_shipped_redirect(&line, &self.known) ||
                 scoped::take_rule(&line, flag, &mut self.scoped);
             if drop {
@@ -373,23 +373,17 @@ fn load_resources(engine: &mut Engine, resources_json: &str) {
     engine.use_resources(parse_resources(resources_json));
 }
 
-/// 0.13 rejects a document rule entirely when it also names popup/popunder. Preserve
-/// the document portion only when explicitly requested; popup-only rules stay auxiliary.
-fn main_document_rule(line: &str) -> Cow<'_, str> {
-    if !line.contains("popup") && !line.contains("popunder") {
-        return Cow::Borrowed(line);
-    }
-    if line.starts_with('!') || line.starts_with('[') || scoped::is_cosmetic(line) {
+/// `$popunder` is not an adblock-rust option: such rules screen new windows as `$popup` does.
+fn popunder_as_popup(line: &str) -> Cow<'_, str> {
+    if !line.contains("popunder") || line.starts_with('!') || line.starts_with('[') || scoped::is_cosmetic(line) {
         return Cow::Borrowed(line);
     }
     let Some((pattern, options)) = line.rsplit_once('$') else { return Cow::Borrowed(line) };
-    let popup = |option| matches!(option, "popup" | "popunder");
-    if options.split(',').any(popup) &&
-        options.split(',').any(|option| matches!(option, "document" | "doc")) {
-        let kept: Vec<_> = options.split(',').filter(|option| !popup(option)).collect();
-        return Cow::Owned(format!("{pattern}${}", kept.join(",")));
+    if !options.split(',').any(|option| option == "popunder") {
+        return Cow::Borrowed(line);
     }
-    Cow::Borrowed(line)
+    let options: Vec<_> = options.split(',').map(|option| if option == "popunder" { "popup" } else { option }).collect();
+    Cow::Owned(format!("{pattern}${}", options.join(",")))
 }
 
 /// Name of a `redirect=`/`redirect-rule=` option without its `:priority` suffix.
@@ -656,14 +650,24 @@ mod tests {
     }
 
     #[test]
-    fn mixed_document_and_popup_rule_keeps_its_document_part_only() {
-        let engine = engine_for("||mixed.test^$document,popup\n@@||mixed.test/ok^$doc,popup\n||popup-only.test^$popup");
+    fn popup_rules_match_new_windows_only_and_mixed_rules_keep_both_types() {
+        let engine = engine_for("||mixed.test^$document,popup\n@@||mixed.test/ok^$doc,popup\n||popup-only.test^$popup\n\
+            @@||popup-only.test/ok^$popup\n||under.test^$popunder,3p\n||network.test^\n||every.test^$all\n\
+            ||scoped.test^$popup,denyallow=ok.scoped.test\n/^https:\\/\\/cdn\\.evil\\.test\\/pop$/$popup,domain=page.test");
         for engine in [&engine, &Blocker::deserialize(&engine.serialize(), NOOPJS).unwrap()] {
             let page = "https://page.test/";
             assert_eq!(verdict(engine, "https://mixed.test/blocked", page, "document", "GET"), VERDICT_BLOCK);
             assert_eq!(verdict(engine, "https://mixed.test/ok", page, "document", "GET"), "");
             assert_eq!(verdict(engine, "https://mixed.test/file.js", page, "script", "GET"), "");
             assert_eq!(verdict(engine, "https://popup-only.test/", page, "document", "GET"), "");
+            for blocked in ["mixed.test/blocked", "popup-only.test/", "under.test/", "every.test/", "scoped.test/", "cdn.evil.test/pop"] {
+                assert_eq!(verdict(engine, &format!("https://{blocked}"), page, "popup", "GET"), VERDICT_BLOCK, "{blocked}");
+            }
+            for allowed in ["mixed.test/ok", "popup-only.test/ok", "network.test/", "ok.scoped.test/"] {
+                assert_eq!(verdict(engine, &format!("https://{allowed}"), page, "popup", "GET"), "", "{allowed}");
+            }
+            assert_eq!(verdict(engine, "https://cdn.evil.test/pop", "https://other.test/", "popup", "GET"), "");
+            assert_eq!(verdict(engine, "https://under.test/", "https://under.test/", "popup", "GET"), "");
         }
     }
 

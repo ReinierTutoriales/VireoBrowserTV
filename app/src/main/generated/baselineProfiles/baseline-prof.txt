@@ -13798,7 +13798,6 @@ HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;-><init>()V
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;-><init>(Lcom/reiniertutoriales/vireolumatv/adblock/ContentBlockerEngine;Z)V
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;-><init>(Lcom/reiniertutoriales/vireolumatv/adblock/ContentBlockerEngine;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->_init_$lambda$0()Ljava/lang/String;
-HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->access$buildAuxiliary(Lcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;)Z
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->access$deleteLegacyCaches(Lcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;Ljava/util/List;)V
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->access$getCleared$p(Lcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;)Z
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->access$getConfiguredFilterLists(Lcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;Ljava/lang/String;)Ljava/util/List;
@@ -13809,7 +13808,6 @@ HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->access$namesFrom
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->access$resolveFilterLists(Lcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;Ljava/util/List;ZLkotlin/jvm/functions/Function0;)Ljava/util/List;
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->access$restoreLocalRules(Lcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;Ljava/lang/String;Ljava/util/List;Ljava/io/File;Ljava/io/File;)V
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->access$setLastAttemptUnreachable$p(Lcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;Z)V
-HPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->buildAuxiliary(Ljava/lang/String;Ljava/util/List;Ljava/lang/String;)Z
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->bundledFilters_delegate$lambda$0$0(Ljava/lang/String;)Ljava/io/InputStream;
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->bundledFilters_delegate$lambda$0()Lcom/reiniertutoriales/vireolumatv/adblock/BundledFilterLists;
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->bundledList$lambda$0(Lcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;Ljava/lang/String;)Ljava/lang/String;
@@ -13827,10 +13825,8 @@ HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->getInitialRulesR
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->getListLoading()Lcom/reiniertutoriales/vireolumatv/utils/observable/LiveValue;
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->getUnavailableLists()Lcom/reiniertutoriales/vireolumatv/utils/observable/LiveValue;
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->getUpdateResult()Lcom/reiniertutoriales/vireolumatv/utils/observable/LiveValue;
-HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->hasAuxiliary(Ljava/lang/String;)Z
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->hasCurrentClient$default(Lcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;Ljava/lang/String;ILjava/lang/Object;)Z
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->hasCurrentClient(Ljava/lang/String;)Z
-HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->installAuxiliary(Lcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker$Auxiliary;)V
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->installClient(Lcom/reiniertutoriales/vireolumatv/adblock/ContentBlocker;Ljava/lang/String;Ljava/lang/String;)V
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->isFullUpdateDue(J)Z
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->isValidFilterList(Lcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker$FilterList;Ljava/lang/String;)Z
@@ -13838,12 +13834,9 @@ HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->loadBlockList(Z)
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->mainFileFor(Ljava/io/File;)Ljava/io/File;
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->namesFrom$lambda$1(Lcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker$ResolvedFilterList;)Ljava/lang/CharSequence;
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->namesFrom(Ljava/util/List;Lcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker$FilterListSource;)Ljava/lang/String;
-HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->noPopupMarkerFor(Ljava/lang/String;)Ljava/io/File;
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->pageFilters(Ljava/lang/String;)Ljava/lang/String;
-HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->popupFileFor(Ljava/lang/String;)Ljava/io/File;
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->readCachedFilterList(Lcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker$FilterList;Ljava/io/File;I)Ljava/lang/String;
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->resolveFilterLists(Ljava/util/List;ZLkotlin/jvm/functions/Function0;)Ljava/util/List;
-HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->restoreAuxiliary(Ljava/lang/String;)Lcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker$Auxiliary;
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->restoreLocalRules(Ljava/lang/String;Ljava/util/List;Ljava/io/File;Ljava/io/File;)V
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->saveGeneration(Ljava/io/File;Ljava/io/File;Ljava/io/File;Ljava/lang/String;Ljava/lang/String;Lcom/reiniertutoriales/vireolumatv/adblock/AdblockListDownloader$Validators;)Z
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;->uboList(Ljava/lang/String;Ljava/lang/String;)Lcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker$FilterList;
@@ -13875,10 +13868,6 @@ HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker$$ExternalSynthetic
 Lcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker$$ExternalSyntheticLambda8;
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker$$ExternalSyntheticLambda8;-><init>(Ljava/lang/String;Ljava/util/List;Lcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker;)V
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker$$ExternalSyntheticLambda8;->invoke(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
-Lcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker$Auxiliary;
-HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker$Auxiliary;-><init>(Ljava/lang/String;Lcom/reiniertutoriales/vireolumatv/adblock/ContentBlocker;Ljava/lang/String;)V
-HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker$Auxiliary;->getPopup()Lcom/reiniertutoriales/vireolumatv/adblock/ContentBlocker;
-HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker$Auxiliary;->getSource()Ljava/lang/String;
 Lcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker$Companion;
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker$Companion;-><init>()V
 HSPLcom/reiniertutoriales/vireolumatv/activity/main/AdBlocker$Companion;-><init>(Lkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -15372,8 +15361,6 @@ HSPLcom/reiniertutoriales/vireolumatv/adblock/FilterListPreprocessor;->evaluate$
 HSPLcom/reiniertutoriales/vireolumatv/adblock/FilterListPreprocessor;->evaluate$or$and(Ljava/util/List;Lkotlin/jvm/internal/Ref$IntRef;)Z
 HSPLcom/reiniertutoriales/vireolumatv/adblock/FilterListPreprocessor;->evaluate$or(Ljava/util/List;Lkotlin/jvm/internal/Ref$IntRef;)Z
 HSPLcom/reiniertutoriales/vireolumatv/adblock/FilterListPreprocessor;->includes(Ljava/lang/String;)Ljava/util/List;
-HSPLcom/reiniertutoriales/vireolumatv/adblock/FilterListPreprocessor;->isCosmetic(Ljava/lang/String;)Z
-HSPLcom/reiniertutoriales/vireolumatv/adblock/FilterListPreprocessor;->popupLine$app(Ljava/lang/String;)Ljava/lang/String;
 Lcom/reiniertutoriales/vireolumatv/adblock/FilterListPreprocessor$$ExternalSyntheticLambda0;
 HSPLcom/reiniertutoriales/vireolumatv/adblock/FilterListPreprocessor$$ExternalSyntheticLambda0;-><init>()V
 HSPLcom/reiniertutoriales/vireolumatv/adblock/FilterListPreprocessor$$ExternalSyntheticLambda0;->invoke(Ljava/lang/Object;)Ljava/lang/Object;
@@ -15396,7 +15383,6 @@ HSPLcom/reiniertutoriales/vireolumatv/adblock/RustAdblock$$ExternalSyntheticLamb
 Lcom/reiniertutoriales/vireolumatv/adblock/RustContentBlocker;
 HSPLcom/reiniertutoriales/vireolumatv/adblock/RustContentBlocker;-><clinit>()V
 HSPLcom/reiniertutoriales/vireolumatv/adblock/RustContentBlocker;-><init>(J)V
-HSPLcom/reiniertutoriales/vireolumatv/adblock/RustContentBlocker;->isConcurrent()Z
 HSPLcom/reiniertutoriales/vireolumatv/adblock/RustContentBlocker;->pageFilters(Ljava/lang/String;)Ljava/lang/String;
 HSPLcom/reiniertutoriales/vireolumatv/adblock/RustContentBlocker;->release()V
 HSPLcom/reiniertutoriales/vireolumatv/adblock/RustContentBlocker;->serialize(Ljava/io/File;)Z

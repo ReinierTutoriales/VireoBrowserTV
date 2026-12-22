@@ -57,8 +57,6 @@ data class BrowserTab(
     @Ignore var rendererLost = false
     /** Bumped for each save, so a slower earlier save cannot overwrite a later one. */
     @Ignore val persistenceRevision = AtomicLong(0)
-    /** The last address WebView asked to load in this tab. */
-    @Ignore var lastLoadingUrl: String? = null
     /** Explicit navigation supersedes a pending asynchronous history restore. Main-thread only. */
     @Ignore var navigationRevision = 0L
     @Ignore var historyRestorePending = false

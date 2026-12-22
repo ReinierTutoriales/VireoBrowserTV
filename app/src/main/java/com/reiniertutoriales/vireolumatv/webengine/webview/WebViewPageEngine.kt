@@ -21,7 +21,6 @@ import com.reiniertutoriales.vireolumatv.webengine.EngineBackend
 import com.reiniertutoriales.vireolumatv.webengine.MediaCommand
 import com.reiniertutoriales.vireolumatv.webengine.PagePoint
 import com.reiniertutoriales.vireolumatv.webengine.PageWindow
-import com.reiniertutoriales.vireolumatv.widgets.cursor.PointerController
 import com.reiniertutoriales.vireolumatv.widgets.cursor.PointerLayout
 import org.json.JSONTokener
 

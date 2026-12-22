@@ -51,7 +51,6 @@ class AdblockDecisionCacheTest {
     /** Counts native matches: [verdicts] answers by host, as one native call would. */
     private class VerdictBlocker(private val verdicts: Map<String, AdVerdict>) : ContentBlocker {
         var matches = 0
-        override val isConcurrent get() = true
         override fun shouldBlock(url: Uri, type: String?, baseHost: String) = error("matched through verdict only")
         override fun verdict(url: Uri, type: String?, page: Uri, method: String): AdVerdict {
             matches++

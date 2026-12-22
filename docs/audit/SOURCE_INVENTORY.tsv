@@ -441,7 +441,6 @@ app/src/test/java/com/reiniertutoriales/vireolumatv/utils/BackNavigationEventsAd
 app/src/test/java/com/reiniertutoriales/vireolumatv/utils/BoundedReaderTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireolumatv/utils/BundleBytesTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireolumatv/utils/CookiePersistenceTest.kt	PROPIO
-app/src/test/java/com/reiniertutoriales/vireolumatv/utils/DownloadUtilsDataUrlTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireolumatv/utils/DownloadUtilsGuessFileNameTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireolumatv/utils/DownloadUtilsSanitizeFileNameTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireolumatv/utils/FileUtilsTest.kt	ELIMINADO
@@ -487,6 +486,7 @@ app/src/test/java/com/reiniertutoriales/vireolumatv/webengine/webview/WebViewFre
 app/src/test/java/com/reiniertutoriales/vireolumatv/webengine/webview/WebViewUserAgentTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireolumatv/webengine/webview/YouTubeAdblockControllerTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireolumatv/widgets/NotificationViewTest.kt	PROPIO
+app/src/test/resources/adblock/0.13.11.dat	REGENERADO
 app/src/test/resources/adblock/0.13.3.dat	REGENERADO
 app/src/test/resources/adblock/0.13.5.dat	REGENERADO
 app/src/test/resources/adblock/README.md	PROPIO

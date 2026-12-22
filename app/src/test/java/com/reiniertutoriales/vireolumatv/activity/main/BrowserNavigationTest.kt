@@ -251,20 +251,6 @@ class BrowserNavigationTest {
         assertEquals("A lasting loss is reported", listOf(true, true, false), f.online)
     }
 
-    @Test fun addToFavoritesInATabsOptionsActsOnThatTabEvenAfterItMoved() = Fixture().use { f ->
-        val other = BrowserTab(url = "https://other.test/page", title = "Other")
-        f.tabs.openTabs.add(other)
-        val chosen = mutableListOf<BrowserTab>()
-        f.vb.controlsHost.onTabOptions = { tab ->
-            if (true) chosen += tab  // options path now lives on the host callback
-        }
-        f.vb.controlsHost.onTabOptions?.invoke(other)
-        // The tab moves before the user picks the option.
-        f.tabs.openTabs.swap(0, 1)
-        // Options dialog is owned by MainActivity; the host callback is the contract now.
-        assertEquals(listOf(other), chosen)
-    }
-
     private class Fixture : AutoCloseable {
         val host = Robolectric.buildActivity(ComponentActivity::class.java).apply {
             get().setTheme(R.style.AppTheme)

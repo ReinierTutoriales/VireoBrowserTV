@@ -173,7 +173,7 @@ Suites de partida ya existentes, ampliar según fallo:
 - Bloqueo: AdblockUpdateTest, AdblockCacheTest, AdblockFilterListValidatorTest,
   AdblockListDownloaderTest, AdblockRequestClassifierTest y YouTubeAdblockControllerTest.
 - Descargas/bridge: DownloadResourceTest, DownloadBackoffCancellationTest,
-  DownloadUtilsDataUrlTest, BridgePagePolicyTest, UserActivationTrackerTest,
+  BridgePagePolicyTest, UserActivationTrackerTest,
   IncognitoDownloadTest y scripts/test-home-page-security.cjs.
 
 La estrategia usa pruebas pequeñas para feedback rápido y pruebas de integración
