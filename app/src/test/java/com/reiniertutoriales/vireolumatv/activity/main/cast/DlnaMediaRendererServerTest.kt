@@ -113,7 +113,7 @@ class DlnaMediaRendererServerTest {
             context = ApplicationProvider.getApplicationContext(),
             scope = scope,
             deviceUuid = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
-            hostInterfaceProvider = { CastDialServer.LocalInterface("127.0.0.1", loopbackIf) },
+            hostInterfaceProvider = { LanServer.LocalInterface("127.0.0.1", loopbackIf) },
             mainDispatcher = Dispatchers.Unconfined,
             stateProvider = { snapshot },
             onCommand = { commands.add(it) },

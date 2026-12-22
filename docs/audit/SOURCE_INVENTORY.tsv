@@ -616,6 +616,7 @@ app/src/main/java/com/reiniertutoriales/vireolumatv/activity/main/cast/YouTubeCa
 app/src/test/java/com/reiniertutoriales/vireolumatv/activity/main/cast/CastDialServerTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireolumatv/activity/main/cast/YouTubeLoungeClientTest.kt	ELIMINADO
 app/src/main/java/com/reiniertutoriales/vireolumatv/activity/main/cast/DlnaMediaRendererServer.kt	PROPIO
+app/src/main/java/com/reiniertutoriales/vireolumatv/activity/main/cast/LanServer.kt	PROPIO
 app/src/main/java/com/reiniertutoriales/vireolumatv/activity/main/cast/DlnaPlayerDialog.kt	PROPIO
 app/src/main/java/com/reiniertutoriales/vireolumatv/activity/main/cast/DlnaRendererController.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireolumatv/activity/main/cast/DlnaMediaRendererServerTest.kt	PROPIO
