@@ -1,0 +1,175 @@
+"""Throwaway audit driver: walks the UI with the D-pad and measures the blocker over CDP."""
+import base64, json, re, subprocess, sys, time, traceback, urllib.request
+from pathlib import Path
+sys.path.insert(0, 'scripts')
+from ui_control_contract import RemoteUi, adb, key
+import websocket
+PKG='com.reiniertutoriales.vireolumatv'; OUT=Path('audit-out'); OUT.mkdir(exist_ok=True)
+PREFS=f'/data/data/{PKG}/shared_prefs'
+def sh(*a, check=False): return adb('shell', *a, check=check)
+def log(k, v): print('@@'+k+' '+json.dumps(v, ensure_ascii=False), flush=True)
+def shot(name):
+    raw=subprocess.run(['adb','exec-out','screencap','-p'],capture_output=True,timeout=40).stdout
+    (OUT/f'{name}.png').write_bytes(raw)
+    j=subprocess.run(['convert','png:-','-resize','960x','-quality','62','jpg:-'],input=raw,capture_output=True).stdout
+    print(f'@@IMG {name} '+base64.b64encode(j).decode(), flush=True)
+def foc(root):
+    return [(n.get('resource-id') or n.get('class'), n.get('text') or n.get('content-desc'), n.get('bounds')) for n in root.iter('node') if n.get('focused')=='true' and n.get('package')==PKG]
+def pid(): return (sh('pidof',PKG).split() or [None])[0]
+def pss():
+    r={}
+    for l in sh('dumpsys','meminfo').split('Total PSS by OOM')[0].splitlines():
+        m=re.match(r'\s*([\d,]+)K: (\S*(?:vireoluma|webview|sandboxed)\S*) \(pid (\d+)',l)
+        if m: r[m[2][-60:]+'#'+m[3]]=int(m[1].replace(',',''))
+    return r
+def gfx(name):
+    t=sh('dumpsys','gfxinfo',PKG); d={}
+    for k in ('Total frames rendered','Janky frames','50th percentile','90th percentile','95th percentile','99th percentile','Number Slow UI thread'):
+        m=re.search(re.escape(k)+r': ([^\n]+)',t); d[k]=m[1].strip() if m else None
+    log('GFX',{name:d}); sh('dumpsys','gfxinfo',PKG,'reset')
+def step(name, fn):
+    try: fn(); log('STEP',{name:'ok'})
+    except Exception as e: log('STEP',{name:'FAIL '+repr(e)[:400]}); traceback.print_exc(); shot('fail-'+name)
+def start(url=None):
+    a=['am','start','-W','-n',f'{PKG}/.activity.main.MainActivity']
+    if url: a+=['-a','android.intent.action.VIEW','-d',url]
+    return sh(*a)
+
+def ui_audit():
+    ui=RemoteUi(OUT,PKG,'ui')
+    times=[]
+    for i in range(5):
+        sh('am','force-stop',PKG); time.sleep(2)
+        m=re.search(r'TotalTime: (\d+)',start()); times.append(int(m[1]) if m else None); time.sleep(4)
+    log('COLDSTART_MS',times); log('PSS_HOME',pss())
+    time.sleep(8); sh('dumpsys','gfxinfo',PKG,'reset')
+    snap=lambda n,s=True:(lambda r:(log('FOCUS',{n:foc(r)}),shot(n) if s else None,r)[-1])(ui.snapshot(n))
+    key('DPAD_UP'); key('DPAD_DOWN'); r=snap('home')
+    def capsule():
+        r=ui.snapshot('c0'); ui.open_home_capsule(r); r=snap('capsule')
+        for i in range(6): key('DPAD_RIGHT'); r=snap(f'capsule-r{i}', i==2)
+        key('DPAD_DOWN'); r=snap('tabs-down')
+        for i in range(3): key('DPAD_RIGHT'); snap(f'tabs-r{i}', False)
+        gfx('capsule')
+    step('capsule',capsule)
+    def tomenu():
+        r=ui.snapshot('m0')
+        if not ui.has(r,'menu_button'): r=ui.open_home_capsule(r)
+        for _ in range(3):
+            if any('tab' in str(f[0]) for f in foc(r)): key('DPAD_UP'); r=ui.snapshot('m1')
+        for d in ('RIGHT',)*7:
+            if ui.focused(r,'menu_button'): break
+            key('DPAD_'+d); r=ui.snapshot('m2')
+        key('DPAD_CENTER'); time.sleep(1); return ui.snapshot('menu')
+    def menu(entry):
+        r=tomenu(); ui.move_to(r,'menu_'+entry,'DOWN',7); key('DPAD_CENTER'); time.sleep(2)
+    step('menu',lambda:(tomenu(),snap('menu'),gfx('menu'),key('BACK')))
+    def settings():
+        menu('settings')
+        for t in range(6):
+            r=snap(f'settings-{t}')
+            f=foc(r)
+            for i in range(26):
+                key('DPAD_DOWN')
+                r=ui.snapshot('s'); n=foc(r); log('SET',{f'{t}.{i}':n})
+                if i in (6,13,20): shot(f'settings-{t}-d{i}')
+                if n==f: break
+                f=n
+            shot(f'settings-{t}-end'); gfx(f'settings-{t}')
+            for i in range(30):
+                key('DPAD_UP'); 
+                if i%4==3 and any(str(x[0]).endswith('_tab') for x in foc(ui.snapshot('u'))): break
+            before=foc(ui.snapshot('u')); key('DPAD_RIGHT'); 
+            if foc(ui.snapshot('u'))==before: break
+            key('DPAD_CENTER'); time.sleep(1)
+        key('BACK'); time.sleep(1)
+    step('settings',settings)
+    def simple(e):
+        menu(e); snap(e); key('DPAD_DOWN'); snap(e+'-d',False); key('BACK'); time.sleep(2); snap(e+'-back',False)
+    for e in ('history','favorites','downloads'): step(e,lambda e=e:simple(e))
+    def blocker():
+        ui.open_home_capsule(ui.snapshot('b0')); r=ui.snapshot('b1')
+        ui.move_to(r,'blocker_button','RIGHT',7)
+        sh('input','keyevent','--longpress','KEYCODE_DPAD_CENTER'); time.sleep(1.5); snap('blocker-detail'); key('BACK')
+        time.sleep(1); key('DPAD_CENTER'); time.sleep(1); snap('blocker-toggled'); key('DPAD_CENTER'); time.sleep(1)
+    step('blocker',blocker)
+    def address():
+        r=ui.snapshot('a0'); r=ui.open_home_capsule(r)
+        for _ in range(8):
+            if ui.focused(r,'home_search'): break
+            key('DPAD_LEFT'); r=ui.snapshot('a1')
+        key('DPAD_CENTER'); time.sleep(2); snap('address-edit'); sh('input','text','wiki'); time.sleep(1); snap('address-suggest'); key('BACK'); key('BACK'); time.sleep(1); snap('address-back')
+    step('address',address)
+    def page():
+        sh('am','force-stop',PKG); start('https://en.wikipedia.org/wiki/Television'); time.sleep(20); snap('page')
+        sh('dumpsys','gfxinfo',PKG,'reset')
+        for _ in range(12): sh('input','keyevent','--longpress','KEYCODE_DPAD_DOWN')
+        snap('page-scroll'); gfx('page-pointer'); key('BACK'); time.sleep(1); snap('page-back-capsule')
+        sh('input','keyevent','--longpress','KEYCODE_DPAD_CENTER'); time.sleep(1)
+    step('page',page)
+    log('CRASH',sh('logcat','-d','-b','crash')[-3000:])
+    log('WARN',[l for l in sh('logcat','-d','--pid='+str(pid()),'*:W').splitlines()][-80:])
+
+class Cdp:
+    def __init__(s):
+        p=pid(); subprocess.run(['adb','forward','tcp:9222',f'localabstract:webview_devtools_remote_{p}'],check=True)
+        t=[x for x in json.load(urllib.request.urlopen('http://127.0.0.1:9222/json',timeout=20)) if x['type']=='page']
+        s.ws=websocket.create_connection(t[0]['webSocketDebuggerUrl'],suppress_origin=True,timeout=1); s.n=0; s.ev=[]
+    def send(s,m,**p):
+        s.n+=1; s.ws.send(json.dumps({'id':s.n,'method':m,'params':p})); i=s.n; end=time.time()+25
+        while time.time()<end:
+            try: d=json.loads(s.ws.recv())
+            except websocket.WebSocketTimeoutException: continue
+            if d.get('id')==i: return d.get('result',d)
+            s.ev.append(d)
+        return {}
+    def drain(s,sec):
+        end=time.time()+sec
+        while time.time()<end:
+            try: s.ev.append(json.loads(s.ws.recv()))
+            except websocket.WebSocketTimeoutException: pass
+def setpref(on):
+    sh('am','force-stop',PKG); time.sleep(1)
+    f=[x for x in sh('ls',PREFS).split() if 'short' not in x]
+    for x in f:
+        t=sh('cat',f'{PREFS}/{x}')
+        if 'minimal_home_search_migrated' not in t: continue
+        for k,v in (('adblock_enabled',on),('web_engine_debug',True)):
+            t=re.sub(rf'\s*<boolean name="{k}"[^>]*/>','',t).replace('</map>',f'<boolean name="{k}" value="{str(v).lower()}" />\n</map>')
+        subprocess.run(['adb','shell','-T',f"cat > '{PREFS}/{x}'"],input=t,text=True,check=True); return
+    raise RuntimeError('prefs not found '+repr(f))
+SITES=['https://en.wikipedia.org/wiki/Television','https://www.marca.com/','https://www.elmundo.es/','https://edition.cnn.com/','https://www.dailymail.co.uk/home/index.html','https://www.accuweather.com/','https://www.forbes.com/','https://www.sport.es/es/','https://www.clarin.com/']
+TESTS=['https://adblock-tester.com/','https://adblock.turtlecute.org/','https://canyoublockit.com/extreme-test/','https://m.youtube.com/watch?v=aqz-KE-bpKQ']
+def visit(url,on,tag,wait=22):
+    start('https://vireolumatv.invalid/appcontent/home/' if False else 'https://example.com/'); time.sleep(8)
+    c=Cdp(); 
+    for m in ('Network.enable','Page.enable','Performance.enable'): c.send(m)
+    c.send('Network.setCacheDisabled',cacheDisabled=True); c.ev=[]; t0=time.time()
+    c.send('Page.navigate',url=url); c.drain(wait)
+    req=set();fail={};size=0;status={};types={};hosts=set();load=None
+    for e in c.ev:
+        p=e.get('params',{});m=e.get('method')
+        if m=='Network.requestWillBeSent': req.add(p['requestId']); hosts.add(re.sub(r'^\w+://([^/]*).*',r'\1',p['request']['url'])[:80])
+        elif m=='Network.loadingFinished': size+=p.get('encodedDataLength',0)
+        elif m=='Network.loadingFailed': fail[p.get('errorText')]=fail.get(p.get('errorText'),0)+1
+        elif m=='Network.responseReceived': s=str(p['response']['status']); status[s]=status.get(s,0)+1
+    met={x['name']:x['value'] for x in c.send('Performance.getMetrics').get('metrics',[])}
+    ev=lambda x:(c.send('Runtime.evaluate',expression=x,returnByValue=True).get('result') or {}).get('value')
+    nav=ev("(()=>{const n=performance.getEntriesByType('navigation')[0];const f=performance.getEntriesByName('first-contentful-paint')[0];return n&&{fcp:f&&Math.round(f.startTime),dcl:Math.round(n.domContentLoadedEventEnd),load:Math.round(n.loadEventEnd),frames:document.querySelectorAll('iframe').length}})()")
+    log('VISIT',dict(url=url,on=on,tag=tag,req=len(req),hosts=len(hosts),kb=round(size/1024),fail=fail,status=status,nav=nav,
+        task=round(met.get('TaskDuration',0),2),script=round(met.get('ScriptDuration',0),2),layout=round(met.get('LayoutDuration',0)+met.get('RecalcStyleDuration',0),2),heapmb=round(met.get('JSHeapUsedSize',0)/1e6,1),nodes=met.get('Nodes'),pss=pss()))
+    if tag=='test': log('TEXT',{url:(ev('document.body.innerText') or '')[:3500]})
+    shot(('on-' if on else 'off-')+re.sub(r'\W+','_',url)[8:40]+tag) if tag in('test','0') else None
+    c.ws.close()
+def blocker_audit():
+    start(); time.sleep(5)
+    for rep in range(2):
+        for on in ((True,False) if rep==0 else (False,True)):
+            setpref(on); start(); time.sleep(12)
+            for u in SITES: step(f'visit {on} {rep} {u}',lambda:visit(u,on,str(rep)))
+            if rep==0:
+                for u in TESTS: step(f'test {on} {u}',lambda:visit(u,on,'test',35))
+            sh('am','force-stop',PKG)
+    log('LOG',[l for l in sh('logcat','-d').splitlines() if 'AdBlocker' in l or 'vireo' in l.lower() and ('W ' in l or 'E ' in l)][-60:])
+    sh('logcat','-c')
+{'ui':ui_audit,'blocker':blocker_audit}[sys.argv[1]]()
