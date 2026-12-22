@@ -22,13 +22,17 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -67,6 +71,7 @@ class HistoryActivity : ComponentActivity() {
     private val clearFocus = FocusRequester()
     /** Focus goes to the list once, when its first page arrives. */
     private var focusOnLoad = true
+    private var loaded by mutableStateOf(false)
 
     /** Back leaves selection mode first; only then does it close the screen. */
     private val leaveSelection = object : OnBackPressedCallback(false) {
@@ -85,7 +90,10 @@ class HistoryActivity : ComponentActivity() {
             consumedPage = it
             list.addItems(it)
         }
-        model.loadItems()
+        lifecycleScope.launch {
+            model.loadItems().join()
+            loaded = true
+        }
     }
 
     private fun setSelectionMode(on: Boolean) {
@@ -152,24 +160,30 @@ class HistoryActivity : ComponentActivity() {
                     }
                 }
                 TvTextButton(stringResource(R.string.action_clear), { confirmDelete(all = true) },
-                    Modifier.testTag("history_clear").focusRequester(clearFocus))
+                    Modifier.testTag("history_clear").focusRequester(clearFocus), enabled = rows.isNotEmpty())
             }
             val firstVisit = remember(rows) { rows.firstOrNull { !it.isDayHeader } }
-            LazyColumn(
-                state = state,
-                modifier = Modifier.fillMaxWidth().weight(1f).padding(top = 8.dp).testTag("history_list"),
-                contentPadding = PaddingValues(bottom = dimensionResource(R.dimen.safe_vertical)),
-            ) {
-                // contentType lets the list reuse a header's composition only for headers, a row's for rows.
-                items(rows, key = { if (it.isDayHeader) "day:${it.time}" else "visit:${it.id}" },
-                    contentType = { it.isDayHeader }) { item ->
-                    if (item.isDayHeader) {
-                        val dayLabel = remember(item.time, dayFormat) { dayFormat.format(Date(item.time)) }
-                        TvDayHeader(dayLabel, Modifier.testTag("history_day_${item.time}"))
-                    } else {
-                        val first = item === firstVisit
-                        val timeLabel = remember(item.time, timeFormat) { timeFormat.format(Date(item.time)) }
-                        HistoryRow(item, timeLabel, if (first) Modifier.focusRequester(listFocus) else Modifier)
+            Box(Modifier.fillMaxWidth().weight(1f).padding(top = 8.dp)) {
+                if (loaded && rows.isEmpty()) {
+                    Text(stringResource(R.string.history_empty), color = colorResource(R.color.on_surface_variant), fontSize = 22.sp,
+                        modifier = Modifier.align(Alignment.Center).testTag("history_empty"))
+                }
+                LazyColumn(
+                    state = state,
+                    modifier = Modifier.fillMaxSize().testTag("history_list"),
+                    contentPadding = PaddingValues(bottom = dimensionResource(R.dimen.safe_vertical)),
+                ) {
+                    // contentType lets the list reuse a header's composition only for headers, a row's for rows.
+                    items(rows, key = { if (it.isDayHeader) "day:${it.time}" else "visit:${it.id}" },
+                        contentType = { it.isDayHeader }) { item ->
+                        if (item.isDayHeader) {
+                            val dayLabel = remember(item.time, dayFormat) { dayFormat.format(Date(item.time)) }
+                            TvDayHeader(dayLabel, Modifier.testTag("history_day_${item.time}"))
+                        } else {
+                            val first = item === firstVisit
+                            val timeLabel = remember(item.time, timeFormat) { timeFormat.format(Date(item.time)) }
+                            HistoryRow(item, timeLabel, if (first) Modifier.focusRequester(listFocus) else Modifier)
+                        }
                     }
                 }
             }

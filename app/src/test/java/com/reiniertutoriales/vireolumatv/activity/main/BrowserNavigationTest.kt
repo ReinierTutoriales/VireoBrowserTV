@@ -231,6 +231,8 @@ class BrowserNavigationTest {
         assertEquals(2, f.tabs.openTabs.size)
         assertEquals("https://phishing.test/login", f.tabs.openTabs[1].url)
         assertNotSame(f.tab, f.tabs.currentTab.value)
+        // The strip follows: Back then shows this page selected, and the shield acts on it.
+        assertSame(f.tabs.currentTab.value, f.activity.tabAtStripSelection())
     }
 
     @Test fun theNetworkComingBackReachesTheShownPageOnlyWhenRestored() = Fixture().use { f ->

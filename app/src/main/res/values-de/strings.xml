@@ -107,6 +107,7 @@
     <string name="field_address">Adresse</string>
     <string name="history_delete_selected">Ausgewählte Seiten aus dem Verlauf löschen?</string>
     <string name="history_delete_all">Gesamten Verlauf löschen?</string>
+    <string name="history_empty">Noch kein Verlauf</string>
     <string name="download_started">Download hinzugefügt. Speicherort:\n%s</string>
     <plurals name="nav_menu_downloads">
         <item quantity="one">Menü. %1$d Download läuft</item>

@@ -807,7 +807,10 @@ open class MainActivity : ComponentActivity() {
     }
 
     internal fun changeTab(newTab: BrowserTab, loadInitialUrl: Boolean = true) {
+        val switched = tabStore.currentTab.value !== newTab
         tabStore.changeTab(newTab, ::createWebView, vb.pageContainer, TabWindow(this, newTab), loadInitialUrl)
+        // Adding a tab publishes the strip before it is shown, and links and pop-ups arrive with the capsule closed.
+        if (switched) vb.controlsHost.current = tabStore.openTabs.indexOf(newTab)
         nativeHome?.update(tabStore.currentTab.value)
     }
 

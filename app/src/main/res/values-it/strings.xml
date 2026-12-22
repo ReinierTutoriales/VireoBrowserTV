@@ -108,6 +108,7 @@
     <string name="field_address">Indirizzo</string>
     <string name="history_delete_selected">Eliminare dalla cronologia le pagine selezionate?</string>
     <string name="history_delete_all">Cancellare tutta la cronologia?</string>
+    <string name="history_empty">Ancora nessuna cronologia</string>
     <string name="download_started">Download aggiunto. Verrà salvato in:\n%s</string>
     <plurals name="nav_menu_downloads">
         <item quantity="one">Menu. %1$d download in corso</item>

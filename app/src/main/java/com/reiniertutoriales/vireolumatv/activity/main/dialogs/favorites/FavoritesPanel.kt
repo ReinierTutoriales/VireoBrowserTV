@@ -141,6 +141,7 @@ class FavoritesPanel(
 /**
  * The panel: title, Add and Edit/Done, then one row per favorite ([items] null while the first
  * read runs). OK opens a favorite, or edits it in [editMode], where Delete is one step Right.
+ * The buttons stay enabled while [busy]: a disabled one cannot take focus, or loses it.
  */
 @Composable
 internal fun FavoritesContent(
@@ -162,10 +163,9 @@ internal fun FavoritesContent(
         Text(stringResource(R.string.menu_favorites), color = MaterialTheme.colorScheme.onSurface, fontSize = 22.sp,
             modifier = Modifier.padding(start = 16.dp).semantics { heading() })
         Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TvTextButton(stringResource(R.string.favorites_add), onAdd, Modifier.testTag("favorites_add").focusRequester(first),
-                enabled = !busy)
+            TvTextButton(stringResource(R.string.favorites_add), onAdd, Modifier.testTag("favorites_add").focusRequester(first))
             TvTextButton(stringResource(if (editMode) R.string.action_done else R.string.action_edit), onToggleEdit,
-                Modifier.testTag("favorites_edit"), enabled = !busy)
+                Modifier.testTag("favorites_edit"))
         }
         Box(Modifier.fillMaxWidth().weight(1f).padding(top = 16.dp)) {
             if (items != null && items.isEmpty() && !busy) {
