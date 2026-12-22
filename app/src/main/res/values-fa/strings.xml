@@ -107,6 +107,7 @@
     <string name="field_address">نشانی</string>
     <string name="history_delete_selected">صفحه‌های انتخاب‌شده از تاریخچه حذف شوند؟</string>
     <string name="history_delete_all">کل تاریخچه پاک شود؟</string>
+    <string name="history_empty">هنوز تاریخچه‌ای نیست</string>
     <string name="download_started">بارگیری اضافه شد. محل ذخیره:\n%s</string>
     <plurals name="nav_menu_downloads">
         <item quantity="one">منو. %1$d بارگیری در جریان است</item>

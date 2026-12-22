@@ -59,18 +59,10 @@ class ObservableListTest {
         list.add(1)
         list.addAll(listOf(2, 3))
         list[0] = 9
-        list.swap(0, 2)
         list.replaceAll(listOf(4, 5))
         list.clear()
 
-        assertEquals(6, notifications)
-    }
-
-    @Test
-    fun swapExchangesElements() {
-        val list = LiveList<String>().apply { addAll(listOf("a", "b", "c")) }
-        list.swap(0, 2)
-        assertEquals(listOf("c", "b", "a"), list.toList())
+        assertEquals(5, notifications)
     }
 
     @Test

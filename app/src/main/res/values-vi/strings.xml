@@ -106,6 +106,7 @@
     <string name="field_address">Địa chỉ</string>
     <string name="history_delete_selected">Xóa các trang đã chọn khỏi lịch sử?</string>
     <string name="history_delete_all">Xóa toàn bộ lịch sử?</string>
+    <string name="history_empty">Chưa có lịch sử</string>
     <string name="download_started">Đã thêm tệp tải xuống. Sẽ lưu vào:\n%s</string>
     <plurals name="nav_menu_downloads">
         <item quantity="other">Menu. %1$d tệp đang tải xuống</item>

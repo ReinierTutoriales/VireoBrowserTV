@@ -109,6 +109,7 @@
     <string name="field_address">Адрес</string>
     <string name="history_delete_selected">Удалить выбранные страницы из истории?</string>
     <string name="history_delete_all">Удалить всю историю?</string>
+    <string name="history_empty">История пока пуста</string>
     <string name="download_started">Загрузка добавлена. Будет сохранена в:\n%s</string>
     <plurals name="nav_menu_downloads">
         <item quantity="one">Меню. Идёт загрузок: %1$d</item>

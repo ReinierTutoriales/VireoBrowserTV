@@ -114,7 +114,6 @@ internal class TabWindow(private val browser: MainActivity, private val tab: Bro
     }
 
     override fun interceptNavigation(url: String): Boolean {
-        tab.lastLoadingUrl = url
         return when (browser.external.classify(url)) {
             ExternalApps.Navigation.LOAD -> false
             ExternalApps.Navigation.BLOCK -> true

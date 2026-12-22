@@ -109,6 +109,7 @@
     <string name="field_address">Adres</string>
     <string name="history_delete_selected">Usunąć zaznaczone strony z historii?</string>
     <string name="history_delete_all">Usunąć całą historię?</string>
+    <string name="history_empty">Brak historii</string>
     <string name="download_started">Dodano pobieranie. Zapis do:\n%s</string>
     <plurals name="nav_menu_downloads">
         <item quantity="one">Menu. Trwa pobieranie: %1$d</item>

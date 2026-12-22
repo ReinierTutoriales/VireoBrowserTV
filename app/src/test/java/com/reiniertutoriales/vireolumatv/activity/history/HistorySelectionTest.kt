@@ -1,5 +1,6 @@
 package com.reiniertutoriales.vireolumatv.activity.history
 
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.longClick
@@ -53,6 +54,16 @@ class HistorySelectionTest {
                 activity.onBackPressedDispatcher.onBackPressed()
                 assertTrue("A second Back closes the screen", activity.isFinishing)
             }
+        }
+    }
+
+    @Test fun anEmptyHistorySaysSoAndOffersNothingToClear() {
+        runBlocking(Dispatchers.IO) { AppDatabase.db.clearAllTables() }
+        ActivityScenario.launch(HistoryActivity::class.java).use {
+            compose.waitUntil(5_000) {
+                compose.onAllNodes(hasTestTag("history_empty")).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithTag("history_clear").assertIsNotEnabled()
         }
     }
 

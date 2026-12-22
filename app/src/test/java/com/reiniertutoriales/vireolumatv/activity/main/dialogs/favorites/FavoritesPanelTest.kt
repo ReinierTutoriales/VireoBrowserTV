@@ -40,9 +40,9 @@ class FavoritesPanelTest {
     private fun bookmark(id: Long, title: String?, url: String?) =
         Favorite().apply { this.id = id; this.title = title; this.url = url }
 
-    private fun show(items: List<Favorite>?) = compose.setContent {
+    private fun show(items: List<Favorite>?, busy: Boolean = false) = compose.setContent {
         VireoTvTheme {
-            FavoritesContent(items, editMode, busy = false, onAdd = {}, onToggleEdit = { editMode = !editMode },
+            FavoritesContent(items, editMode, busy, onAdd = {}, onToggleEdit = { editMode = !editMode },
                 onOpen = { opened += it }, onEdit = { edited += it }, onDelete = { deleted += it })
         }
     }
@@ -65,6 +65,12 @@ class FavoritesPanelTest {
         show(listOf(bookmark(3, "Sin dirección", null)))
         compose.onNodeWithTag("favorite_row_3").performClick()
         assertTrue(opened.isEmpty())
+    }
+
+    @Test fun thePanelHasFocusWhileTheFirstReadRuns() {
+        show(null, busy = true)
+        compose.onNodeWithTag("favorites_add").assertIsFocused()
+        compose.onNodeWithTag("favorites_empty").assertDoesNotExist()
     }
 
     @Test fun anEmptyListSaysSoOnceRead() {

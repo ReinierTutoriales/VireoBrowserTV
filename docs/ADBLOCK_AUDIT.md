@@ -22,12 +22,10 @@ Previous device measurements remain evidence only for their measured builds and 
 
 ## Rule updates and budgets
 
-HTTP validators track downloaded text, not compiled rules. Each compiled network
-or popup cache records the generation of its ordered text and trust flags.
-A later HTTP 304 retries a generation that failed to compile. If popup
-preparation fails, a working pair of main and popup rules stays active. On
-restart a popup cache or empty marker must match the main engine generation;
-if it does not, matching local text can rebuild it without network access.
+HTTP validators track downloaded text, not compiled rules. The compiled cache
+records the generation of its ordered text and trust flags. A later HTTP 304
+retries a generation that failed to compile, and the previous rules stay active
+meanwhile. If the cache is unusable, saved text rebuilds it without network access.
 Sub-list composition enforces the same per-list limit as recovery
 and shares a combined budget across subscriptions.
 
@@ -36,27 +34,24 @@ after eight hours. No fetch is scheduled in the background. Changing blocking
 globally applies to new requests immediately; reloading to clear an existing
 document's styles and scriptlets is an explicit choice.
 
-The VIRO2 container keeps the same layout. DAT v10 replaces v9.
+The VIRO2 container keeps the same layout. DAT v11 replaces v10.
 The bridge reads the main section into an owned buffer and transfers it
 to the engine, which can use aligned data directly. Earlier DAT versions
 require rebuilding from saved rules.
 
 ## Filter syntax and upstream
 
-- The pinned engine is **adblock-rust 0.13.11**; the APK includes a generated
+- The pinned engine is **adblock-rust 0.14.0**; the APK includes a generated
   license inventory for the Android build graph, with runtime and build entries
   labeled separately. The source version comes from Cargo.lock, not from a
   second version string in the notice.
 - [Hostname anchors](https://github.com/brave/adblock-rust/pull/783) now check later
   occurrences after a partial label match. `hostname_boundary.rs` covers both cases.
-- The Kotlin bridge uses a separate small engine for popup/popunder requests.
-  Mixed document/popup filters keep their explicit document rule in the main
-  engine; a popup-only exception never changes document filtering. Brave's
-  [native popup type](https://github.com/brave/adblock-rust/pull/759) and
-  the [regex-set memory change](https://github.com/brave/adblock-rust/pull/714)
-  are development work.
-  Neither is present in 0.13.11. Revisit the adapter after a stable update
-  preserves the opener, mixed types, popunders, and legitimate links.
+- New windows are matched by the main engine through the
+  [native popup type](https://github.com/brave/adblock-rust/pull/759), stable
+  since 0.14.0. The bridge renames `$popunder`, which the engine does not know,
+  to `$popup`. Untyped rules do not apply to popups; `$all` rules do. A
+  popup-only exception never changes document filtering.
 - Scoped rules preserve precedence across the main and auxiliary engines.
   The parser routes lines in one pass and shares one redirect/scriptlet
   resource table across the native engines of a generation.

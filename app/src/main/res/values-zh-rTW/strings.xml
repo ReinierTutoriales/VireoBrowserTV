@@ -106,6 +106,7 @@
     <string name="field_address">網址</string>
     <string name="history_delete_selected">要從瀏覽記錄中刪除所選網頁嗎？</string>
     <string name="history_delete_all">要刪除所有瀏覽記錄嗎？</string>
+    <string name="history_empty">尚無瀏覽記錄</string>
     <string name="download_started">已加入下載。將儲存至：\n%s</string>
     <plurals name="nav_menu_downloads">
         <item quantity="other">選單。%1$d 個下載進行中</item>

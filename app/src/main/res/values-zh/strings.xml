@@ -106,6 +106,7 @@
     <string name="field_address">网址</string>
     <string name="history_delete_selected">要从历史记录中删除所选网页吗？</string>
     <string name="history_delete_all">要删除全部历史记录吗？</string>
+    <string name="history_empty">还没有历史记录</string>
     <string name="download_started">已添加下载。将保存到：\n%s</string>
     <plurals name="nav_menu_downloads">
         <item quantity="other">菜单。%1$d 个下载进行中</item>

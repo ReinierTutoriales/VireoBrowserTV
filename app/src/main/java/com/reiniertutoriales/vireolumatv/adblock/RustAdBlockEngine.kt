@@ -38,8 +38,6 @@ private class RustContentBlocker(private var handle: Long) : ContentBlocker {
     // Queries share the read lock; release() waits for them before freeing native memory.
     private val lifecycle = ReentrantReadWriteLock()
 
-    override val isConcurrent: Boolean get() = true
-
     // The caller already has the site host. Avoid constructing and parsing a temporary Uri
     // on every request; JNI consumes the page URL as a String in both entry points.
     override fun shouldBlock(url: Uri, type: String?, baseHost: String): Boolean = lifecycle.read {

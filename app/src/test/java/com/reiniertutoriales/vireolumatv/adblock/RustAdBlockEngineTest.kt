@@ -69,18 +69,20 @@ class RustAdBlockEngineTest {
         assertFalse(blocker.shouldBlock(target, "image", "stream.example"))
     }
 
-    @Test fun regexPopupRuleAndExceptionMatchInPopupEngine() {
-        val extracted = StringBuilder().also { FilterListPreprocessor.appendPopupRules("""
+    @Test fun regexPopupRuleAndExceptionOnlyScreenNewWindows() {
+        val blocker = engine.compile("""
             /^https?:\/\/([a-z0-9]+\.)?evil\.test\/pop\?id=[0-9]+${'$'}/${'$'}popup,domain=stream.example
             @@/^https?:\/\/ok\.evil\.test\/pop\?id=[0-9]+${'$'}/${'$'}popup,domain=stream.example
-        """.trimIndent(), it) }.toString()
-        val popupBlocker = engine.compile(extracted)!!
+            ||evil.test^${'$'}popunder,domain=under.example
+        """.trimIndent())!!
         try {
-            assertTrue(popupBlocker.shouldBlock(Uri.parse("https://cdn.evil.test/pop?id=42"), "document", "stream.example"))
-            assertFalse(popupBlocker.shouldBlock(Uri.parse("https://ok.evil.test/pop?id=42"), "document", "stream.example"))
-            assertFalse(popupBlocker.shouldBlock(Uri.parse("https://cdn.evil.test/pop?id=42"), "document", "other.example"))
+            assertTrue(blocker.shouldBlock(Uri.parse("https://cdn.evil.test/pop?id=42"), "popup", "stream.example"))
+            assertFalse(blocker.shouldBlock(Uri.parse("https://ok.evil.test/pop?id=42"), "popup", "stream.example"))
+            assertFalse(blocker.shouldBlock(Uri.parse("https://cdn.evil.test/pop?id=42"), "popup", "other.example"))
+            assertTrue(blocker.shouldBlock(Uri.parse("https://cdn.evil.test/"), "popup", "under.example"))
+            assertFalse(blocker.shouldBlock(Uri.parse("https://cdn.evil.test/pop?id=42"), "document", "stream.example"))
         } finally {
-            popupBlocker.release()
+            blocker.release()
         }
     }
 
@@ -88,7 +90,6 @@ class RustAdBlockEngineTest {
         assertTrue("host library must be loaded", RustAdblock.isAvailable)
         val blocker = engine.compile(rules)!!
         try {
-            assertTrue(blocker.isConcurrent)
             assertEquals(ContentBlocker.BLOCK, blocker.decision("https://ads.example/banner.js", "script"))
             assertEquals(ContentBlocker.ALLOW, blocker.decision("https://ads.example/allowed", "script"))
             assertEquals(ContentBlocker.ALLOW, blocker.decision("https://stream.example/app.js", "script"))

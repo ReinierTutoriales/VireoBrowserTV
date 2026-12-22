@@ -46,10 +46,10 @@ class CastDialServerTest {
             "MAN: \"ssdp:discover\"\r\n" +
             "MX: 2\r\n" +
             "ST: urn:dial-multiscreen-org:service:dial:1\r\n\r\n"
-        assertEquals("urn:dial-multiscreen-org:service:dial:1", CastDialServer.extractSearchTarget(search))
-        assertNull(CastDialServer.extractSearchTarget("NOTIFY * HTTP/1.1\r\nST: ssdp:all\r\n\r\n"))
+        assertEquals("urn:dial-multiscreen-org:service:dial:1", LanServer.extractSearchTarget(search))
+        assertNull(LanServer.extractSearchTarget("NOTIFY * HTTP/1.1\r\nST: ssdp:all\r\n\r\n"))
 
-        val reply = CastDialServer.buildSsdpResponse(
+        val reply = LanServer.buildSsdpResponse(
             st = "urn:dial-multiscreen-org:service:dial:1",
             location = "http://192.168.1.20:12345/ssdp/device-desc.xml",
             usn = "uuid:test-uuid::urn:dial-multiscreen-org:service:dial:1",
@@ -72,18 +72,18 @@ class CastDialServerTest {
 
     @Test
     fun onlyAddressHostsReachTheCastServers() {
-        assertTrue(CastDialServer.isAddressHost(null))
-        assertTrue(CastDialServer.isAddressHost("192.168.1.20:41234"))
-        assertTrue(CastDialServer.isAddressHost("10.0.0.5"))
-        assertTrue(CastDialServer.isAddressHost("[fe80::1]:41234"))
-        assertFalse(CastDialServer.isAddressHost("rebind.example:41234"))
-        assertFalse(CastDialServer.isAddressHost("localhost:41234"))
-        assertFalse(CastDialServer.isAddressHost("192.168.1.20.rebind.example"))
-        assertFalse(CastDialServer.isAddressHost("256.1.1.1"))
-        assertFalse(CastDialServer.isAddressHost("[rebind.example]"))
+        assertTrue(LanServer.isAddressHost(null))
+        assertTrue(LanServer.isAddressHost("192.168.1.20:41234"))
+        assertTrue(LanServer.isAddressHost("10.0.0.5"))
+        assertTrue(LanServer.isAddressHost("[fe80::1]:41234"))
+        assertFalse(LanServer.isAddressHost("rebind.example:41234"))
+        assertFalse(LanServer.isAddressHost("localhost:41234"))
+        assertFalse(LanServer.isAddressHost("192.168.1.20.rebind.example"))
+        assertFalse(LanServer.isAddressHost("256.1.1.1"))
+        assertFalse(LanServer.isAddressHost("[rebind.example]"))
         for (invalid in listOf("", "[::1", "[::1]extra", "127.0.0.1:bad", "127.0.0.1:65536",
             "127.0.0.1:80/path", "user@127.0.0.1")) {
-            assertFalse(invalid, CastDialServer.isAddressHost(invalid))
+            assertFalse(invalid, LanServer.isAddressHost(invalid))
         }
     }
 
@@ -110,7 +110,7 @@ class CastDialServerTest {
             context = ApplicationProvider.getApplicationContext(),
             scope = scope,
             deviceUuid = "11111111-2222-3333-4444-555555555555",
-            hostInterfaceProvider = { CastDialServer.LocalInterface("127.0.0.1", loopbackIf) },
+            hostInterfaceProvider = { LanServer.LocalInterface("127.0.0.1", loopbackIf) },
             onDialLaunch = { launches.add(it); it.theme == "m" },
         )
         try {
@@ -176,7 +176,7 @@ class CastDialServerTest {
                 context = ApplicationProvider.getApplicationContext(),
                 scope = scope,
                 deviceUuid = uuid,
-                hostInterfaceProvider = { CastDialServer.LocalInterface("127.0.0.1", loopbackIf) },
+                hostInterfaceProvider = { LanServer.LocalInterface("127.0.0.1", loopbackIf) },
                 background = { background += it },
                 onDialLaunch = { false },
             )
@@ -210,7 +210,7 @@ class CastDialServerTest {
             context = ApplicationProvider.getApplicationContext(),
             scope = scope,
             deviceUuid = "test",
-            hostInterfaceProvider = { CastDialServer.LocalInterface("127.0.0.1", loopback) },
+            hostInterfaceProvider = { LanServer.LocalInterface("127.0.0.1", loopback) },
             openSocket = { socket },
             onDialLaunch = { false },
         )
@@ -234,7 +234,7 @@ class CastDialServerTest {
         val loopback = NetworkInterface.getByInetAddress(InetAddress.getLoopbackAddress())
         MulticastSocket(0).use { bound ->
             // Binding a second time fails before the server can take ownership.
-            val result = runCatching { CastDialServer.openSsdpSocket(loopback, bound) }
+            val result = runCatching { LanServer.openSsdpSocket(loopback, bound) }
             assertTrue(result.isFailure)
             assertTrue(bound.isClosed)
         }
@@ -248,14 +248,14 @@ class CastDialServerTest {
             context = ApplicationProvider.getApplicationContext(),
             scope = scope,
             deviceUuid = "88888888-2222-3333-4444-555555555555",
-            hostInterfaceProvider = { CastDialServer.LocalInterface("127.0.0.1", loopbackIf) },
+            hostInterfaceProvider = { LanServer.LocalInterface("127.0.0.1", loopbackIf) },
             background = { synchronized(background) { background += it } },
             onDialLaunch = { false },
         )
         // onStart then onStop at once: the SSDP socket is still being opened on IO.
         assertTrue(server.start())
         server.close()
-        val field = CastDialServer::class.java.getDeclaredField("ssdpSocket").apply { isAccessible = true }
+        val field = LanServer::class.java.getDeclaredField("ssdpSocket").apply { isAccessible = true }
         val deadline = System.nanoTime() + 2_000_000_000L
         while (System.nanoTime() < deadline) {
             val socket = field.get(server) as MulticastSocket?

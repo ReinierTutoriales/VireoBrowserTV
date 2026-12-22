@@ -13,13 +13,10 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import android.view.MotionEvent
-import android.view.View
 import android.webkit.WebBackForwardList
-import android.webkit.WebSettings
 import android.webkit.WebView
 import androidx.core.graphics.createBitmap
 import androidx.core.net.toUri
-import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import com.reiniertutoriales.vireolumatv.AppContext

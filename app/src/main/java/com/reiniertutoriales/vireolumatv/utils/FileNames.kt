@@ -159,11 +159,4 @@ object FileNames {
             .trim().trimStart('.').trim()
             .ifEmpty { null }
     }
-
-    /**
-     * The base64 payload of a data URL from FileReader.readAsDataURL(). Its media type is not
-     * used: browsers write "application/octet-stream" when Blob.type is empty. Input without
-     * ";base64," is returned unchanged.
-     */
-    fun dataUrlBase64Payload(dataUrl: String): String = dataUrl.substringAfter(";base64,", dataUrl)
 }

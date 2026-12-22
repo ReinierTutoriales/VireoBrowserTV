@@ -27,9 +27,6 @@ class LiveList<T> : ArrayList<T>(), Watchable<ListWatcher<T>> {
     override fun removeRange(fromIndex: Int, toIndex: Int) = changing { super.removeRange(fromIndex, toIndex) }
     override fun clear() = changing { super.clear() }
 
-    /** Exchanges two elements with a single notification. */
-    fun swap(i: Int, j: Int) = changing { super.set(i, super.set(j, super.get(i))) }
-
     /** Replaces the whole content with a single notification. */
     fun replaceAll(elements: Collection<T>): Boolean = changing {
         super.clear()

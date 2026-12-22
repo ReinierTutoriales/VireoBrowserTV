@@ -17,7 +17,7 @@ import java.net.InetSocketAddress
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
-/** Popup and element hiding rules that the native engine ignores, plus unchanged-list updates. */
+/** Popup and element hiding rules, plus unchanged-list updates. */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = VireoLumaTVApp::class, sdk = [28])
 class AdblockPopupAndCosmeticTest {
@@ -57,7 +57,7 @@ class AdblockPopupAndCosmeticTest {
         val cache = AdblockCache.fileFor(dir, engine, source)
         try {
             finish(model.loadBlockList(true))
-            assertEquals("Main list + popup client", 2, engine.compiles)
+            assertEquals("One engine holds the network, popup and hiding rules", 1, engine.compiles)
             val page = Uri.parse("https://site.test/video")
             assertTrue("\$popup rules are enforced", model.isPopupAd(Uri.parse("https://popads.test/go"), page))
             assertTrue("Third-party popups to ad servers are blocked",
@@ -84,7 +84,7 @@ class AdblockPopupAndCosmeticTest {
             assertTrue("A 304 is a successful check", model.config.blockListUpdatedAt > firstUpdate)
             assertEquals(0L, model.config.blockListRetryAt)
 
-            // A new process restores popup and element hiding rules from their own caches.
+            // A new process restores popup and element hiding rules from the compiled cache.
             val restored = AdBlocker(engine, autoLoad = false)
             try {
                 finish(restored.loadBlockList(false))

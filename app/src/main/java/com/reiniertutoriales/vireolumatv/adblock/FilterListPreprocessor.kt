@@ -7,8 +7,6 @@ package com.reiniertutoriales.vireolumatv.adblock
  *   them as comments and would apply rules meant for Firefox/Safari or for capabilities the
  *   WebView does not have. [applyDirectives] keeps the branches that apply to this browser.
  * - `!#include file.txt`: sub-lists of the uBlock filters, fetched by the downloader.
- * - `$popup` / `$popunder` rules: adblock-rust has no popup request type, so they are rewritten to
- *   `$document` and compiled into a separate small engine that only screens new windows.
  */
 object FilterListPreprocessor {
     /** Environment of an Android WebView browser for uBO `!#if` expressions. */
@@ -27,13 +25,6 @@ object FilterListPreprocessor {
         "false" to false,
         "true" to true
     )
-
-    internal fun appendPopupRules(text: String, out: StringBuilder) {
-        forEachLine(text) { line ->
-            if (line.isEmpty() || line[0] == '!' || line[0] == '[' || isCosmetic(line)) return@forEachLine
-            popupLine(line)?.let { out.append(it).append('\n') }
-        }
-    }
 
     /** Drops the lines of `!#if` branches that do not apply. Unbalanced directives are tolerated. */
     fun applyDirectives(text: String): String {
@@ -98,39 +89,6 @@ object FilterListPreprocessor {
             return value
         }
         return or()
-    }
-
-    /** `rule$popup[,opts]` -> `rule$document[,opts]`; null when the line is not a popup rule. */
-    internal fun popupLine(line: String): String? {
-        val bodyStart = if (line.startsWith("@@")) 2 else 0
-        val dollar = if (line.startsWith("/", bodyStart)) {
-            // A regex rule ends at the closing '/$' before its modifiers; an optionless '/.../' has none.
-            val close = line.lastIndexOf("/$")
-            if (close <= bodyStart) return null
-            close + 1
-        } else {
-            line.lastIndexOf('$')
-        }
-        if (dollar < 0 || dollar == line.length - 1 || line.indexOf("popu", dollar + 1) < 0) return null
-        val options = line.substring(dollar + 1).split(',')
-        if (options.none { it == "popup" || it == "popunder" }) return null
-        val rewritten = options.filter { it != "popup" && it != "popunder" && it != "document" && it != "doc" }
-            .toMutableList()
-        rewritten.add(0, "document")
-        return line.substring(0, dollar + 1) + rewritten.joinToString(",")
-    }
-
-    /** `##`, `#@#`, `#?#`, `#$#`, `#%#` and `##+js(...)`; network rules may contain a plain '#'. */
-    private fun isCosmetic(line: String): Boolean {
-        var index = line.indexOf('#')
-        while (index >= 0 && index < line.length - 1) {
-            val next = line[index + 1]
-            if (next == '#') return true
-            if ((next == '@' || next == '?' || next == '$' || next == '%') &&
-                index + 2 < line.length && line[index + 2] == '#') return true
-            index = line.indexOf('#', index + 1)
-        }
-        return false
     }
 
     private inline fun forEachLine(text: String, action: (String) -> Unit) {

@@ -19,7 +19,6 @@ import com.reiniertutoriales.vireolumatv.adblock.RustAdBlockEngine
 import com.reiniertutoriales.vireolumatv.adblock.AdVerdict
 import com.reiniertutoriales.vireolumatv.adblock.ContentBlocker
 import com.reiniertutoriales.vireolumatv.adblock.ContentBlockerEngine
-import com.reiniertutoriales.vireolumatv.adblock.FilterListPreprocessor
 import com.reiniertutoriales.vireolumatv.adblock.SubListCache
 import com.reiniertutoriales.vireolumatv.adblock.readValidators
 import com.reiniertutoriales.vireolumatv.adblock.writeValidators
@@ -93,7 +92,6 @@ class AdBlocker @JvmOverloads constructor(
 
     private data class DecisionKey(val url: String, val type: String?, val baseHost: String, val method: String)
     private class InstalledClient(val blocker: ContentBlocker, val source: String, val generation: String?) {
-        val lock = Any()
         // A broken native matcher can fail for every resource on a busy page.
         val failureLogged = AtomicBoolean(false)
         // ~256 KiB: several hundred URLs, enough for a heavy page plus its media playlist. A verdict
@@ -128,11 +126,6 @@ class AdBlocker @JvmOverloads constructor(
             if (current != null && current.blocker !== value) current.blocker.release()
         }
     }
-    /** `$popup` rules, compiled into their own small engine (no popup request type exists). */
-    private class Auxiliary(val source: String, val popup: ContentBlocker?, val generation: String) {
-        val lock = Any()
-    }
-    @Volatile private var auxiliary: Auxiliary? = null
     @Volatile private var lastAttemptUnreachable = false
     private var lastAttemptWasQuick = false
     // Only a generation assembled in this process proves which Quick fixes text is active.
@@ -240,7 +233,6 @@ class AdBlocker @JvmOverloads constructor(
                         quickReachedServer = true
                         val generation = loadedGeneration
                         if (checked.persisted && generation != null &&
-                            currentAuxiliary(configuredUrl)?.generation == generation &&
                             appliedQuick == (generation to AdblockCache.sourceKey(checked.content))) {
                             updated = true
                             return@ioContext
@@ -275,15 +267,6 @@ class AdBlocker @JvmOverloads constructor(
                         }
                         val freshClient = active?.blocker ?: engine.compile(texts, trusted)
                         if (freshClient != null) {
-                            val previousPopup = currentAuxiliary(configuredUrl)
-                            val popupReady = previousPopup?.generation == generation ||
-                                buildAuxiliary(configuredUrl, texts, generation)
-                            if (!popupReady && previousPopup != null) {
-                                // Keep the last working pair when the new popup cache cannot be prepared.
-                                if (freshClient !== loadedClient) freshClient.release()
-                                partialUpdate = true
-                                return@ioContext
-                            }
                             loadedClient = freshClient
                             loadedGeneration = generation
                             val cacheWritten = AdblockCache.readGeneration(cachedList) == generation ||
@@ -292,14 +275,14 @@ class AdBlocker @JvmOverloads constructor(
                                 }
                             if (!cacheWritten) Log.w(TAG, "Compiled rules active but cache write failed; will retry")
                             else deleteLegacyCaches(filterLists)
-                            if (popupReady && cacheWritten && !missingLists && !usedCacheFallback &&
+                            if (cacheWritten && !missingLists && !usedCacheFallback &&
                                 resolvedLists.all { it.persisted }) {
                                 resolvedLists.firstOrNull { it.filterList.cacheFileName == QUICK_LIST }?.let {
                                     nextAppliedQuick = generation to AdblockCache.sourceKey(it.content)
                                 }
                             }
                             updated = true
-                            partialUpdate = !cacheWritten || !popupReady || missingLists ||
+                            partialUpdate = !cacheWritten || missingLists ||
                                 usedCacheFallback || resolvedLists.any { !it.persisted }
                             Log.i(TAG, "Adblock rules ready. Downloaded: " +
                                 "${resolvedLists.namesFrom(FilterListSource.DOWNLOAD)}; not modified: " +
@@ -378,17 +361,15 @@ class AdBlocker @JvmOverloads constructor(
         filesDir: File,
         cachedList: File
     ) {
-        if (!hasCurrentClient(configuredUrl)) {
-            val cached = deserializeCachedList(cachedList)
-            if (cached != null) {
-                if (config.blockListUrl.value == configuredUrl) {
-                    installClient(cached, configuredUrl, AdblockCache.readGeneration(cachedList))
-                } else cached.release()
+        if (hasCurrentClient(configuredUrl)) return
+        val cached = deserializeCachedList(cachedList)
+        if (cached != null) {
+            if (config.blockListUrl.value == configuredUrl) {
+                installClient(cached, configuredUrl, AdblockCache.readGeneration(cachedList))
+                return
             }
+            cached.release()
         }
-        val needsClient = !hasCurrentClient(configuredUrl)
-        val needsPopup = !hasAuxiliary(configuredUrl) && restoreAuxiliary(configuredUrl) == null
-        if (!needsClient && !needsPopup) return
 
         // Decode local sources only when a compiled engine was unavailable.
         var remaining = AdblockCache.MAX_GENERATION_CHARS
@@ -410,38 +391,21 @@ class AdBlocker @JvmOverloads constructor(
         val texts = saved.map { it.second }
         val trusted = saved.map { it.first.isTrusted }
         val generation = AdblockCache.generation(texts, trusted)
-        // An interruption can also leave the popup cache ahead of the main one.
-        // Adopt a newer local generation only if every list and its popup rules are ready.
-        val repairPair = !needsClient && needsPopup && saved.size == filterLists.size &&
-            installedClient?.generation != generation
-        if (needsClient || repairPair) {
-            val recovered = try {
-                engine.compile(texts, trusted)
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                Log.w(TAG, "Local filter compilation failed; trying the normal update", error)
-                null
-            }
-            if (recovered != null) {
-                if (config.blockListUrl.value != configuredUrl) {
-                    recovered.release()
-                    return
-                }
-                if (repairPair && !buildAuxiliary(configuredUrl, texts, generation)) {
-                    recovered.release()
-                    return
-                }
-                val stored = AdblockCache.writeGeneration(cachedList, generation) { AdblockCache.write(cachedList, recovered) }
-                if (!stored) Log.w(TAG, "Local rules recovered but cache was not saved")
-                installClient(recovered, configuredUrl, generation)
-            }
+        val recovered = try {
+            engine.compile(texts, trusted)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Log.w(TAG, "Local filter compilation failed; trying the normal update", error)
+            null
+        } ?: return
+        if (config.blockListUrl.value != configuredUrl) {
+            recovered.release()
+            return
         }
-        // Never install popup rules from newly downloaded text while an older main engine is active.
-        if (needsPopup && !hasAuxiliary(configuredUrl) &&
-            installedClient?.let { it.source == configuredUrl && it.generation == generation } == true) {
-            buildAuxiliary(configuredUrl, texts, generation)
-        }
+        val stored = AdblockCache.writeGeneration(cachedList, generation) { AdblockCache.write(cachedList, recovered) }
+        if (!stored) Log.w(TAG, "Local rules recovered but cache was not saved")
+        installClient(recovered, configuredUrl, generation)
     }
 
     private fun getConfiguredFilterLists(configuredUrl: String): List<FilterList> {
@@ -618,75 +582,6 @@ class AdBlocker @JvmOverloads constructor(
         return saved
     }
 
-    private fun popupFileFor(source: String) =
-        File(VireoLumaTVApp.instance.filesDir, AdblockCache.fileFor(VireoLumaTVApp.instance.filesDir, engine, source).name + ".popup")
-
-    /** Marks a list generation without popup rules, so it is not rebuilt on every start. */
-    private fun noPopupMarkerFor(source: String) = File(popupFileFor(source).path + ".none")
-
-    private fun hasAuxiliary(source: String): Boolean = currentAuxiliary(source) != null
-
-    private fun currentAuxiliary(source: String): Auxiliary? {
-        val active = installedClient?.takeIf { it.source == source } ?: return null
-        return auxiliary?.takeIf { it.source == source && it.generation == active.generation }
-    }
-
-    /** Loads only popup data verified for the active main engine. */
-    private fun restoreAuxiliary(source: String): Auxiliary? {
-        val generation = installedClient?.takeIf { it.source == source }?.generation ?: return null
-        val popupFile = popupFileFor(source)
-        return try {
-            val cached = if (AdblockCache.readGeneration(popupFile) == generation)
-                engine.deserialize(popupFile)?.let { Auxiliary(source, it, generation) } else null
-            (cached ?: if (AdblockCache.readGeneration(noPopupMarkerFor(source)) == generation)
-                Auxiliary(source, null, generation) else null)?.also { installAuxiliary(it) }
-        } catch (e: Exception) {
-            Log.w(TAG, "Can not restore popup rules", e)
-            null
-        }
-    }
-
-    private fun buildAuxiliary(source: String, texts: List<String>, generation: String): Boolean {
-        return try {
-            val popupRules = StringBuilder()
-            for (text in texts) FilterListPreprocessor.appendPopupRules(text, popupRules)
-            val popupFile = popupFileFor(source)
-            val marker = noPopupMarkerFor(source)
-            val popup = if (popupRules.isEmpty()) null else {
-                engine.compile(popupRules.toString()) ?: return false
-            }
-            val stored = if (popup == null) {
-                AdblockCache.writeGeneration(marker, generation) { AdblockCache.writeText(marker, "\n") } &&
-                    (!popupFile.exists() || popupFile.delete())
-            } else {
-                AdblockCache.writeGeneration(popupFile, generation) { AdblockCache.write(popupFile, popup) }
-            }
-            if (!stored) {
-                popup?.release()
-                return false
-            }
-            if (popup != null) marker.delete()
-            installAuxiliary(Auxiliary(source, popup, generation))
-            Log.i(TAG, "Prepared popup rules: ${popupRules.count { it == '\n' }}")
-            true
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.w(TAG, "Can not prepare popup rules", e)
-            false
-        }
-    }
-
-    private fun installAuxiliary(value: Auxiliary) = synchronized(installLock) {
-        if (cleared || config.blockListUrl.value != value.source) {
-            value.popup?.release()
-            return@synchronized
-        }
-        val previous = auxiliary
-        auxiliary = value
-        if (previous != null && previous.popup !== value.popup) previous.popup?.release()
-    }
-
     /** Removes caches of the former ad-block 0.0.4 engine once the new engine saved its own. */
     private fun deleteLegacyCaches(filterLists: List<FilterList>) {
         val configured = filterLists.mapTo(HashSet()) { it.cacheFileName }
@@ -750,8 +645,6 @@ class AdBlocker @JvmOverloads constructor(
             cleared = true
             installedClient?.blocker?.release()
             installedClient = null
-            auxiliary?.popup?.release()
-            auxiliary = null
         }
         super.onClear()
     }
@@ -779,8 +672,7 @@ class AdBlocker @JvmOverloads constructor(
         val result = try {
             // adblock-rust is Sync: no lock here. It serializes checks internally, which the
             // decision cache above keeps off the path of repeated requests.
-            if (current.blocker.isConcurrent) current.blocker.verdict(url, type, baseUri, normalizedMethod)
-            else synchronized(current.lock) { current.blocker.verdict(url, type, baseUri, normalizedMethod) }
+            current.blocker.verdict(url, type, baseUri, normalizedMethod)
         } catch (e: Exception) {
             if (current.failureLogged.compareAndSet(false, true)) {
                 Log.e(TAG, "Adblock matcher failed; later requests can retry", e)
@@ -799,46 +691,35 @@ class AdBlocker @JvmOverloads constructor(
 
     /**
      * "Tab-under": a click opens the content elsewhere and sends this tab to a popunder network.
-     * Only the dedicated popup rules are used, and only for third-party destinations.
+     * Only `$popup` and `$all` rules are used, and only for third-party destinations.
      */
     fun isTabUnderAd(url: Uri, page: Uri?): Boolean {
         if (url.scheme != "http" && url.scheme != "https") return false
         val host = url.host?.lowercase(Locale.ROOT) ?: return false
         val pageHost = page?.host?.lowercase(Locale.ROOT)?.takeIf { it.isNotEmpty() } ?: return false
         if (isSameSite(host, pageHost)) return false
-        val aux = currentAuxiliary(config.blockListUrl.value) ?: return false
-        val popup = aux.popup ?: return false
-        return try {
-            if (popup.isConcurrent) popup.shouldBlock(url, "document", pageHost)
-            else synchronized(aux.lock) { popup.shouldBlock(url, "document", pageHost) }
-        } catch (e: Exception) {
-            false
-        }
+        return matchesPopupRule(url, pageHost)
     }
 
     /**
-     * New window opened from [opener]. Popup rules ignored by the native engine come first; a
-     * third-party popup whose address is on the ad server lists is blocked as well (PopAds-style
-     * popunders open on the user's first click, so they always carry a user gesture).
+     * New window opened from [opener]. `$popup` rules come first; a third-party popup whose address
+     * is on the ad server lists is blocked as well (PopAds-style popunders open on the user's first
+     * click, so they always carry a user gesture).
      */
     fun isPopupAd(url: Uri, opener: Uri?): Boolean {
         val host = url.host?.lowercase(Locale.ROOT) ?: return false
         if (url.scheme != "http" && url.scheme != "https") return false
         val openerHost = opener?.host?.lowercase(Locale.ROOT)?.takeIf { it.isNotEmpty() }
-        val aux = currentAuxiliary(config.blockListUrl.value)
-        val popup = aux?.popup
-        if (popup != null) {
-            val blocked = try {
-                if (popup.isConcurrent) popup.shouldBlock(url, "document", openerHost ?: host)
-                else synchronized(aux.lock) { popup.shouldBlock(url, "document", openerHost ?: host) }
-            } catch (e: Exception) {
-                Log.w(TAG, "Popup matcher failed", e)
-                false
-            }
-            if (blocked) return true
-        }
+        if (matchesPopupRule(url, openerHost ?: host)) return true
         if (openerHost == null || isSameSite(host, openerHost)) return false
         return isAd(url, "subdocument", opener)
+    }
+
+    private fun matchesPopupRule(url: Uri, openerHost: String): Boolean = try {
+        installedClient?.blocker?.shouldBlock(url, "popup", openerHost) == true
+    } catch (e: Exception) {
+        Log.w(TAG, "Popup matcher failed", e)
+        false
     }
 
     private fun isSameSite(a: String, b: String): Boolean =
@@ -853,8 +734,7 @@ class AdBlocker @JvmOverloads constructor(
         val key = pageUrl.substringBefore('#')
         current.pageFilters.get(key)?.let { return it }
         return try {
-            (if (current.blocker.isConcurrent) current.blocker.pageFilters(key)
-            else synchronized(current.lock) { current.blocker.pageFilters(key) })
+            current.blocker.pageFilters(key)
                 .also { if (key.length <= 2048) current.pageFilters.put(key, it) }
         } catch (e: Exception) {
             ""
@@ -864,8 +744,7 @@ class AdBlocker @JvmOverloads constructor(
     fun hiddenSelectors(pageUrl: String, classes: String, ids: String): String {
         val current = installedClient ?: return "[]"
         return try {
-            if (current.blocker.isConcurrent) current.blocker.hiddenSelectors(pageUrl, classes, ids)
-            else synchronized(current.lock) { current.blocker.hiddenSelectors(pageUrl, classes, ids) }
+            current.blocker.hiddenSelectors(pageUrl, classes, ids)
         } catch (e: Exception) {
             "[]"
         }

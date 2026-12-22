@@ -7,7 +7,7 @@ android-targetSdk = "37"
 android-ndk = "30.0.16248370"
 agp = "9.5.3"
 kotlin = "2.5.0"
-ksp = "2.3.15"
+ksp = "2.3.16"
 
 activity = "1.13.1"
 core = "1.20.0"

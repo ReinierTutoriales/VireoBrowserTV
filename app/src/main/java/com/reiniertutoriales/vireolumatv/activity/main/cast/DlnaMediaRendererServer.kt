@@ -1,27 +1,14 @@
 package com.reiniertutoriales.vireolumatv.activity.main.cast
 
 import android.content.Context
-import android.net.wifi.WifiManager
-import android.util.Log
 import androidx.core.net.toUri
 import com.reiniertutoriales.vireolumatv.activity.main.ExternalWebNavigation
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.asExecutor
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
-import java.io.ByteArrayOutputStream
-import java.io.Closeable
-import java.io.InputStream
 import java.io.OutputStream
-import java.net.DatagramPacket
-import java.net.InetAddress
-import java.net.MulticastSocket
-import java.net.ServerSocket
-import java.net.Socket
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.Executor
@@ -31,16 +18,16 @@ import java.util.concurrent.Executor
  * for video, music, and photo casting apps while the browser is open in the foreground.
  */
 internal class DlnaMediaRendererServer(
-    private val context: Context,
-    private val scope: CoroutineScope,
-    private val deviceUuid: String,
+    context: Context,
+    scope: CoroutineScope,
+    deviceUuid: String,
     private val friendlyName: String = "VireoLumaTV",
-    private val hostInterfaceProvider: () -> CastDialServer.LocalInterface? = CastDialServer::findLocalInterface,
+    hostInterfaceProvider: () -> LanServer.LocalInterface? = LanServer::findLocalInterface,
     private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main,
-    private val background: Executor = Dispatchers.IO.asExecutor(),
+    background: Executor = Dispatchers.IO.asExecutor(),
     private val stateProvider: () -> PlaybackSnapshot,
     private val onCommand: (DlnaCommand) -> Unit,
-) : Closeable {
+) : LanServer(context, scope, deviceUuid, TAG, "VireoLumaTV-DLNA", hostInterfaceProvider, background, { LanServer.openSsdpSocket(it) }) {
 
     enum class MediaKind { VIDEO, AUDIO, IMAGE }
 
@@ -65,205 +52,54 @@ internal class DlnaMediaRendererServer(
         data class SetMute(val muted: Boolean) : DlnaCommand()
     }
 
-    private val serverDispatcher = Dispatchers.IO.limitedParallelism(4)
-    private var serverSocket: ServerSocket? = null
-    /** Guards [ssdpSocket]: the SSDP loop opens it on IO while close() may already run. */
-    private val ssdpLock = Any()
-    // Only IO workers wait for announcements. onStop must never wait for a network send.
-    private val announcementLock = Any()
-    private var ssdpSocket: MulticastSocket? = null
-    private var multicastLock: WifiManager.MulticastLock? = null
-    private var httpJob: Job? = null
-    private var ssdpJob: Job? = null
-    @Volatile private var closed = false
     @Volatile private var currentUri: String = ""
 
-    val httpPort: Int?
-        get() = serverSocket?.localPort
+    override val descriptionPath get() = "/dlna/device.xml"
+    override val announcedTargets = ADVERTISED_TYPES + "uuid:$deviceUuid"
+    override val maxBodyBytes get() = 32 * 1024
+    override val commonHeaders get() = "EXT:\r\n"
 
-    fun start(): Boolean {
-        if (closed) return false
-        if (serverSocket != null) return true
-        val localIf = hostInterfaceProvider() ?: return false
-        val http = try {
-            ServerSocket(0)
-        } catch (error: Exception) {
-            Log.w(TAG, "Could not bind DLNA HTTP socket", error)
-            return false
-        }
-        serverSocket = http
-        acquireMulticastLock()
-        startHttpAcceptLoop(http)
-        startSsdpLoop(localIf)
-        return true
+    override fun usn(target: String) = if (target.startsWith("uuid:")) target else super.usn(target)
+
+    override fun searchReplies(target: String) = when (target) {
+        SSDP_ALL -> ADVERTISED_TYPES
+        in ADVERTISED_TYPES -> listOf(target)
+        else -> emptyList()
     }
 
-    override fun close() {
-        if (closed) return
-        closed = true
-        httpJob?.cancel()
-        httpJob = null
-        ssdpJob?.cancel()
-        ssdpJob = null
-        runCatching { serverSocket?.close() }
-        serverSocket = null
-        synchronized(ssdpLock) { ssdpSocket.also { ssdpSocket = null } }?.let { socket ->
-            // onStop closes this on the main thread, where Android refuses the send.
-            background.execute {
-                synchronized(announcementLock) { socket.use { sendByeBye(it) } }
+    override fun respond(request: HttpRequest, output: OutputStream) {
+        when {
+            request.method == "GET" && request.path == descriptionPath -> {
+                writeResponse(output, 200, "OK", "text/xml; charset=utf-8", deviceXml(deviceUuid, friendlyName))
             }
-        }
-        releaseMulticastLock()
-    }
-
-    private fun acquireMulticastLock() {
-        runCatching {
-            val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
-            multicastLock = wifi?.createMulticastLock("VireoLumaTV-DLNA")?.apply {
-                setReferenceCounted(false)
-                acquire()
+            request.method == "GET" && request.path == "/dlna/scpd/avtransport.xml" -> {
+                writeResponse(output, 200, "OK", "text/xml; charset=utf-8", AV_TRANSPORT_SCPD)
             }
-        }
-    }
-
-    private fun releaseMulticastLock() {
-        runCatching {
-            if (multicastLock?.isHeld == true) multicastLock?.release()
-        }
-        multicastLock = null
-    }
-
-    private fun startHttpAcceptLoop(http: ServerSocket) {
-        httpJob = scope.launch(serverDispatcher) {
-            while (isActive && !closed && !http.isClosed) {
-                val client = try {
-                    http.accept()
-                } catch (_: Exception) {
-                    break
-                }
-                launch(serverDispatcher) {
-                    withTimeoutOrNull(REQUEST_TIMEOUT_MS) {
-                        handleHttpClient(client)
-                    } ?: runCatching { client.close() }
-                }
+            request.method == "GET" && request.path == "/dlna/scpd/renderingcontrol.xml" -> {
+                writeResponse(output, 200, "OK", "text/xml; charset=utf-8", RENDERING_CONTROL_SCPD)
             }
-        }
-    }
-
-    private fun startSsdpLoop(localIf: CastDialServer.LocalInterface) {
-        ssdpJob = scope.launch(serverDispatcher) {
-            val socket = try {
-                CastDialServer.openSsdpSocket(localIf.networkInterface)
-            } catch (error: Exception) {
-                Log.w(TAG, "Could not join DLNA SSDP multicast", error)
-                return@launch
+            request.method == "GET" && request.path == "/dlna/scpd/connectionmanager.xml" -> {
+                writeResponse(output, 200, "OK", "text/xml; charset=utf-8", CONNECTION_MANAGER_SCPD)
             }
-            val owned = synchronized(ssdpLock) {
-                if (closed) return@synchronized false
-                ssdpSocket = socket
-                true
+            request.method == "POST" && request.path == "/dlna/control/avtransport" -> {
+                handleAvTransportAction(request, output)
             }
-            if (!owned) {
-                socket.close()
-                return@launch
+            request.method == "POST" && request.path == "/dlna/control/renderingcontrol" -> {
+                handleRenderingControlAction(request, output)
             }
-            synchronized(announcementLock) {
-                if (!closed) sendAlive(socket, localIf.hostAddress)
+            request.method == "POST" && request.path == "/dlna/control/connectionmanager" -> {
+                handleConnectionManagerAction(request, output)
             }
-            val buf = ByteArray(2048)
-            while (isActive && !closed && !socket.isClosed) {
-                val packet = DatagramPacket(buf, buf.size)
-                try {
-                    socket.receive(packet)
-                } catch (_: Exception) {
-                    break
-                }
-                val text = String(packet.data, packet.offset, packet.length, Charsets.UTF_8)
-                val st = CastDialServer.extractSearchTarget(text) ?: continue
-                if (st in SEARCH_TARGETS || st == SSDP_ALL) {
-                    val port = serverSocket?.localPort ?: continue
-                    val location = "http://${localIf.hostAddress}:$port/dlna/device.xml"
-                    val replyTargets = if (st == SSDP_ALL) ADVERTISED_TYPES else listOf(st)
-                    for (target in replyTargets) {
-                        val usn = if (target.startsWith("uuid:")) target else "uuid:$deviceUuid::$target"
-                        val responseBytes = CastDialServer.buildSsdpResponse(target, location, usn).toByteArray(Charsets.UTF_8)
-                        val reply = DatagramPacket(responseBytes, responseBytes.size, packet.address, packet.port)
-                        runCatching { socket.send(reply) }
-                    }
-                }
+            (request.method == "SUBSCRIBE" || request.method == "UNSUBSCRIBE") &&
+                request.path in EVENT_PATHS -> {
+                handleGenaSubscription(request, output)
             }
-        }
-    }
-
-    private fun sendAlive(socket: MulticastSocket, host: String) {
-        val port = serverSocket?.localPort ?: return
-        val location = "http://$host:$port/dlna/device.xml"
-        val group = runCatching { InetAddress.getByName(SSDP_ADDRESS) }.getOrNull() ?: return
-        for (nt in ADVERTISED_TYPES + "uuid:$deviceUuid") {
-            val usn = if (nt.startsWith("uuid:")) nt else "uuid:$deviceUuid::$nt"
-            val msg = CastDialServer.buildSsdpNotify(nt = nt, usn = usn, location = location, nts = "ssdp:alive")
-            val bytes = msg.toByteArray(Charsets.UTF_8)
-            runCatching { socket.send(DatagramPacket(bytes, bytes.size, group, SSDP_PORT)) }
-        }
-    }
-
-    private fun sendByeBye(socket: MulticastSocket) {
-        val group = runCatching { InetAddress.getByName(SSDP_ADDRESS) }.getOrNull() ?: return
-        for (nt in ADVERTISED_TYPES + "uuid:$deviceUuid") {
-            val usn = if (nt.startsWith("uuid:")) nt else "uuid:$deviceUuid::$nt"
-            val msg = CastDialServer.buildSsdpNotify(nt = nt, usn = usn, location = "", nts = "ssdp:byebye")
-            val bytes = msg.toByteArray(Charsets.UTF_8)
-            runCatching { socket.send(DatagramPacket(bytes, bytes.size, group, SSDP_PORT)) }
-        }
-    }
-
-    private fun handleHttpClient(socket: Socket) {
-        socket.use { client ->
-            runCatching {
-                client.soTimeout = SOCKET_TIMEOUT_MS
-                val input = client.getInputStream()
-                val output = client.getOutputStream()
-                val request = readHttpRequest(client, input) ?: return
-                when {
-                    !CastDialServer.isAddressHost(request.host) -> {
-                        Log.w(TAG, "DLNA ${request.method} refused for host ${request.host}")
-                        writeResponse(output, 403, "Forbidden", "text/plain; charset=utf-8", "")
-                    }
-                    request.method == "GET" && request.path == "/dlna/device.xml" -> {
-                        writeResponse(output, 200, "OK", "text/xml; charset=utf-8", deviceXml(deviceUuid, friendlyName))
-                    }
-                    request.method == "GET" && request.path == "/dlna/scpd/avtransport.xml" -> {
-                        writeResponse(output, 200, "OK", "text/xml; charset=utf-8", AV_TRANSPORT_SCPD)
-                    }
-                    request.method == "GET" && request.path == "/dlna/scpd/renderingcontrol.xml" -> {
-                        writeResponse(output, 200, "OK", "text/xml; charset=utf-8", RENDERING_CONTROL_SCPD)
-                    }
-                    request.method == "GET" && request.path == "/dlna/scpd/connectionmanager.xml" -> {
-                        writeResponse(output, 200, "OK", "text/xml; charset=utf-8", CONNECTION_MANAGER_SCPD)
-                    }
-                    request.method == "POST" && request.path == "/dlna/control/avtransport" -> {
-                        handleAvTransportAction(request, output)
-                    }
-                    request.method == "POST" && request.path == "/dlna/control/renderingcontrol" -> {
-                        handleRenderingControlAction(request, output)
-                    }
-                    request.method == "POST" && request.path == "/dlna/control/connectionmanager" -> {
-                        handleConnectionManagerAction(request, output)
-                    }
-                    (request.method == "SUBSCRIBE" || request.method == "UNSUBSCRIBE") &&
-                        request.path in EVENT_PATHS -> {
-                        handleGenaSubscription(request, output)
-                    }
-                    else -> writeResponse(output, 404, "Not Found", "text/plain; charset=utf-8", "Not found")
-                }
-            }.onFailure { error ->
-                if (!closed) Log.d(TAG, "DLNA client request ended", error)
-            }
+            else -> writeResponse(output, 404, "Not Found", "text/plain; charset=utf-8", "Not found")
         }
     }
 
     private fun handleAvTransportAction(request: HttpRequest, output: OutputStream) {
-        val action = extractSoapAction(request.soapAction)
+        val action = extractSoapAction(request.headers["soapaction"].orEmpty())
         val snap = stateProvider()
         when (action) {
             "SetAVTransportURI" -> {
@@ -335,7 +171,7 @@ internal class DlnaMediaRendererServer(
     }
 
     private fun handleRenderingControlAction(request: HttpRequest, output: OutputStream) {
-        val action = extractSoapAction(request.soapAction)
+        val action = extractSoapAction(request.headers["soapaction"].orEmpty())
         val snap = stateProvider()
         when (action) {
             "GetVolume" -> {
@@ -364,7 +200,7 @@ internal class DlnaMediaRendererServer(
     }
 
     private fun handleConnectionManagerAction(request: HttpRequest, output: OutputStream) {
-        val action = extractSoapAction(request.soapAction)
+        val action = extractSoapAction(request.headers["soapaction"].orEmpty())
         when (action) {
             "GetProtocolInfo" -> {
                 val body = "<Source></Source><Sink>${xmlEscape(SINK_PROTOCOLS)}</Sink>"
@@ -381,7 +217,7 @@ internal class DlnaMediaRendererServer(
             writeResponse(output, 200, "OK", "text/plain; charset=utf-8", "")
             return
         }
-        val sid = request.sid.ifBlank { "uuid:${UUID.randomUUID()}" }
+        val sid = request.headers["sid"].orEmpty().ifBlank { "uuid:${UUID.randomUUID()}" }
         writeResponse(
             output = output,
             status = 200,
@@ -402,20 +238,8 @@ internal class DlnaMediaRendererServer(
         }
     }
 
-    private data class HttpRequest(
-        val method: String,
-        val path: String,
-        val soapAction: String,
-        val sid: String,
-        val body: String,
-        val host: String?,
-    )
-
     internal companion object {
         private const val TAG = "DlnaMediaRendererServer"
-        private const val SSDP_ADDRESS = "239.255.255.250"
-        private const val SSDP_PORT = 1900
-        private const val SSDP_ALL = "ssdp:all"
         private const val MEDIA_RENDERER_TYPE = "urn:schemas-upnp-org:device:MediaRenderer:1"
         private const val AV_TRANSPORT_TYPE = "urn:schemas-upnp-org:service:AVTransport:1"
         private const val RENDERING_CONTROL_TYPE = "urn:schemas-upnp-org:service:RenderingControl:1"
@@ -425,10 +249,6 @@ internal class DlnaMediaRendererServer(
             "/dlna/event/renderingcontrol",
             "/dlna/event/connectionmanager",
         )
-        private const val SOCKET_TIMEOUT_MS = 5_000
-        private const val REQUEST_TIMEOUT_MS = 10_000L
-        private const val MAX_HEADER_BYTES = 8 * 1024
-        private const val MAX_BODY_BYTES = 32 * 1024
 
         private val ADVERTISED_TYPES = listOf(
             "upnp:rootdevice",
@@ -437,7 +257,6 @@ internal class DlnaMediaRendererServer(
             RENDERING_CONTROL_TYPE,
             CONNECTION_MANAGER_TYPE,
         )
-        private val SEARCH_TARGETS = ADVERTISED_TYPES.toSet()
 
         private const val SINK_PROTOCOLS =
             "http-get:*:video/mp4:*,http-get:*:video/x-matroska:*,http-get:*:video/webm:*," +
@@ -552,106 +371,6 @@ internal class DlnaMediaRendererServer(
     </s:Fault>
   </s:Body>
 </s:Envelope>"""
-
-        private fun readHttpRequest(socket: Socket, input: InputStream): HttpRequest? {
-            val deadlineNs = System.nanoTime() + REQUEST_TIMEOUT_MS * 1_000_000L
-            fun refreshTimeout(): Boolean {
-                val remainingMs = (deadlineNs - System.nanoTime()) / 1_000_000L
-                if (remainingMs <= 0L) return false
-                socket.soTimeout = remainingMs.coerceAtMost(SOCKET_TIMEOUT_MS.toLong()).toInt()
-                return true
-            }
-            val headerBytes = ByteArrayOutputStream()
-            var state = 0
-            while (headerBytes.size() < MAX_HEADER_BYTES) {
-                if (!refreshTimeout()) return null
-                val b = input.read()
-                if (b == -1) return null
-                headerBytes.write(b)
-                state = when {
-                    state == 0 && b == '\r'.code -> 1
-                    state == 1 && b == '\n'.code -> 2
-                    state == 2 && b == '\r'.code -> 3
-                    state == 3 && b == '\n'.code -> break
-                    b == '\r'.code -> 1
-                    else -> 0
-                }
-            }
-            val headerText = headerBytes.toString(Charsets.ISO_8859_1.name())
-            val lines = headerText.split("\r\n")
-            val requestLine = lines.firstOrNull()?.split(' ') ?: return null
-            if (requestLine.size < 2) return null
-            val method = requestLine[0].uppercase(Locale.ROOT)
-            val target = requestLine[1]
-            val path = target.substringBefore('?')
-
-            var contentLength = 0
-            var soapAction = ""
-            var sid = ""
-            var host: String? = null
-            for (i in 1 until lines.size) {
-                val line = lines[i]
-                val colon = line.indexOf(':')
-                if (colon <= 0) continue
-                val name = line.substring(0, colon).trim()
-                val value = line.substring(colon + 1).trim()
-                when {
-                    name.equals("Content-Length", ignoreCase = true) -> {
-                        contentLength = value.toIntOrNull() ?: return null
-                    }
-                    name.equals("SOAPAction", ignoreCase = true) -> soapAction = value
-                    name.equals("SID", ignoreCase = true) -> sid = value
-                    name.equals("Host", ignoreCase = true) -> {
-                        if (host != null) return null
-                        host = value
-                    }
-                }
-            }
-            if (contentLength !in 0..MAX_BODY_BYTES) return null
-            val bodyBytes = ByteArray(contentLength)
-            var readTotal = 0
-            while (readTotal < contentLength) {
-                if (!refreshTimeout()) return null
-                val n = input.read(bodyBytes, readTotal, contentLength - readTotal)
-                if (n < 0) return null
-                readTotal += n
-            }
-            return HttpRequest(method, path, soapAction, sid, String(bodyBytes, Charsets.UTF_8), host)
-        }
-
-        private fun writeResponse(
-            output: OutputStream,
-            status: Int,
-            reason: String,
-            contentType: String,
-            body: String,
-            extraHeaders: Map<String, String> = emptyMap(),
-        ) {
-            val payload = body.toByteArray(Charsets.UTF_8)
-            val headers = buildString {
-                append("HTTP/1.1 $status $reason\r\n")
-                append("Content-Type: $contentType\r\n")
-                append("Content-Length: ${payload.size}\r\n")
-                append("Cache-Control: no-store\r\n")
-                append("EXT:\r\n")
-                for ((k, v) in extraHeaders) append("$k: $v\r\n")
-                append("Connection: close\r\n\r\n")
-            }
-            output.write(headers.toByteArray(Charsets.ISO_8859_1))
-            if (payload.isNotEmpty()) output.write(payload)
-            output.flush()
-        }
-
-        private fun xmlEscape(text: String): String = buildString(text.length) {
-            for (ch in text) when (ch) {
-                '&' -> append("&amp;")
-                '<' -> append("&lt;")
-                '>' -> append("&gt;")
-                '"' -> append("&quot;")
-                '\'' -> append("&apos;")
-                else -> append(ch)
-            }
-        }
 
         private val NUMERIC_ENTITY_REGEX = Regex("&#(x[0-9A-Fa-f]+|\\d+);")
 

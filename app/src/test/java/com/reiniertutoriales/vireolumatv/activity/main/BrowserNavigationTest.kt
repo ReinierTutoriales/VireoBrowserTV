@@ -231,6 +231,8 @@ class BrowserNavigationTest {
         assertEquals(2, f.tabs.openTabs.size)
         assertEquals("https://phishing.test/login", f.tabs.openTabs[1].url)
         assertNotSame(f.tab, f.tabs.currentTab.value)
+        // The strip follows: Back then shows this page selected, and the shield acts on it.
+        assertSame(f.tabs.currentTab.value, f.activity.tabAtStripSelection())
     }
 
     @Test fun theNetworkComingBackReachesTheShownPageOnlyWhenRestored() = Fixture().use { f ->
@@ -249,20 +251,6 @@ class BrowserNavigationTest {
         assertEquals(listOf(true, true), f.online)
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(3_100))
         assertEquals("A lasting loss is reported", listOf(true, true, false), f.online)
-    }
-
-    @Test fun addToFavoritesInATabsOptionsActsOnThatTabEvenAfterItMoved() = Fixture().use { f ->
-        val other = BrowserTab(url = "https://other.test/page", title = "Other")
-        f.tabs.openTabs.add(other)
-        val chosen = mutableListOf<BrowserTab>()
-        f.vb.controlsHost.onTabOptions = { tab ->
-            if (true) chosen += tab  // options path now lives on the host callback
-        }
-        f.vb.controlsHost.onTabOptions?.invoke(other)
-        // The tab moves before the user picks the option.
-        f.tabs.openTabs.swap(0, 1)
-        // Options dialog is owned by MainActivity; the host callback is the contract now.
-        assertEquals(listOf(other), chosen)
     }
 
     private class Fixture : AutoCloseable {

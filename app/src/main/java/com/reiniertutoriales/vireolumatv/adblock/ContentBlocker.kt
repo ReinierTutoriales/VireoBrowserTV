@@ -5,8 +5,7 @@ import java.io.File
 
 /**
  * Compiled set of blocking rules produced by a [ContentBlockerEngine].
- * Implementations are not required to be thread-safe unless [isConcurrent]; callers serialize
- * access to the others.
+ * Every query may run on several WebView threads at once.
  */
 interface ContentBlocker {
     /** Returns true if the request to [url] made from a page on [baseHost] must be blocked. */
@@ -14,9 +13,6 @@ interface ContentBlocker {
 
     /** Writes the compiled rules to [file]; returns false if they could not be written. */
     fun serialize(file: File): Boolean
-
-    /** True when [check], [verdict] and [pageFilters] may run on several threads at once. */
-    val isConcurrent: Boolean get() = false
 
     /** [ALLOW], [BLOCK] or [BLOCK_REDIRECT] for a request made by a document at [page]. */
     fun check(url: Uri, type: String?, page: Uri): Int =
