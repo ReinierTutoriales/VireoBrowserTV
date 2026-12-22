@@ -4,7 +4,6 @@ import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.AdaptiveIconDrawable
-import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.VectorDrawable
@@ -68,15 +67,30 @@ class BrandResourcesTest {
     }
 
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(sdk = [26, 34])
+    @Test fun bannerLetteringStaysSharpAboveItsNominalSize() {
+        val width = 1920
+        val banner = RuntimeEnvironment.getApplication().getDrawable(R.mipmap.tv_banner)!!
+        val bitmap = Bitmap.createBitmap(width, 1080, Bitmap.Config.ARGB_8888)
+        try {
+            banner.setBounds(0, 0, width, 1080)
+            banner.draw(Canvas(bitmap))
+            // Row across the first line at 3x: antialiasing blends one or two pixels per edge,
+            // while a scaled bitmap leaves wider ramps and grain.
+            val row = (740 until 1760).map { bitmap.getPixel(it, 345) shr 8 and 255 }
+            assertTrue("Letters in the row", row.count { it == 255 } > 200)
+            assertTrue("Soft lettering edges", row.windowed(3).none { edge -> edge.all { it in 1..254 } })
+        } finally { bitmap.recycle() }
+    }
+
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Config(sdk = [26, 28, 33, 37])
     @Test fun adaptiveIconAndTransparentArtworkRenderWithSafeBounds() {
         val app = RuntimeEnvironment.getApplication()
         val icon = app.getDrawable(R.mipmap.ic_launcher)!!
         val banner = app.getDrawable(R.mipmap.tv_banner)!!
-        // Preserve the full wordmark when a launcher draws above the mdpi intrinsic size.
-        val art = (banner as LayerDrawable).getDrawable(0) as BitmapDrawable
-        assertEquals(640, art.bitmap.width)
-        assertEquals(360, art.bitmap.height)
+        // Lettering and emblem are outlines, so any launcher size stays sharp.
+        assertTrue((banner as LayerDrawable).getDrawable(0) is VectorDrawable)
         assertTrue(icon is AdaptiveIconDrawable)
         val background = app.getColor(R.color.brand_background)
         fun render(name: String, drawable: Drawable, width: Int, height: Int) {
@@ -102,6 +116,9 @@ class BrandResourcesTest {
                 if (drawable is AdaptiveIconDrawable) {
                     assertTrue("Adaptive backdrop", pixels.count { it == background } > width * height / 100)
                 } else if (name == "banner") {
+                    val art = pixels.indices.filter { (pixels[it] shr 8 and 255) > 85 }
+                    assertEquals("Banner artwork bounds", listOf(65, 91, 580, 268), listOf(
+                        art.minOf { it % width }, art.minOf { it / width }, art.maxOf { it % width }, art.maxOf { it / width }))
                     assertTrue("The launcher must not show a second card behind the logo",
                         pixels.all { (it ushr 24) == 255 })
                     for (x in listOf(0, width - 1)) {

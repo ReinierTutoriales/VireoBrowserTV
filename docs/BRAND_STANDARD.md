@@ -19,7 +19,7 @@ Keep the installation ID and release certificate stable to preserve Android upda
 compatibility. A differently signed installation cannot be updated in place.
 
 The launcher uses the ring-and-V emblem; the banner and About use the full approved artwork.
-The 640 × 360 px full-bleed opaque black banner uses `drawable-nodpi` to avoid downsampling before launcher scaling. The wrapper declares 160 × 90 dp and fills the launcher bounds.
+The full-bleed opaque black banner is a vector (640 × 360 viewport), so its lettering is drawn at the launcher's own size. The wrapper declares 160 × 90 dp and fills the launcher bounds.
 Exports retain the original gradients and aspect ratio; see `assets/brand/README.md`.
 Publication screenshots must show an actual build.
 See `ASSET_PROVENANCE.md` for the maintainer's artwork declaration.

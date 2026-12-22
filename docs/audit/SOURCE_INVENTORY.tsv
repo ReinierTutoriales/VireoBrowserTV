@@ -632,6 +632,8 @@ app/src/main/res/drawable-xxxhdpi/brand_symbol.png	ELIMINADO
 app/src/main/res/drawable-xxxhdpi/brand_banner_pixels.png	ELIMINADO
 app/src/main/res/drawable-xxxhdpi/brand_lockup.png	REGENERADO
 app/src/main/res/mipmap-xxxhdpi/tv_banner.png	ELIMINADO
-app/src/main/res/drawable-nodpi/tv_banner_art.png	REGENERADO
+app/src/main/res/drawable-nodpi/tv_banner_art.png	ELIMINADO
+app/src/main/res/drawable/tv_banner_art.xml	REGENERADO
 assets/brand/emblem.properties	MODIFICADO
+assets/brand/wordmark.properties	REGENERADO
 app/src/test/resources/adblock/0.13.9.dat	REGENERADO

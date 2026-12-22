@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate Android vectors and PNGs from the approved wordmark and shared emblem."""
+"""Generate Android vectors and the About PNG from the approved wordmark and shared emblem."""
 import argparse
 import hashlib
 from pathlib import Path
@@ -9,12 +9,16 @@ ROOT = Path(__file__).resolve().parent.parent
 ANDROID = "http://schemas.android.com/apk/res/android"
 
 
+def parse(data):
+    return dict(line.split("=", 1) for line in data.decode("utf-8").splitlines()
+        if line and not line.startswith("#"))
+
+
 def generate():
     emblem = (ROOT / "assets/brand/emblem.properties").read_bytes()
     if hashlib.sha256(emblem).hexdigest() != "3cf691e5ad73b8d5b31abf5749e0fa71bd7f8efe51d2586889216f8e2483ed20":
         raise SystemExit("Review changes to the approved circular emblem before generating icons")
-    properties = dict(line.split("=", 1) for line in emblem.decode("utf-8").splitlines()
-        if line and not line.startswith("#"))
+    properties = parse(emblem)
     c, outer, inner = (int(properties[key]) for key in ("center", "outer", "inner"))
     ring = (f"M{c-outer},{c}a{outer},{outer} 0 1,0 {outer*2},0"
             f"a{outer},{outer} 0 1,0 {-outer*2},0Z"
@@ -35,7 +39,45 @@ def generate():
                           f'android:pathData="{path}"/>\n' for path in (ring, mark))
                 + '    </group>\n</vector>\n')
 
-    result = {"drawable/brand_logo.xml": vector(48, 36,
+    def banner():
+        """640 x 360 TV card: each approved line keeps its scale and position; the ring is 175.5 px."""
+        wordmark = parse((ROOT / "assets/brand/wordmark.properties").read_bytes())
+        left, top, right, bottom, r = (float(v) for v in wordmark["plate"].split(","))
+        plate = (f"M{left+r:g},{top:g}H{right-r:g}A{r:g},{r:g} 0 0,1 {right:g},{top+r:g}V{bottom-r:g}"
+                 f"A{r:g},{r:g} 0 0,1 {right-r:g},{bottom:g}H{left+r:g}A{r:g},{r:g} 0 0,1 {left:g},{bottom-r:g}"
+                 f"V{top+r:g}A{r:g},{r:g} 0 0,1 {left+r:g},{top:g}Z")
+
+        def group(scale, x, y, content):
+            return (f'    <group android:translateX="{x:.8f}" android:translateY="{y:.8f}" '
+                    f'android:scaleX="{scale:.8f}" android:scaleY="{scale:.8f}">\n{content}    </group>\n')
+
+        text = (f'<vector xmlns:android="{ANDROID}" xmlns:aapt="http://schemas.android.com/aapt" '
+                'android:width="160dp" android:height="90dp" '
+                'android:viewportWidth="640" android:viewportHeight="360">\n'
+                '    <path android:fillColor="#000000" android:pathData="M0,0H640V360H0Z"/>\n')
+        scale = 175.5 / (2 * outer)
+        text += group(scale, 152.6 - c * scale, 180 - c * scale, "".join(
+            f'        <path android:fillColor="#{properties["color"]}" android:pathData="{path}"/>\n'
+            for path in (ring, mark)))
+        # Line, center in the lettering crop, center on the card, scale.
+        for line, source_x, source_y, target_y, scale in (
+                (1, 287.5, 46, 115, 329 / 573), (2, 269, 145.5, 179.5, 59 / 81), (3, 259, 237.5, 244, 50 / 61)):
+            content = ""
+            if line == 3:
+                content = (f'        <path android:pathData="{plate}">\n'
+                           '            <aapt:attr name="android:fillColor">\n'
+                           f'                <gradient android:startX="{left:g}" android:startY="0" '
+                           f'android:endX="{right:g}" android:endY="0" android:type="linear"\n'
+                           f'                    android:startColor="#{wordmark["plateStart"]}" '
+                           f'android:endColor="#{wordmark["plateEnd"]}"/>\n'
+                           '            </aapt:attr>\n        </path>\n')
+            content += "".join(f'        <path android:fillColor="#FFFFFF" android:fillType="evenOdd" '
+                               f'android:pathData="{glyph}"/>\n' for glyph in wordmark[f"line{line}"].split("|"))
+            text += group(scale, 416.5 - source_x * scale, target_y - source_y * scale, content)
+        return text + '</vector>\n'
+
+    result = {"drawable/tv_banner_art.xml": banner(),
+              "drawable/brand_logo.xml": vector(48, 36,
                   '    <path android:fillColor="#000000" android:pathData="M2,24a22,22 0 1,0 44,0a22,22 0 1,0 -44,0Z"/>\n'),
               "drawable/brand_symbol.xml": vector(26, 26 * outer / c),
               "mipmap-anydpi/tv_banner.xml":
@@ -68,8 +110,8 @@ def main():
     subprocess.run(["java", "-Djava.awt.headless=true", str(ROOT / "scripts/BrandImages.java"),
                     str(ROOT)] + (["--check"] if args.check else []), check=True)
     stale = []
-    for name in ("brand_logo", "brand_symbol"):
-        retired = ROOT / f"app/src/main/res/drawable-xxxhdpi/{name}.png"
+    for name in ("drawable-xxxhdpi/brand_logo", "drawable-xxxhdpi/brand_symbol", "drawable-nodpi/tv_banner_art"):
+        retired = ROOT / f"app/src/main/res/{name}.png"
         if retired.exists():
             if args.check:
                 stale.append(str(retired.relative_to(ROOT)))
