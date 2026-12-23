@@ -195,7 +195,7 @@ jobs:
         with:
           tag_name: v${{ env.VERSION }}
           target_commitish: ${{ github.sha }}
-          name: VireoLumaTV ${{ env.VERSION }}
+          name: VireoBrowserTV ${{ env.VERSION }}
           body_path: RELEASE_NOTES.md
           prerelease: ${{ inputs.prerelease == 'pre-release' }}
           overwrite_files: false

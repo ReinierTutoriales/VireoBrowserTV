@@ -153,7 +153,7 @@ class UpdateDependenciesTest(unittest.TestCase):
                 self.assertIn("versionCode = 138", gradle.read_text())
                 self.assertIn('versionName = "3.1.4"', gradle.read_text())
                 updated_notes = notes.read_text()
-                self.assertTrue(updated_notes.startswith("# VireoLumaTV 3.1.4\n"))
+                self.assertTrue(updated_notes.startswith("# VireoBrowserTV 3.1.4\n"))
                 self.assertIn("- agp: 9.5.3 -> 9.6.0", updated_notes)
                 self.assertIn("# VireoLumaTV 3.1.2", updated_notes)
             finally:
