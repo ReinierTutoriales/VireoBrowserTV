@@ -6,7 +6,7 @@ Simple WebView-only Android TV browser optimized for remote control and low-memo
 ## Product name (owner decision, 2026-12-23)
 - **VireoBrowserTV** is the application name shown on the TV, inside the app and to casting phones. It replaces VireoLumaTV (2026-11-11).
 - Keep the old identifier everywhere else: `applicationId`, signing key, repository, update URL, class names and the `VireoLumaTV-<version>-<abi>.apk` file names, which installed versions look up by exact name.
-- The approved logo (owner decision, 2026-12-23) uses the ring with the folded V and play mark as the initial, followed by the lettering ireoBrowser, so it reads VireoBrowser; the small favicon uses the emblem. Keep the name unchanged across languages.
+- The approved logo (owner decision, 2026-12-23) uses the ring with the folded V and play mark as the initial, followed by the lettering ireoBrowser and TV in four colours on the line below, all drawn as round strokes, so it reads VireoBrowser TV; the small favicon uses the emblem. Keep the name unchanged across languages.
 - Preserve this naming contract in future branding work; see `assets/brand/README.md`.
 
 ## Stack

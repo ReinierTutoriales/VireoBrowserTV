@@ -1,12 +1,12 @@
 # VireoLumaTV identity
 
-The owner approved this logo on 2026-12-23 for the three Vireo applications: a ring around a folded V with a play mark, followed by the rest of the name in white Google Sans Flex Bold. The emblem is the letter V, so the lettering is "ireoBrowser" and the logo reads VireoBrowser. The application label is VireoBrowserTV. It replaces the VireoLumaTV Browser artwork, which remains in the Git history.
+The owner approved this logo on 2026-12-23 for the three Vireo applications: a ring around a folded V with a play mark, followed by the rest of the name in white letters drawn with one round stroke. The emblem is the letter V, so the lettering is "ireoBrowser", with "TV" on the line below in four strokes of different colours. Letter size, stroke and margins are the same in the three applications. The application label is VireoBrowserTV. It replaces the VireoLumaTV Browser artwork, which remains in the Git history.
 
-Run `python scripts/generate-brand-assets.py` to regenerate every resource, or pass `--check` to verify them. It needs only Python. `lettering.json` holds the outlines of the letters; `--font` rebuilds it from the pinned Google Sans Flex file with fontTools and uharfbuzz. The font is under the SIL Open Font License 1.1 and is not packaged in the application.
+Run `python scripts/generate-brand-assets.py` to regenerate every resource, or pass `--check` to verify them. It needs only Python. The letters are the `LETTERS` table of the script; no font is used.
 
 - `vireoluma-logo.svg`: 1280 × 480 card with transparent rounded corners, used in the README.
 - About: the same card as a vector, 480 × 180 dp.
-- TV banner: 160 × 90 dp vector (320 × 180 viewport), opaque to every edge so that the launcher applies its own mask. The name takes two lines so that the emblem is 144 of the 180 units high.
+- TV banner: 160 × 90 dp vector (320 × 180 viewport), opaque to every edge so that the launcher applies its own mask. The name and "TV" take three lines so that the emblem is 144 of the 180 units high.
 - Adaptive launcher: 70 dp ring on a 108 dp layer. Android TV never clips the inner 72 dp. The monochrome layer has the same silhouette in one colour.
 - Legacy launcher: 47 dp ring on a 48 dp vector. The home favicon is 26 dp. Both leave out the facets and the inner line, which blur at that size.
 

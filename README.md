@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/brand/vireoluma-logo.svg" width="480" alt="VireoBrowser">
+  <img src="assets/brand/vireoluma-logo.svg" width="480" alt="VireoBrowserTV">
 </p>
 
 <h1 align="center">VireoBrowserTV</h1>
