@@ -11,6 +11,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.BufferedReader
+import java.io.IOException
 import java.io.InputStreamReader
 import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
@@ -30,6 +31,7 @@ internal class LoungeSession(
     private val scope: CoroutineScope,
     private val onMessages: (LoungeSession, List<LoungeMessage>, Boolean) -> Unit,
     private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main,
+    private val api: String = LOUNGE_API,
 ) : CastSession {
 
     interface ScreenStore {
@@ -85,7 +87,7 @@ internal class LoungeSession(
                 "device_id" to params.id,
             ),
         )
-        val ok = runCatching { post("$LOUNGE_API/pairing/register_pairing_code", body) != null }.getOrDefault(false)
+        val ok = runCatching { post("$api/pairing/register_pairing_code", body) != null }.getOrDefault(false)
         if (!ok) Log.w(TAG, "($theme) pairing code not registered")
         ok
     }
@@ -111,21 +113,20 @@ internal class LoungeSession(
         }
         val storedId = store.screenId.takeIf { it.isNotBlank() }
         if (storedId == null) store.screenId = generateScreenId()
-        val token = runCatching { loungeToken() }.getOrNull()
-            ?: if (storedId != null) {
-                // The stored screen may have expired: start over with a fresh one.
-                store.screenId = generateScreenId()
-                loungeToken()
-            } else {
-                throw IllegalStateException("no lounge token")
-            }
+        // A network or server failure throws: replacing the screen then would unlink the paired phones.
+        val token = loungeToken() ?: run {
+            checkNotNull(storedId) { "no lounge token" }
+            // The server no longer knows the stored screen: start over with a fresh one.
+            store.screenId = generateScreenId()
+            checkNotNull(loungeToken()) { "no lounge token" }
+        }
         tokenRefreshAtMs = System.currentTimeMillis() +
             token.optLong("refreshIntervalInMillis", 0L).takeIf { it > 0 }.let { it ?: DEFAULT_REFRESH_MS }
         val initQuery = synchronized(params) {
             params.loungeIdToken = token.getString("loungeToken")
             params.initSessionQuery()
         }
-        val body = post("$LOUNGE_API/bc/bind?$initQuery", "count=0") ?: throw IllegalStateException("bind failed")
+        val body = post("$api/bc/bind?$initQuery", "count=0") ?: throw IllegalStateException("bind failed")
         val messages = LoungeMessage.parseIncoming(body)
         synchronized(params) { messages.forEach { params.updateWith(it) } }
         check(synchronized(params) { params.canPoll() }) { "no SID or gsessionid" }
@@ -138,7 +139,7 @@ internal class LoungeSession(
         var failures = 0
         while (!closed && System.currentTimeMillis() < tokenRefreshAtMs) {
             val query = synchronized(params) { params.rpcQuery() }
-            val conn = (URI.create("$LOUNGE_API/bc/bind?$query").toURL().openConnection() as HttpURLConnection).apply {
+            val conn = (URI.create("$api/bc/bind?$query").toURL().openConnection() as HttpURLConnection).apply {
                 connectTimeout = 10_000
                 readTimeout = 70_000
             }
@@ -187,7 +188,7 @@ internal class LoungeSession(
             ofs += messages.size
             query to LoungeBindParams.encode(pairs)
         }
-        val ok = runCatching { post("$LOUNGE_API/bc/bind?$query", body) != null }.getOrDefault(false)
+        val ok = runCatching { post("$api/bc/bind?$query", body) != null }.getOrDefault(false)
         if (!ok && !closed) {
             Log.w(TAG, "($theme) could not send ${messages.joinToString { it.name }}; reconnecting")
             // Forces a new session, as the reference does after a failed send.
@@ -197,17 +198,17 @@ internal class LoungeSession(
     }
 
     private fun generateScreenId(): String =
-        get("$LOUNGE_API/pairing/generate_screen_id")?.trim()?.takeIf { it.isNotEmpty() }
+        get("$api/pairing/generate_screen_id")?.trim()?.takeIf { it.isNotEmpty() }
             ?: throw IllegalStateException("no screen id")
 
-    private fun loungeToken(): JSONObject {
+    /** Null when the server answers but gives no token for the stored screen. */
+    private fun loungeToken(): JSONObject? {
         val body = post(
-            "$LOUNGE_API/pairing/get_lounge_token_batch",
+            "$api/pairing/get_lounge_token_batch",
             LoungeBindParams.encode(listOf("screen_ids" to store.screenId)),
-        ) ?: throw IllegalStateException("token request failed")
+        ) ?: return null
         val screen = JSONObject(body).optJSONArray("screens")?.optJSONObject(0)
         return screen?.takeIf { it.optString("loungeToken").isNotEmpty() }
-            ?: throw IllegalStateException("no lounge token")
     }
 
     private fun get(url: String): String? {
@@ -222,6 +223,7 @@ internal class LoungeSession(
         }
     }
 
+    /** The response, null when the request is refused; a server error (5xx) throws like a network one. */
     private fun post(url: String, body: String): String? {
         val conn = (URI.create(url).toURL().openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
@@ -235,6 +237,7 @@ internal class LoungeSession(
             val code = conn.responseCode
             if (code !in 200..299) {
                 Log.w(TAG, "($theme) POST ${url.substringAfter("/lounge/").substringBefore('?')} HTTP $code")
+                if (code >= 500) throw IOException("HTTP $code")
                 null
             } else {
                 conn.inputStream.bufferedReader(StandardCharsets.UTF_8).use { it.readText() }

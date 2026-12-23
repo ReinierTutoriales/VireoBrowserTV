@@ -93,6 +93,14 @@ internal class YouTubeCastReceiver(private val player: CastPlayer) {
         if (significant) setState(next, aid = null) else state = next
     }
 
+    /** The TV closed the tab that played the cast: senders see it stopped and can cast again. */
+    fun onPlayerClosed() {
+        if (current == null) return
+        current = null
+        videoIds = emptyList()
+        setState(state.copy(status = PlayerState.STOPPED, position = 0.0, current = null), aid = null)
+    }
+
     private fun handle(session: CastSession, message: LoungeMessage, initial: Boolean) {
         val aid = message.aid
         val payload = message.payloadObject

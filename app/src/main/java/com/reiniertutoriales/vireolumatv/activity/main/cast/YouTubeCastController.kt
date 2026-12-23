@@ -183,8 +183,8 @@ internal class YouTubeCastController(
         (tab.engine.view as? WebView)?.settings?.mediaPlaybackRequiresUserGesture = false
     }
 
-    private fun targetTab(): BrowserTab? =
-        activeCastTab?.takeIf { !it.closed } ?: activity.tabStore.currentTab.value?.takeIf { !it.closed }
+    /** Only the tab the phone cast to: its orders never reach a page opened on the TV. */
+    private fun targetTab(): BrowserTab? = activeCastTab?.takeIf { !it.closed }
 
     private fun evaluatePlayerJs(tab: BrowserTab, statement: String) {
         (tab.engine.view as? WebView)?.evaluateJavascript(
@@ -219,6 +219,10 @@ internal class YouTubeCastController(
                         pageVideoId = raw.optString("id").takeIf { it.isNotEmpty() },
                     )
                 }
+            }
+            if (isActive && activeCastTab === tab) {
+                activeCastTab = null
+                receiver?.onPlayerClosed()
             }
         }
     }
