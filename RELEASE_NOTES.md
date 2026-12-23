@@ -1,3 +1,17 @@
+# VireoBrowserTV 3.1.13
+
+**Primera versión con el identificador nuevo.** Android la instala como una aplicación distinta. La versión 3.1.12 y las anteriores (VireoLumaTV) no se actualizan solas a esta, y sus favoritos, historial, pestañas y sesiones no pasan a la nueva. Instala este APK y, cuando ya no necesites los datos de la anterior, desinstálala.
+
+- Marca: logotipo nuevo y nombre VireoBrowserTV en la aplicación, el banner, los iconos y los nombres de los APK.
+- Descargas: las que quedan interrumpidas aparecen como fallidas y se pueden cancelar mientras conectan.
+- Bloqueador: se mantiene oculta la publicidad cuando la página cambia sus hojas de estilo, y el navegador deja menos rastros visibles para los detectores.
+- Ventanas emergentes: se muestran las que escribe la propia página y se espera a las que tardan en cargar.
+- Enviar desde el teléfono: la vinculación se conserva ante fallos de red y las órdenes solo actúan sobre la pestaña del envío.
+- DLNA: se muestran las fotos con redirección, se respeta una pausa recibida mientras carga el vídeo y se rechazan valores ilegibles de volumen y posición.
+- Mando: al borrar un elemento de una lista, el foco pasa al vecino.
+
+Compatible con Android 7.0 o superior. El modo incógnito requiere Android 9 o superior.
+
 # VireoBrowserTV 3.1.12
 
 - Marca: el banner de Android TV, los iconos y Acerca de usan el logotipo unificado.
