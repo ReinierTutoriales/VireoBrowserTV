@@ -28,6 +28,23 @@ class DownloadStateTest {
         assertEquals(DownloadState.CANCELLED, DownloadState.of(download(Download.SIZE_CANCELLED, 0)))
     }
 
+    @Test fun aDownloadStillConnectingIsRunningAndCanBeCancelled() {
+        val connecting = Download("https://files.test/a.zip", "a.zip", null, Download.AfterDownload.NOP, null, null, null, null)
+        assertEquals(DownloadState.RUNNING, DownloadState.of(connecting))
+        assertEquals(listOf(DownloadAction.CANCEL), DownloadAction.available(connecting))
+    }
+
+    @Test fun aDownloadCutOffWithItsProcessIsListedAsFailedAndCanBeDeleted() {
+        val cut = download(10, 0).apply { id = 1 }
+        val unknownSize = download(Download.SIZE_UNKNOWN, 0).apply { id = 2 }
+        val live = download(10, 0).apply { id = 3 }
+        val saved = download(10, 10).apply { id = 4 }
+        DownloadHistoryPages.failInterrupted(listOf(cut, unknownSize, live, saved), listOf(download(10, 5).apply { id = 3 }))
+        assertEquals(listOf(DownloadState.FAILED, DownloadState.FAILED, DownloadState.RUNNING, DownloadState.SAVED),
+            listOf(cut, unknownSize, live, saved).map(DownloadState::of))
+        assertTrue(DownloadAction.DELETE in DownloadAction.available(cut))
+    }
+
     @Test fun aRunningDownloadOffersOnlyCancel() {
         assertEquals(listOf(DownloadAction.CANCEL), DownloadAction.available(download(10, 4, "app.apk")))
     }

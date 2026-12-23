@@ -87,8 +87,8 @@ data class DownloadProgress(val text: String, val error: Boolean = false, val fr
             return when {
                 download.size == Download.SIZE_CANCELLED -> DownloadProgress(context.getString(R.string.download_cancelled))
                 download.size == Download.SIZE_FAILED -> DownloadProgress(context.getString(R.string.download_failed), error = true)
-                download.size <= 0L -> DownloadProgress(size(download.bytesReceived), indeterminate = true)
                 download.size == download.bytesReceived -> DownloadProgress(size(download.size))
+                download.size <= 0L -> DownloadProgress(size(download.bytesReceived), indeterminate = true)
                 else -> DownloadProgress(
                     context.getString(R.string.download_progress_size, size(download.bytesReceived), size(download.size)),
                     fraction = download.bytesReceived.toFloat() / download.size,

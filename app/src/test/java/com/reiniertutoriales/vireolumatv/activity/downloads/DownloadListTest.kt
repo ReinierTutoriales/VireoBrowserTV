@@ -112,6 +112,7 @@ class DownloadListTest {
         val done = progress(download(1, day, "a", size = 10L).apply { bytesReceived = 10 })
         assertEquals(null, done.fraction)
         assertFalse(done.indeterminate)
+        assertFalse("An empty file is complete", progress(download(3, day, "empty", size = 0L)).indeterminate)
         val broken = progress(download(2, day, "b", size = Download.SIZE_FAILED))
         assertEquals(null, broken.fraction)
         assertTrue(broken.error)

@@ -9,8 +9,8 @@ import java.io.InputStream
 
 /**
  * One download. The stored columns are the "download_entries" table; the other fields only
- * live while the download runs or while a list shows it. [size] is the byte total once known, or
- * [SIZE_FAILED] / [SIZE_CANCELLED] after a failure or cancellation.
+ * live while the download runs or while a list shows it. [size] is the byte total, or
+ * [SIZE_UNKNOWN] until the server states it, [SIZE_FAILED] or [SIZE_CANCELLED].
  */
 @Entity(
     tableName = "download_entries",
@@ -45,7 +45,7 @@ class Download {
     @Ignore constructor(
         url: String, filename: String, filepath: String?, afterDownload: AfterDownload,
         mimeType: String?, referer: String?, userAgent: String?,
-        stream: InputStream?, size: Long = 0L,
+        stream: InputStream?, size: Long = SIZE_UNKNOWN,
     ) {
         this.url = url
         this.filename = filename
@@ -70,6 +70,7 @@ class Download {
     enum class AfterDownload { NOP, INSTALL }
 
     companion object {
+        const val SIZE_UNKNOWN = -1L
         const val SIZE_FAILED = -2L
         const val SIZE_CANCELLED = -3L
 
