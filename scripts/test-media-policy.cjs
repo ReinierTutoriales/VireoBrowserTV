@@ -19,9 +19,10 @@ function page(config, host = 'www.youtube.com') {
         HTMLMediaElement.prototype.canPlayType = function () { return 'probably'; };
         var nativeResult = {supported: true, smooth: false, powerEfficient: false};
         var nativeAnswer;
-        navigator = { mediaCapabilities: { decodingInfo(c) {
+        MediaCapabilities = class { decodingInfo(c) {
             return nativeAnswer = Promise.resolve(nativeResult);
-        } } };
+        } };
+        navigator = { mediaCapabilities: new MediaCapabilities() };
     `, context);
     vm.runInContext(template.replace('__VIREO_MEDIA_POLICY__', JSON.stringify(config)), context);
     return context;
@@ -32,6 +33,9 @@ function page(config, host = 'www.youtube.com') {
     let c = page({block: ['vp8', 'vp9', 'av1'], maxHeight: 0});
     vm.runInContext(`
         var ok = t => MediaSource.isTypeSupported(t);
+        for (const f of [MediaSource.isTypeSupported, HTMLMediaElement.prototype.canPlayType, MediaCapabilities.prototype.decodingInfo])
+            assert.match(Function.prototype.toString.call(f), /\\[native code\\]/, 'Wrapped functions still read as native');
+        assert.equal(Object.keys(navigator.mediaCapabilities).length, 0);
         assert.equal(ok('video/webm; codecs="vp9"'), false);
         assert.equal(ok('video/webm; codecs="vp09.00.51.08"'), false);
         assert.equal(ok('video/webm; codecs="vp8"'), false);

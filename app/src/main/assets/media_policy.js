@@ -77,48 +77,33 @@
             overHardware(codecsOf(lower), width, height, numberParam(lower, 'framerate'));
     }
 
-    function wrapIsTypeSupported(owner) {
-        if (!owner || typeof owner.isTypeSupported !== 'function') return;
-        var original = owner.isTypeSupported;
-        try {
-            owner.isTypeSupported = function (type) {
-                return rejectedType(type) ? false : original.call(this, type);
-            };
-        } catch (_) {}
+    // A Proxy keeps the native name, length and "[native code]" text, so pages that check these
+    // functions see the browser's own.
+    function wrap(owner, name, handler) {
+        if (!owner || typeof owner[name] !== 'function') return;
+        try { owner[name] = new Proxy(owner[name], { apply: handler }); } catch (_) {}
     }
-    wrapIsTypeSupported(window.MediaSource);
-    wrapIsTypeSupported(window.ManagedMediaSource);
-    wrapIsTypeSupported(window.WebKitMediaSource);
-
-    var mediaProto = window.HTMLMediaElement && window.HTMLMediaElement.prototype;
-    if (mediaProto && typeof mediaProto.canPlayType === 'function') {
-        var originalCanPlay = mediaProto.canPlayType;
-        try {
-            mediaProto.canPlayType = function (type) {
-                return blockedCodec(type) || (typeof type === 'string' && overHardware(codecsOf(type.toLowerCase()), 0, 0, 0)) ?
-                    '' : originalCanPlay.call(this, type);
-            };
-        } catch (_) {}
-    }
-
-    var capabilities = window.navigator && navigator.mediaCapabilities;
-    if (capabilities && typeof capabilities.decodingInfo === 'function') {
-        var originalDecodingInfo = capabilities.decodingInfo;
-        try {
-            capabilities.decodingInfo = function (configuration) {
-                var video = configuration && configuration.video;
-                var codecs = video && typeof video.contentType === 'string' ? codecsOf(video.contentType.toLowerCase()) : '';
-                if (video && (blockedCodec(video.contentType) || overCap(video.width | 0, video.height | 0) ||
-                        overHardware(codecs, video.width | 0, video.height | 0, +video.framerate || 0))) {
-                    return Promise.resolve({supported: false, smooth: false, powerEfficient: false,
-                        configuration: configuration});
-                }
-                // Hardware availability alone cannot establish smoothness or power efficiency.
-                // Keep the provider's assessment, DRM access and original promise intact.
-                return originalDecodingInfo.apply(this, arguments);
-            };
-        } catch (_) {}
-    }
+    [window.MediaSource, window.ManagedMediaSource, window.WebKitMediaSource].forEach(function (owner) {
+        wrap(owner, 'isTypeSupported', function (original, self, args) {
+            return rejectedType(args[0]) ? false : Reflect.apply(original, self, args);
+        });
+    });
+    wrap(window.HTMLMediaElement && window.HTMLMediaElement.prototype, 'canPlayType', function (original, self, args) {
+        var type = args[0];
+        return blockedCodec(type) || (typeof type === 'string' && overHardware(codecsOf(type.toLowerCase()), 0, 0, 0)) ?
+            '' : Reflect.apply(original, self, args);
+    });
+    wrap(window.MediaCapabilities && window.MediaCapabilities.prototype, 'decodingInfo', function (original, self, args) {
+        var video = args[0] && args[0].video;
+        var codecs = video && typeof video.contentType === 'string' ? codecsOf(video.contentType.toLowerCase()) : '';
+        if (video && (blockedCodec(video.contentType) || overCap(video.width | 0, video.height | 0) ||
+                overHardware(codecs, video.width | 0, video.height | 0, +video.framerate || 0))) {
+            return Promise.resolve({supported: false, smooth: false, powerEfficient: false, configuration: args[0]});
+        }
+        // Hardware availability alone cannot establish smoothness or power efficiency.
+        // Keep the provider's assessment, DRM access and original promise intact.
+        return Reflect.apply(original, self, args);
+    });
 
     // YouTube picks its own quality from the viewport: cap it through the player once per video.
     var host = (location.hostname || '').toLowerCase();

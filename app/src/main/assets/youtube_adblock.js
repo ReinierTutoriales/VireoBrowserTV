@@ -62,7 +62,9 @@
                 parsed.pathname === '/youtubei/v1/player';
         } catch (_) { return false; }
     }
-    JSON.parse = function () { return prune(originalParse.apply(this, arguments)); };
+    // A Proxy keeps the native name, length and "[native code]" text of what it replaces.
+    function wrap(original, handler) { return new Proxy(original, { apply: handler }); }
+    JSON.parse = wrap(originalParse, function (target, self, args) { return prune(Reflect.apply(target, self, args)); });
     // Inline bootstrap assignments bypass JSON.parse.
     ['ytInitialPlayerResponse', 'ytplayer'].forEach(function (name) {
         var descriptor = Object.getOwnPropertyDescriptor(window, name);
@@ -86,11 +88,11 @@
         ['json', 'text'].forEach(function (name) {
             var original = Response.prototype[name];
             if (typeof original !== 'function') return;
-            Response.prototype[name] = function () {
-                var relevant = enabled && playerUrl(this.url);
-                var promise = original.apply(this, arguments);
+            Response.prototype[name] = wrap(original, function (target, self, args) {
+                var relevant = enabled && playerUrl(self.url);
+                var promise = Reflect.apply(target, self, args);
                 return relevant ? promise.then(name === 'json' ? prune : pruneText) : promise;
-            };
+            });
         });
     }
     // Keep native XHR errors, response types and headers. Weak entries disappear with each XHR.
@@ -99,21 +101,17 @@
         ['response', 'responseText'].forEach(function (name) {
             var descriptor = Object.getOwnPropertyDescriptor(XMLHttpRequest.prototype, name);
             if (!descriptor || !descriptor.get || !descriptor.configurable) return;
-            var getter = descriptor.get;
-            try {
-                Object.defineProperty(XMLHttpRequest.prototype, name, Object.assign({}, descriptor, {
-                    get: function () {
-                        var value = getter.call(this);
-                        if (!enabled || this.readyState !== 4 || !playerUrl(this.responseURL)) return value;
-                        if (typeof value !== 'string') return prune(value);
-                        var cached = textCache.get(this);
-                        if (cached && cached.input === value) return cached.output;
-                        var output = pruneText(value);
-                        if (value.length <= 2097152) textCache.set(this, {input: value, output: output});
-                        return output;
-                    }
-                }));
-            } catch (_) {}
+            descriptor.get = wrap(descriptor.get, function (target, xhr) {
+                var value = Reflect.apply(target, xhr, []);
+                if (!enabled || xhr.readyState !== 4 || !playerUrl(xhr.responseURL)) return value;
+                if (typeof value !== 'string') return prune(value);
+                var cached = textCache.get(xhr);
+                if (cached && cached.input === value) return cached.output;
+                var output = pruneText(value);
+                if (value.length <= 2097152) textCache.set(xhr, {input: value, output: output});
+                return output;
+            });
+            try { Object.defineProperty(XMLHttpRequest.prototype, name, descriptor); } catch (_) {}
         });
     }
     function installStyle() {

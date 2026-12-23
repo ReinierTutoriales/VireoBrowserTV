@@ -58,6 +58,10 @@ function page(host = 'www.youtube.com', protocol = 'https:') {
             var unrelated = JSON.parse('{"playerAds":[1],"title":"ordinary data"}');
             assert.equal(unrelated.playerAds.length, 1);
             assert.throws(() => JSON.parse('{'), SyntaxError);
+            for (const f of [JSON.parse, Response.prototype.json, Response.prototype.text,
+                    Object.getOwnPropertyDescriptor(XMLHttpRequest.prototype, 'response').get])
+                assert.match(Function.prototype.toString.call(f), /\\[native code\\]/, 'Replaced functions still read as native');
+            assert.equal(JSON.parse.name, 'parse');
             assert.equal(JSON.parse('{"n":1}', (key, value) => key === 'n' ? 2 : value).n, 2);
             ytInitialPlayerResponse = payload();
             assert.equal(ytInitialPlayerResponse.adSlots, undefined);
