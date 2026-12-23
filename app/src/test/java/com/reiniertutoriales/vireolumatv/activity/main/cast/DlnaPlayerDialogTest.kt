@@ -1,5 +1,11 @@
 package com.reiniertutoriales.vireolumatv.activity.main.cast
 
+import org.robolectric.shadows.ShadowVideoView
+import org.robolectric.Shadows
+import android.widget.VideoView
+import android.view.ViewGroup
+import android.view.View
+import android.media.MediaPlayer
 import android.graphics.Bitmap
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
@@ -62,6 +68,24 @@ class DlnaPlayerDialogTest {
         assertEquals(0, controls())
         compose.runOnUiThread { dialog.dismiss() }
     }
+
+    @Test fun aPauseWhileTheVideoLoadsIsKeptWhenItIsReady() {
+        compose.mainClock.autoAdvance = false
+        val dialog = show("http://192.168.1.5/video.mp4", MediaKind.VIDEO)
+        advance(1)
+        assertEquals(1, controls())
+        compose.runOnUiThread {
+            dialog.pause()
+            val video = checkNotNull(find(dialog.window!!.decorView))
+            Shadows.shadowOf(video).onPreparedListener.onPrepared(MediaPlayer())
+            assertEquals(DlnaMediaRendererServer.TransportState.PAUSED_PLAYBACK, dialog.snapshot().transportState)
+            assertEquals(ShadowVideoView.PAUSE, Shadows.shadowOf(video).currentVideoState)
+            dialog.dismiss()
+        }
+    }
+
+    private fun find(view: View): VideoView? = view as? VideoView
+        ?: (view as? ViewGroup)?.let { group -> (0 until group.childCount).firstNotNullOfOrNull { find(group.getChildAt(it)) } }
 
     @Test fun aPhotoBehindARedirectIsShown() {
         val photo = ByteArrayOutputStream().also {

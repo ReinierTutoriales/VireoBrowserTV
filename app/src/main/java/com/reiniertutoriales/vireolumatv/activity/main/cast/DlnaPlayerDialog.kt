@@ -83,6 +83,8 @@ internal class DlnaPlayerDialog(
 
     private var videoView: VideoView? = null
     private var mediaPlayer: MediaPlayer? = null
+    /** Off after a pause, also one that arrives while the media still loads. */
+    private var playWhenReady = true
 
     init {
         window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -113,6 +115,7 @@ internal class DlnaPlayerDialog(
         imageBitmap = null
         positionSeconds = 0
         durationSeconds = 0
+        playWhenReady = true
         transportState = TransportState.TRANSITIONING
         revealHud()
 
@@ -130,6 +133,7 @@ internal class DlnaPlayerDialog(
 
     fun play() {
         if (mediaKind == MediaKind.IMAGE) return
+        playWhenReady = true
         videoView?.start()
         transportState = TransportState.PLAYING
         revealHud()
@@ -137,7 +141,8 @@ internal class DlnaPlayerDialog(
 
     fun pause() {
         if (mediaKind == MediaKind.IMAGE) return
-        videoView?.let { if (it.isPlaying) it.pause() }
+        playWhenReady = false
+        videoView?.pause()
         transportState = TransportState.PAUSED_PLAYBACK
         revealHud()
     }
@@ -295,8 +300,8 @@ internal class DlnaPlayerDialog(
                                     mediaPlayer = mp
                                     applyPlayerVolume()
                                     durationSeconds = (duration / 1000).coerceAtLeast(0)
-                                    transportState = TransportState.PLAYING
-                                    start()
+                                    transportState = if (playWhenReady) TransportState.PLAYING else TransportState.PAUSED_PLAYBACK
+                                    if (playWhenReady) start()
                                 }
                                 setOnCompletionListener {
                                     transportState = TransportState.STOPPED
@@ -311,7 +316,7 @@ internal class DlnaPlayerDialog(
                                 }
                                 if (mediaUri.isNotEmpty()) {
                                     setVideoURI(mediaUri.toUri())
-                                    start()
+                                    if (playWhenReady) start()
                                 }
                             }
                         },
