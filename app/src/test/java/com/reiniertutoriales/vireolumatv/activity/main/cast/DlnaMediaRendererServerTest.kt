@@ -153,7 +153,7 @@ class DlnaMediaRendererServerTest {
                 <u:SetAVTransportURI xmlns:u="urn:schemas-upnp-org:service:AVTransport:1">
                   <InstanceID>0</InstanceID>
                   <CurrentURI>http://192.168.1.5:8080/song.mp3?a=1&#38;b=2</CurrentURI>
-                  <CurrentURIMetaData>&lt;DIDL-Lite&gt;&lt;item&gt;&lt;dc:title&gt;Mi Canci&#243;n&lt;/dc:title&gt;&lt;upnp:class&gt;object.item.audioItem&lt;/upnp:class&gt;&lt;/item&gt;&lt;/DIDL-Lite&gt;</CurrentURIMetaData>
+                  <CurrentURIMetaData>&lt;DIDL-Lite&gt;&lt;item&gt;&lt;dc:title&gt;Mi Canci&#243;n &amp;amp; m&#225;s&lt;/dc:title&gt;&lt;upnp:class&gt;object.item.audioItem&lt;/upnp:class&gt;&lt;/item&gt;&lt;/DIDL-Lite&gt;</CurrentURIMetaData>
                 </u:SetAVTransportURI>
             </s:Body></s:Envelope>"""
             val loadRes = soap("$base/dlna/control/avtransport", "urn:schemas-upnp-org:service:AVTransport:1#SetAVTransportURI", loadSoap)
@@ -181,6 +181,9 @@ class DlnaMediaRendererServerTest {
             assertEquals(200, soap("$base/dlna/control/avtransport", "urn:schemas-upnp-org:service:AVTransport:1#Play", "<s:Envelope/>").code)
             assertEquals(200, soap("$base/dlna/control/avtransport", "urn:schemas-upnp-org:service:AVTransport:1#Pause", "<s:Envelope/>").code)
             assertEquals(200, soap("$base/dlna/control/avtransport", "urn:schemas-upnp-org:service:AVTransport:1#Seek", "<Target>00:01:30</Target>").code)
+            // A value that cannot be read must not restart the video or raise the volume to 100.
+            assertEquals(500, soap("$base/dlna/control/avtransport", "urn:schemas-upnp-org:service:AVTransport:1#Seek", "<Target>NOT_IMPLEMENTED</Target>").code)
+            assertEquals(500, soap("$base/dlna/control/renderingcontrol", "urn:schemas-upnp-org:service:RenderingControl:1#SetVolume", "<s:Envelope/>").code)
             assertEquals(200, soap("$base/dlna/control/avtransport", "urn:schemas-upnp-org:service:AVTransport:1#Stop", "<s:Envelope/>").code)
 
             val posRes = soap("$base/dlna/control/avtransport", "urn:schemas-upnp-org:service:AVTransport:1#GetPositionInfo", "<s:Envelope/>")
@@ -198,7 +201,7 @@ class DlnaMediaRendererServerTest {
 
             assertEquals(
                 listOf(
-                    DlnaCommand.Load("http://192.168.1.5:8080/song.mp3?a=1&b=2", "Mi Canción", MediaKind.AUDIO),
+                    DlnaCommand.Load("http://192.168.1.5:8080/song.mp3?a=1&b=2", "Mi Canción & más", MediaKind.AUDIO),
                     DlnaCommand.Play,
                     DlnaCommand.Pause,
                     DlnaCommand.Seek(90),

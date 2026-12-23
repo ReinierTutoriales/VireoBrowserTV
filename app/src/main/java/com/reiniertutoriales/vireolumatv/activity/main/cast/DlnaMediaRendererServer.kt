@@ -110,8 +110,7 @@ internal class DlnaMediaRendererServer(
                     return
                 }
                 val metaRaw = extractXmlTag(request.body, "CurrentURIMetaData")?.let(::xmlUnescape).orEmpty()
-                val title = extractXmlTag(metaRaw, "dc:title")
-                    ?: extractXmlTag(metaRaw, "title")
+                val title = (extractXmlTag(metaRaw, "dc:title") ?: extractXmlTag(metaRaw, "title"))?.let(::xmlUnescape)
                     ?: rawUri.substringAfterLast('/').substringBefore('?').ifBlank { friendlyName }
                 val kind = detectMediaKind(rawUri, metaRaw)
                 currentUri = rawUri
@@ -131,8 +130,11 @@ internal class DlnaMediaRendererServer(
                 writeResponse(output, 200, "OK", "text/xml; charset=utf-8", soapResponse(AV_TRANSPORT_TYPE, "Stop", ""))
             }
             "Seek" -> {
-                val target = extractXmlTag(request.body, "Target").orEmpty()
-                val seconds = parseHmsSeconds(target) ?: 0
+                val seconds = parseHmsSeconds(extractXmlTag(request.body, "Target").orEmpty())
+                if (seconds == null) {
+                    writeResponse(output, 500, "Internal Server Error", "text/xml; charset=utf-8", soapFault(711, "Illegal seek target"))
+                    return
+                }
                 dispatchCommand(DlnaCommand.Seek(seconds))
                 writeResponse(output, 200, "OK", "text/xml; charset=utf-8", soapResponse(AV_TRANSPORT_TYPE, "Seek", ""))
             }
@@ -179,7 +181,11 @@ internal class DlnaMediaRendererServer(
                 writeResponse(output, 200, "OK", "text/xml; charset=utf-8", soapResponse(RENDERING_CONTROL_TYPE, "GetVolume", body))
             }
             "SetVolume" -> {
-                val desired = extractXmlTag(request.body, "DesiredVolume")?.trim()?.toIntOrNull()?.coerceIn(0, 100) ?: 100
+                val desired = extractXmlTag(request.body, "DesiredVolume")?.trim()?.toIntOrNull()?.coerceIn(0, 100)
+                if (desired == null) {
+                    writeResponse(output, 500, "Internal Server Error", "text/xml; charset=utf-8", soapFault(402, "Invalid Args"))
+                    return
+                }
                 dispatchCommand(DlnaCommand.SetVolume(desired))
                 writeResponse(output, 200, "OK", "text/xml; charset=utf-8", soapResponse(RENDERING_CONTROL_TYPE, "SetVolume", ""))
             }
