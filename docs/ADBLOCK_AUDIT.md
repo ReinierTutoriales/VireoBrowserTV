@@ -75,7 +75,7 @@ Text selections: https://html.spec.whatwg.org/multipage/form-control-infrastruct
 ## WebView and uBlock Origin review, 2026-11-28
 
 In uBlock Origin 1.77.4 the DOM surveyor queues a scan when work is pending,
-deduplicates nodes and queries new names in batches. VireoLumaTV already splits
+deduplicates nodes and queries new names in batches. VireoBrowserTV already splits
 subtree walks into bounded slices and caches native request verdicts per rule
 generation. The local surveyor now reads each changed element once per observer
 delivery and schedules a timer only for queued roots or previously unseen names.
@@ -89,7 +89,7 @@ queued roots avoids a document walk while a 257th distinct root still triggers
 the bounded fallback. These counts describe work in the fixture.
 
 uBlock Origin can stop surveying after five minutes and 256 consecutive misses.
-VireoLumaTV keeps its observer active so advertisements added later in long-lived
+VireoBrowserTV keeps its observer active so advertisements added later in long-lived
 pages can still be found. The extension captures requests through
 `webRequest`. Android WebView exposes interception callbacks with different
 coverage, including callback delivery only for the initial URL of a redirect.

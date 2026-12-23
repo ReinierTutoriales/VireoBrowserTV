@@ -48,7 +48,7 @@ Executed locally and passed:
   scripts, renderer lifecycle, cursor dispatch or adblock implementation changed.
 
 Android validation executed successfully on published commit `20cc6bfb`:
-[CI run 37604054177](https://github.com/ReinierTutoriales/VireoLumaTV-browser/actions/runs/37604054177).
+[CI run 37604054177](https://github.com/ReinierTutoriales/VireoBrowserTV/actions/runs/37604054177).
 It ran the JavaScript suites, all Android unit tests including the added settings
 regressions, the debug APK build and the minified release build. Room generated
 schema v19 successfully. Local Gradle downloads remain unavailable; remote CI
@@ -56,7 +56,7 @@ provides the Android build evidence.
 
 PR #76 contains the complete work on one branch. Its current checks are the
 source of truth for subsequent commits, including the schema-diff safeguard:
-https://github.com/ReinierTutoriales/VireoLumaTV-browser/pull/76
+https://github.com/ReinierTutoriales/VireoBrowserTV/pull/76
 
 Physical TV/onn playback, memory and remote-control testing remain pending.
 No APK release was published and no performance improvement is attributed to
@@ -90,7 +90,7 @@ and blocking filter-list I/O cancellation. These are not fixed by this branch.
   to ancestor commits of `fixes/audit`, checking their current SHA, excluding open-PR
   and protected branches, and using a deletion lease. The default branch stayed at
   `521c214`. No release or previous successful run was deleted.
-- Cleanup succeeded in [run 37604824836](https://github.com/ReinierTutoriales/VireoLumaTV-browser/actions/runs/37604824836).
+- Cleanup succeeded in [run 37604824836](https://github.com/ReinierTutoriales/VireoBrowserTV/actions/runs/37604824836).
   Its temporary workflow was removed after completion; regular CI/release workflows
   remain. The exact cleanup code is retained in commit `12c72f86`.
 

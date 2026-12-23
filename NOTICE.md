@@ -1,8 +1,8 @@
-# VireoLumaTV — component notices
+# VireoBrowserTV — component notices
 
 Copyright (c) 2026 ReinierTutoriales.
 
-The MIT license in LICENSE.md covers the original VireoLumaTV application code.
+The MIT license in LICENSE.md covers the original VireoBrowserTV application code.
 Separately licensed components retain their own notices and terms; the application
 license does not relicense those components.
 
@@ -55,7 +55,7 @@ app/src/main/assets/adblock and app/src/main/assets/surrogates.
 
 The YouTube and YouTube Music cast receiver (`LoungeBindParams.kt`, `LoungeMessage.kt`,
 `LoungeSession.kt`, `YouTubeCastReceiver.kt` and the DIAL responses in `CastDialServer.kt`,
-under `app/src/main/java/com/reiniertutoriales/vireolumatv/activity/main/cast/`) is a Kotlin
+under `app/src/main/java/com/reiniertutoriales/vireobrowsertv/activity/main/cast/`) is a Kotlin
 port of the protocol handling in yt-cast-receiver by Patrick Kan, and of the DIAL behavior of
 its peer-dial dependency by Louay Bassbouss (Fraunhofer FOKUS).
 

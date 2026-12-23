@@ -5,7 +5,7 @@ rama `fixes/consolidated-audit-20261007`.
 
 ## Propuesta y alcance
 
-[Propuesta visual](https://github.com/ReinierTutoriales/VireoLumaTV-browser/blob/3f192054b8df4addaaa8f443276ef86c0e11ce66/docs/audit/assets/UI_PROPOSAL_20261007.svg): campo de dirección con
+[Propuesta visual](https://github.com/ReinierTutoriales/VireoBrowserTV/blob/3f192054b8df4addaaa8f443276ef86c0e11ce66/docs/audit/assets/UI_PROPOSAL_20261007.svg): campo de dirección con
 superficie propia, controles uniformes, pestañas legibles y estados de foco
 claros. Es una especificación de diseño; las capturas Android se generan desde
 el XML real mediante `BrowserUiSnapshotTest` y se publican en el artefacto
@@ -29,21 +29,21 @@ Capturas Android revisadas antes/después, con el mismo fixture de contenido:
 
 | Tema | Antes | Después |
 | --- | --- | --- |
-| Claro | ![Antes claro](https://github.com/ReinierTutoriales/VireoLumaTV-browser/blob/3f192054b8df4addaaa8f443276ef86c0e11ce66/docs/audit/assets/BEFORE_browser-day.png) | ![Después claro](https://github.com/ReinierTutoriales/VireoLumaTV-browser/blob/3f192054b8df4addaaa8f443276ef86c0e11ce66/docs/audit/assets/AFTER_browser-day.png) |
-| Oscuro | ![Antes oscuro](https://github.com/ReinierTutoriales/VireoLumaTV-browser/blob/3f192054b8df4addaaa8f443276ef86c0e11ce66/docs/audit/assets/BEFORE_browser-night.png) | ![Después oscuro](https://github.com/ReinierTutoriales/VireoLumaTV-browser/blob/3f192054b8df4addaaa8f443276ef86c0e11ce66/docs/audit/assets/AFTER_browser-night.png) |
+| Claro | ![Antes claro](https://github.com/ReinierTutoriales/VireoBrowserTV/blob/3f192054b8df4addaaa8f443276ef86c0e11ce66/docs/audit/assets/BEFORE_browser-day.png) | ![Después claro](https://github.com/ReinierTutoriales/VireoBrowserTV/blob/3f192054b8df4addaaa8f443276ef86c0e11ce66/docs/audit/assets/AFTER_browser-day.png) |
+| Oscuro | ![Antes oscuro](https://github.com/ReinierTutoriales/VireoBrowserTV/blob/3f192054b8df4addaaa8f443276ef86c0e11ce66/docs/audit/assets/BEFORE_browser-night.png) | ![Después oscuro](https://github.com/ReinierTutoriales/VireoBrowserTV/blob/3f192054b8df4addaaa8f443276ef86c0e11ce66/docs/audit/assets/AFTER_browser-night.png) |
 
 Texto al 150 % (URL completa disponible mediante edición/desplazamiento;
 la captura muestra la parte que cabe horizontalmente):
 
-![Texto ampliado](https://github.com/ReinierTutoriales/VireoLumaTV-browser/blob/3f192054b8df4addaaa8f443276ef86c0e11ce66/docs/audit/assets/AFTER_browser-day-large-text.png)
+![Texto ampliado](https://github.com/ReinierTutoriales/VireoBrowserTV/blob/3f192054b8df4addaaa8f443276ef86c0e11ce66/docs/audit/assets/AFTER_browser-day-large-text.png)
 
 Matriz de fondos de estado, dibujada con los mismos recursos Android:
 
-![Estados claros](https://github.com/ReinierTutoriales/VireoLumaTV-browser/blob/3f192054b8df4addaaa8f443276ef86c0e11ce66/docs/audit/assets/AFTER_browser-states-day.png)
-![Estados oscuros](https://github.com/ReinierTutoriales/VireoLumaTV-browser/blob/3f192054b8df4addaaa8f443276ef86c0e11ce66/docs/audit/assets/AFTER_browser-states-night.png)
+![Estados claros](https://github.com/ReinierTutoriales/VireoBrowserTV/blob/3f192054b8df4addaaa8f443276ef86c0e11ce66/docs/audit/assets/AFTER_browser-states-day.png)
+![Estados oscuros](https://github.com/ReinierTutoriales/VireoBrowserTV/blob/3f192054b8df4addaaa8f443276ef86c0e11ce66/docs/audit/assets/AFTER_browser-states-night.png)
 
 Las capturas posteriores proceden del código `1e931f5`:
-[CI 37624791673](https://github.com/ReinierTutoriales/VireoLumaTV-browser/actions/runs/37624791673),
+[CI 37624791673](https://github.com/ReinierTutoriales/VireoBrowserTV/actions/runs/37624791673),
 artefacto `browser-ui-previews`. La CI completa pasó: Android/JS, capturas, debug, esquema Room
 sin deriva y release minificado. Las imágenes anteriores están versionadas para
 que la comparación no dependa de la caducidad del artefacto CI.
@@ -70,11 +70,11 @@ que la comparación no dependa de la caducidad del artefacto CI.
 Referencia visual: prueba nativa publicada sobre el estilo anterior.
 El primer intento `9e12e7c` falló por calificadores de prueba mal ordenados;
 `e6bff56` corrige esa configuración y su
-[CI 37623030100](https://github.com/ReinierTutoriales/VireoLumaTV-browser/actions/runs/37623030100)
+[CI 37623030100](https://github.com/ReinierTutoriales/VireoBrowserTV/actions/runs/37623030100)
 pasa pruebas, capturas, debug, Room y release minificado. Esto no es evidencia de un fallo de la app.
 
 La prueba de texto al 150 % detectó recorte en el campo inicialmente fijo de
-48 dp: [CI 37624092386](https://github.com/ReinierTutoriales/VireoLumaTV-browser/actions/runs/37624092386),
+48 dp: [CI 37624092386](https://github.com/ReinierTutoriales/VireoBrowserTV/actions/runs/37624092386),
 119 pruebas, una fallida y una omitida. La altura pasa a un mínimo de 48 dp
 con contenido adaptable; se conserva la aserción de texto completo y el
 valor exacto de 48 dp con escala normal. No se reduce ni se fija la fuente.

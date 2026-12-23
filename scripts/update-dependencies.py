@@ -18,7 +18,7 @@ import xml.etree.ElementTree as ET
 
 @functools.cache
 def read(url):
-    request = urllib.request.Request(url, headers={"User-Agent": "VireoLumaTV-maintenance"})
+    request = urllib.request.Request(url, headers={"User-Agent": "VireoBrowserTV-maintenance"})
     for attempt in range(4):
         try:
             with urllib.request.urlopen(request, timeout=45) as response:

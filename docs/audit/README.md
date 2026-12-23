@@ -21,20 +21,20 @@ Physical validation is deferred by the owner; CI does not establish device perfo
 
 ## Revisión de la rama de mantenimiento · 2026-12-16
 
-Base de comparación: [`v3.1.7 @ d5bcc70`](https://github.com/ReinierTutoriales/VireoLumaTV-browser/releases/tag/v3.1.7).
+Base de comparación: [`v3.1.7 @ d5bcc70`](https://github.com/ReinierTutoriales/VireoBrowserTV/releases/tag/v3.1.7).
 La revisión inicial de `4cdce66` abarcó 24 commits y 113 archivos. El árbol final
 de la rama (`ee990d5`, 114 archivos respecto a la base) coincide con el integrado
-por squash en [`master @ 5ee8474`](https://github.com/ReinierTutoriales/VireoLumaTV-browser/commit/5ee84740f1aa28fd2d11c653f9ad81b3a953dc46).
-La [CI de ese SHA integrado](https://github.com/ReinierTutoriales/VireoLumaTV-browser/actions/runs/49882850411)
+por squash en [`master @ 5ee8474`](https://github.com/ReinierTutoriales/VireoBrowserTV/commit/5ee84740f1aa28fd2d11c653f9ad81b3a953dc46).
+La [CI de ese SHA integrado](https://github.com/ReinierTutoriales/VireoBrowserTV/actions/runs/49882850411)
 aprobó build, arranque en API 24/28/34/37 y `ci-gate`. Esa evidencia no
 corresponde a una nueva publicación: la versión pública sigue siendo 3.1.7, código 141.
 
 ### Evidencia de CI
 
-- El [intento 2](https://github.com/ReinierTutoriales/VireoLumaTV-browser/actions/runs/49859527644/attempts/2) quedó en **6/6 trabajos aprobados**: compilación y lint, arranque en API **24, 28, 34 y 37**, y `ci-gate`.
-- Los XML del [artefacto de pruebas](https://github.com/ReinierTutoriales/VireoLumaTV-browser/actions/runs/49859527644/artifacts/17028989789) suman **707 pruebas Android/JVM** sin fallos, errores ni omitidas. El registro de build también muestra **23 pruebas Rust** y **14 casos del control de publicación**.
-- En el primer intento, el [emulador API 34](https://github.com/ReinierTutoriales/VireoLumaTV-browser/actions/runs/49859527644/job/153655580098) devolvió `fork failed: Out of memory` en `dumpsys webviewupdate`, antes de instalar el APK. El [reintento de API 34](https://github.com/ReinierTutoriales/VireoLumaTV-browser/actions/runs/49859527644/job/153660608353) ejecutó arranque, navegación con D-pad y el retorno de incógnito; no hubo cambio de código entre intentos. Un reintento verde no demuestra que el problema del emulador no pueda repetirse.
-- Los cuatro [XML de lint del build](https://github.com/ReinierTutoriales/VireoLumaTV-browser/actions/runs/49859527644/artifacts/17028884892) muestran **9 avisos y 0 errores por variante**. Ya no aparecen los avisos de AndroidX Core obsoleto ni de acceso de producción anotado como solo para pruebas. Los avisos restantes no se han ocultado: idiomas de App Bundle, Wi-Fi/Leanback, ABI para ChromeOS, HTTP de compatibilidad, carga de prueba de JNI, dos recursos sin usar, icono monocromático y constructor de una vista.
+- El [intento 2](https://github.com/ReinierTutoriales/VireoBrowserTV/actions/runs/49859527644/attempts/2) quedó en **6/6 trabajos aprobados**: compilación y lint, arranque en API **24, 28, 34 y 37**, y `ci-gate`.
+- Los XML del [artefacto de pruebas](https://github.com/ReinierTutoriales/VireoBrowserTV/actions/runs/49859527644/artifacts/17028989789) suman **707 pruebas Android/JVM** sin fallos, errores ni omitidas. El registro de build también muestra **23 pruebas Rust** y **14 casos del control de publicación**.
+- En el primer intento, el [emulador API 34](https://github.com/ReinierTutoriales/VireoBrowserTV/actions/runs/49859527644/job/153655580098) devolvió `fork failed: Out of memory` en `dumpsys webviewupdate`, antes de instalar el APK. El [reintento de API 34](https://github.com/ReinierTutoriales/VireoBrowserTV/actions/runs/49859527644/job/153660608353) ejecutó arranque, navegación con D-pad y el retorno de incógnito; no hubo cambio de código entre intentos. Un reintento verde no demuestra que el problema del emulador no pueda repetirse.
+- Los cuatro [XML de lint del build](https://github.com/ReinierTutoriales/VireoBrowserTV/actions/runs/49859527644/artifacts/17028884892) muestran **9 avisos y 0 errores por variante**. Ya no aparecen los avisos de AndroidX Core obsoleto ni de acceso de producción anotado como solo para pruebas. Los avisos restantes no se han ocultado: idiomas de App Bundle, Wi-Fi/Leanback, ABI para ChromeOS, HTTP de compatibilidad, carga de prueba de JNI, dos recursos sin usar, icono monocromático y constructor de una vista.
 - La CI verifica APK de las tres ABI en debug y release minificada y prueba el arranque en emulador x86_64. La base de la [prueba de actualización](../../.github/workflows/ci.yml) es **v2.0.16**, con firma de laboratorio: no prueba la instalación encima de la v3.1.7 pública con la llave de distribución.
 
 ### Contratos revisados y cómo verificar cambios
@@ -60,10 +60,10 @@ fallos fueron de transporte. Un HTTP 503 combinado con una conexión rechazada
 conserva la espera en ambos órdenes; las reglas guardadas no se descartan.
 
 Los dos órdenes están cubiertos en
-[`AdblockUpdateTest`](../../app/src/test/java/com/reiniertutoriales/vireolumatv/activity/main/AdblockUpdateTest.kt);
-[`AdblockListDownloaderTest`](../../app/src/test/java/com/reiniertutoriales/vireolumatv/adblock/AdblockListDownloaderTest.kt)
+[`AdblockUpdateTest`](../../app/src/test/java/com/reiniertutoriales/vireobrowsertv/activity/main/AdblockUpdateTest.kt);
+[`AdblockListDownloaderTest`](../../app/src/test/java/com/reiniertutoriales/vireobrowsertv/adblock/AdblockListDownloaderTest.kt)
 comprueba también TLS con una excepción de socket encadenada. El run histórico
-de `4cdce66` es anterior a este ajuste. El [reintento del SHA de rama](https://github.com/ReinierTutoriales/VireoLumaTV-browser/actions/runs/49870152577)
+de `4cdce66` es anterior a este ajuste. El [reintento del SHA de rama](https://github.com/ReinierTutoriales/VireoBrowserTV/actions/runs/49870152577)
 y la CI de `5ee8474` aprobaron sus seis trabajos.
 
 ### Contraste posterior a la integración
@@ -103,7 +103,7 @@ integración y entradas adversariales; no cambia motor, datos, versión ni firma
   para la pestaña larga en el lienzo mdpi de 960 px y mostraba ese borde interior.
 - Sugerencias: la lista se desplaza dentro de su altura disponible; seis resultados
   de dos líneas con texto al 150 % conservan el acceso con D-pad y puntero. La
-  [prueba de reproducción](https://github.com/ReinierTutoriales/VireoLumaTV-browser/actions/runs/42917807057)
+  [prueba de reproducción](https://github.com/ReinierTutoriales/VireoBrowserTV/actions/runs/42917807057)
   falló al intentar alcanzar el sexto resultado; las otras 601 pruebas pasaron.
 - Selector: el resultado conserva su propietario; una segunda solicitud no lo
   sustituye y navegar o destruir la página cancela su callback una vez. Sólo
@@ -116,7 +116,7 @@ integración y entradas adversariales; no cambia motor, datos, versión ni firma
   en el trabajador como en las respuestas al hilo principal. Las pruebas incluyen
   saturación, recuperación, cancelación y entrega de una transferencia completa.
 
-La [ejecución de reproducción](https://github.com/ReinierTutoriales/VireoLumaTV-browser/actions/runs/42915590028)
+La [ejecución de reproducción](https://github.com/ReinierTutoriales/VireoBrowserTV/actions/runs/42915590028)
 detectó los márgenes duplicados, capturas sin controles, Referer y cola sin límite.
 El parser de resultados del selector requiere un sustituto de plataforma en
 Robolectric: esas pruebas no ejecutan el proveedor Chromium real.

@@ -1,6 +1,6 @@
 ---
 name: TV browsing improvement
-about: Propose a specific change to VireoLumaTV
+about: Propose a specific change to VireoBrowserTV
 title: ''
 labels: enhancement
 assignees: ''

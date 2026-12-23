@@ -26,9 +26,9 @@ Device commands for an authorized local diagnostic session:
 
 ```sh
 adb shell dumpsys webviewupdate
-adb shell dumpsys meminfo com.reiniertutoriales.vireolumatv
-adb shell dumpsys activity processes com.reiniertutoriales.vireolumatv
-adb logcat -v time -s 'VireoLumaTV WebView' WebViewEx chromium
+adb shell dumpsys meminfo com.reiniertutoriales.vireobrowsertv
+adb shell dumpsys activity processes com.reiniertutoriales.vireobrowsertv
+adb logcat -v time -s 'VireoBrowserTV WebView' WebViewEx chromium
 ```
 
 Use the isolated renderer PID shown by activity processes with `adb shell dumpsys meminfo <PID>`; app-only Java heap measurements miss native DOM/MSE/graphics and isolated-renderer memory. Enable the app's existing WebView debug option only for diagnosis, then inspect the real player's Network/Console panels with Chrome DevTools. A playlist timeout may require the site's CDN/player fix, a connection fix, or lower player quality; the screenshot cannot establish which. Disabling adblock once on that tab for an A/B test can identify a filtering conflict, but this patch does not blanket-allow streaming hosts or disable blocking.

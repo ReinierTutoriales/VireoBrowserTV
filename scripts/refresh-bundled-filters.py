@@ -60,7 +60,7 @@ def refresh_to(directory):
     def fetch(url):
         if url in payloads:
             return payloads[url]
-        request = urllib.request.Request(url, headers={'User-Agent': 'VireoLumaTV filter-snapshot-maintenance'})
+        request = urllib.request.Request(url, headers={'User-Agent': 'VireoBrowserTV filter-snapshot-maintenance'})
         with urllib.request.urlopen(request, timeout=30) as response:
             if response.status != 200:
                 raise ValueError(f'HTTP {response.status}: {url}')

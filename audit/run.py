@@ -4,7 +4,7 @@ from pathlib import Path
 sys.path.insert(0, 'scripts')
 from ui_control_contract import RemoteUi, adb, key
 import websocket
-PKG='com.reiniertutoriales.vireolumatv'; OUT=Path('audit-out'); OUT.mkdir(exist_ok=True)
+PKG='com.reiniertutoriales.vireobrowsertv'; OUT=Path('audit-out'); OUT.mkdir(exist_ok=True)
 PREFS=f'/data/data/{PKG}/shared_prefs'
 def sh(*a, check=False): return adb('shell', *a, check=check)
 def log(k, v): print('@@'+k+' '+json.dumps(v, ensure_ascii=False), flush=True)
@@ -19,7 +19,7 @@ def pid(): return (sh('pidof',PKG).split() or [None])[0]
 def pss():
     r={}
     for l in sh('dumpsys','meminfo').split('Total PSS by OOM')[0].splitlines():
-        m=re.match(r'\s*([\d,]+)K: (\S*(?:vireoluma|webview|sandboxed)\S*) \(pid (\d+)',l)
+        m=re.match(r'\s*([\d,]+)K: (\S*(?:vireobrowser|webview|sandboxed)\S*) \(pid (\d+)',l)
         if m: r[m[2][-60:]+'#'+m[3]]=int(m[1].replace(',',''))
     return r
 def gfx(name):
@@ -163,7 +163,7 @@ def setpref(on):
 SITES=['https://en.wikipedia.org/wiki/Television','https://www.marca.com/','https://www.elmundo.es/','https://edition.cnn.com/','https://www.dailymail.co.uk/home/index.html','https://www.accuweather.com/','https://www.forbes.com/','https://www.sport.es/es/','https://www.clarin.com/']
 TESTS=['https://adblock-tester.com/','https://adblock.turtlecute.org/','https://canyoublockit.com/extreme-test/','https://m.youtube.com/watch?v=aqz-KE-bpKQ']
 def visit(url,on,tag,wait=22):
-    start('https://vireolumatv.invalid/appcontent/home/' if False else 'https://example.com/'); time.sleep(8)
+    start('https://vireobrowsertv.invalid/appcontent/home/' if False else 'https://example.com/'); time.sleep(8)
     c=Cdp(); 
     for m in ('Network.enable','Page.enable','Performance.enable'): c.send(m)
     c.send('Network.setCacheDisabled',cacheDisabled=True); c.ev=[]; t0=time.time()

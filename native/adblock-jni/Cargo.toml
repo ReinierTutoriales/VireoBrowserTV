@@ -3,7 +3,7 @@ name = "vireo-adblock"
 version = "1.0.0"
 edition = "2021"
 publish = false
-description = "JNI bridge between VireoLumaTV and Brave's adblock-rust engine"
+description = "JNI bridge between VireoBrowserTV and Brave's adblock-rust engine"
 license = "MPL-2.0"
 
 [lib]

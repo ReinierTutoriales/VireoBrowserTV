@@ -3,7 +3,9 @@
 set -Eeuxo pipefail
 candidate=$1
 baseline=$2
-package=com.reiniertutoriales.vireolumatv
+package=com.reiniertutoriales.vireobrowsertv
+# Published versions up to 3.1.12 use this ID; Android does not update them to the new one.
+published_package=com.reiniertutoriales.vireolumatv
 report=startup-report
 app_pid=
 mkdir -p "$report"
@@ -83,7 +85,7 @@ attempt_launch() {
   app_pid=
   adb shell am force-stop "$package"
   adb logcat -c
-  timeout 30s adb shell am start -W -n "$package/.activity.main.MainActivity" -d https://vireolumatv.invalid/appcontent/home/ > "$report/$scenario-launch.txt" || true
+  timeout 30s adb shell am start -W -n "$package/.activity.main.MainActivity" -d https://vireobrowsertv.invalid/appcontent/home/ > "$report/$scenario-launch.txt" || true
   app_pid=$(adb shell pidof "$package" | tr -d '\r') || { capture; return 1; }
   local notice_dismissed=0
   for attempt in $(seq 1 12); do
@@ -105,7 +107,7 @@ nodes = list(ET.parse(sys.argv[1]).getroot().iter('node'))
 if any(n.get('text', '').startswith('The page engine (Android System WebView) has not been updated') for n in nodes):
     for n in nodes:
         # The notice is a TvDialog; its negative button exports the stable tag dialog_button_-2.
-        if n.get('resource-id') == 'dialog_button_-2' and n.get('package') == 'com.reiniertutoriales.vireolumatv':
+        if n.get('resource-id') == 'dialog_button_-2' and n.get('package') == 'com.reiniertutoriales.vireobrowsertv':
             m = re.fullmatch(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', n.get('bounds', ''))
             if m:
                 x1, y1, x2, y2 = map(int, m.groups())
@@ -175,9 +177,9 @@ settle_install
 # stopped by install post-processing is started again.
 baseline_ready=0
 for attempt in 1 2 3; do
-  adb shell am start -W -n "$package/.activity.main.MainActivity" -d https://startup.invalid/ > "$report/baseline-launch.txt" || true
+  adb shell am start -W -n "$published_package/.activity.main.MainActivity" -d https://startup.invalid/ > "$report/baseline-launch.txt" || true
   for wait in $(seq 1 15); do
-    if adb shell test -f "/data/data/$package/databases/main.db"; then baseline_ready=1; break 2; fi
+    if adb shell test -f "/data/data/$published_package/databases/main.db"; then baseline_ready=1; break 2; fi
     sleep 2
   done
 done
@@ -186,10 +188,12 @@ done
 sleep 5
 # Only on the disposable emulator, while the app is stopped: seed a normal bookmark
 # in its real database. Work on a copy that includes WAL, and checkpoint before restoring.
+# The database can come from another package, to migrate one written by a published version.
 seed_bookmark() {
-  local output=$1 database="/data/data/$package/databases/main.db" inode
+  local output=$1 source=${2:-$package} database="/data/data/$package/databases/main.db" inode
+  adb shell am force-stop "$source"
   adb shell am force-stop "$package"
-  adb pull "${database%/*}" "$output" >/dev/null
+  adb pull "/data/data/$source/databases" "$output" >/dev/null
   python - "$output/main.db" <<'PY'
 import sqlite3, sys
 with sqlite3.connect(sys.argv[1]) as db:
@@ -204,10 +208,14 @@ PY
   adb shell -T "cat > '$database'" < "$output/main.db"
   test "$inode" = "$(adb shell stat -c %i "$database" | tr -d '\r')"
 }
-seed_bookmark "$report/before"
-scenario=upgrade
-adb install --no-incremental -r "$candidate"
+# The first start creates the database file whose contents are replaced with the published one.
+scenario=upgrade-first-start
+adb install --no-incremental "$candidate"
 settle_install
+launch
+seed_bookmark "$report/before" "$published_package"
+adb uninstall "$published_package"
+scenario=upgrade
 launch
 adb shell am force-stop "$package"
 adb pull "/data/data/$package/databases" "$report/after" >/dev/null

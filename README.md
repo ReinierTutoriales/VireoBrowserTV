@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/brand/vireoluma-logo.svg" width="480" alt="VireoBrowserTV">
+  <img src="assets/brand/vireobrowser-logo.svg" width="480" alt="VireoBrowserTV">
 </p>
 
 <h1 align="center">VireoBrowserTV</h1>
@@ -11,17 +11,17 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ReinierTutoriales/VireoLumaTV-browser/releases/latest"><strong>Descargar última versión</strong></a>
+  <a href="https://github.com/ReinierTutoriales/VireoBrowserTV/releases/latest"><strong>Descargar última versión</strong></a>
   &nbsp; · &nbsp;
   <a href="RELEASE_NOTES.md">Novedades</a>
   &nbsp; · &nbsp;
-  <a href="https://github.com/ReinierTutoriales/VireoLumaTV-browser/issues">Soporte</a>
+  <a href="https://github.com/ReinierTutoriales/VireoBrowserTV/issues">Soporte</a>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/github/v/release/ReinierTutoriales/VireoLumaTV-browser?label=Versi%C3%B3n&color=141B24" alt="Última versión">
+  <img src="https://img.shields.io/github/v/release/ReinierTutoriales/VireoBrowserTV?label=Versi%C3%B3n&color=141B24" alt="Última versión">
   <img src="https://img.shields.io/badge/Android%20TV%20%7C%20Google%20TV-7.0%2B-141B24" alt="Android TV 7.0+">
-  <img src="https://img.shields.io/github/license/ReinierTutoriales/VireoLumaTV-browser?label=Licencia&color=141B24" alt="Licencia MIT">
+  <img src="https://img.shields.io/github/license/ReinierTutoriales/VireoBrowserTV?label=Licencia&color=141B24" alt="Licencia MIT">
 </p>
 
 ---
@@ -58,7 +58,7 @@ La mayoría de los navegadores en Android TV son adaptaciones de móvil difícil
 
 Compatible con **Android TV, Google TV y TV boxes con Android 7.0 (API 24) o superior**.
 
-1. Entra en la página de [**descargas**](https://github.com/ReinierTutoriales/VireoLumaTV-browser/releases/latest).
+1. Entra en la página de [**descargas**](https://github.com/ReinierTutoriales/VireoBrowserTV/releases/latest).
 2. Descarga el archivo `.apk` correspondiente a tu televisor o TV box e instálalo.
 3. Para actualizar más adelante sin perder tus favoritos ni ajustes, instala la versión nueva encima o busca actualizaciones desde **Menú → Ajustes → Acerca de → Actualizar**.
 
@@ -69,9 +69,9 @@ Compatible con **Android TV, Google TV y TV boxes con Android 7.0 (API 24) o sup
 
 | Archivo | Dispositivos habituales |
 | --- | --- |
-| **`VireoLumaTV-*-arm64-v8a.apk`** | Televisores y TV boxes con sistema Android de 64 bits |
-| **`VireoLumaTV-*-armeabi-v7a.apk`** | Televisores y TV boxes con sistema Android de 32 bits, frecuentes en equipos con poca memoria |
-| **`VireoLumaTV-*-x86_64.apk`** | Equipos con procesador Intel o AMD y emuladores de Android TV en PC |
+| **`VireoBrowserTV-*-arm64-v8a.apk`** | Televisores y TV boxes con sistema Android de 64 bits |
+| **`VireoBrowserTV-*-armeabi-v7a.apk`** | Televisores y TV boxes con sistema Android de 32 bits, frecuentes en equipos con poca memoria |
+| **`VireoBrowserTV-*-x86_64.apk`** | Equipos con procesador Intel o AMD y emuladores de Android TV en PC |
 
 > **Consejo:** si no estás seguro de cuál usa tu tele, prueba primero **`arm64-v8a`**; si el sistema indica que no es compatible con tu dispositivo, instala **`armeabi-v7a`**.
 
