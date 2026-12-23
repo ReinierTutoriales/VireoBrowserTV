@@ -388,3 +388,15 @@ Guías oficiales: https://developer.android.com/topic/architecture/data-layer/of
 (local antes de red) y https://developer.android.com/topic/performance/threads
 (trabajo costoso fuera de Main). Medición física de arranque, app/renderer y sitios
 reales pendiente; no añadir timers, precargas o cambios de límites por intuición.
+
+## Segunda auditoría de código (2026-12-23)
+
+- Una página que asigna `document.adoptedStyleSheets` conserva la hoja que oculta anuncios
+  (`page_filters.js`). Prueba: `scripts/test-page-filters.cjs`.
+- Los scripts del navegador no dejan nombres enumerables en `window`, y las funciones que
+  sustituyen siguen mostrándose como nativas. Pruebas: `scripts/test-*.cjs`.
+- Una descarga guardada como activa sin tarea que la ejecute se lista como fallida y puede
+  eliminarse; una que aún conecta ofrece Cancelar. Prueba: `DownloadStateTest`.
+- Al cerrar una pestaña con su ventana emergente al lado, su WebView se suelta antes de mostrar
+  la emergente. Una pestaña que navegó detrás de su emergente muestra su dirección actual.
+  Prueba: `BrowserNavigationTest`.
