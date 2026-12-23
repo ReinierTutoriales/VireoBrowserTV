@@ -97,6 +97,7 @@ jobs:
       - name: Android unit tests
         run: |
           # Retry only transient repository throttling, never a failing test.
+          # Gradle reports a plugin repository that refuses the request as a missing plugin.
           for attempt in 1 2 3; do
             log=$(mktemp)
             if ./gradlew testGenericDebugUnitTest --stacktrace > "$log" 2>&1; then
@@ -105,7 +106,7 @@ jobs:
               break
             fi
             cat "$log"
-            if [ "$attempt" -eq 3 ] || ! grep -Eq 'Received status code 429|HTTP 429' "$log" || grep -Eq 'tests? completed, [1-9][0-9]* failed|Compilation error' "$log"; then
+            if [ "$attempt" -eq 3 ] || ! grep -Eq 'Received status code 429|HTTP 429|could not resolve plugin artifact' "$log" || grep -Eq 'tests? completed, [1-9][0-9]* failed|Compilation error' "$log"; then
               rm -f "$log"
               exit 1
             fi
