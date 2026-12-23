@@ -19,7 +19,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -34,6 +33,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -86,6 +86,9 @@ open class DownloadsActivity : ComponentActivity() {
     private val listFocus = FocusRequester()
     /** Focus goes to the list once, when its first rows arrive. */
     private var focusOnLoad = true
+    /** The row that takes focus because the focused one was deleted. */
+    private var focusNext by mutableStateOf<Download?>(null)
+    private val nextFocus = FocusRequester()
     private val privateSession: Boolean get() = this is IncognitoDownloadsActivity
 
     override fun attachBaseContext(newBase: Context) = super.attachBaseContext(AppLanguages.localized(newBase))
@@ -145,12 +148,19 @@ open class DownloadsActivity : ComponentActivity() {
                     DownloadAction.SHOW_FOLDER -> showFolder()
                     DownloadAction.DELETE -> lifecycleScope.launch {
                         DownloadFiles.erase(download)
-                        list.remove(download)
+                        remove(download)
                     }
                 }
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
+    }
+
+    private fun remove(download: Download) {
+        val before = list.rows.filterNot { it.isDayHeader }
+        val index = before.indexOf(download)
+        focusNext = before.getOrNull(index + 1) ?: before.getOrNull(index - 1)
+        list.remove(download)
     }
 
     private fun install(download: Download) {
@@ -199,9 +209,8 @@ open class DownloadsActivity : ComponentActivity() {
             val firstDownload = remember(rows) { rows.firstOrNull { !it.isDayHeader } }
             LazyColumn(
                 state = state,
-                modifier = Modifier.fillMaxSize().testTag("downloads_list"),
-                contentPadding = PaddingValues(horizontal = dimensionResource(R.dimen.safe_horizontal),
-                    vertical = dimensionResource(R.dimen.safe_vertical)),
+                modifier = Modifier.fillMaxSize().padding(horizontal = dimensionResource(R.dimen.safe_horizontal),
+                    vertical = dimensionResource(R.dimen.safe_vertical)).testTag("downloads_list"),
             ) {
                 // contentType lets the list reuse a header's composition only for headers, a row's for rows.
                 items(rows, key = { rowKey(it) }, contentType = { it.isDayHeader }) { item ->
@@ -211,7 +220,8 @@ open class DownloadsActivity : ComponentActivity() {
                     } else {
                         val first = item === firstDownload
                         val timeLabel = remember(item.time, timeFormat) { timeFormat.format(Date(item.time)) }
-                        DownloadRow(item, timeLabel, if (first) Modifier.focusRequester(listFocus) else Modifier)
+                        DownloadRow(item, timeLabel, (if (first) Modifier.focusRequester(listFocus) else Modifier)
+                            .then(if (item === focusNext) Modifier.focusRequester(nextFocus) else Modifier))
                     }
                 }
             }
@@ -220,6 +230,12 @@ open class DownloadsActivity : ComponentActivity() {
             if (rows.isNotEmpty() && focusOnLoad) {
                 focusOnLoad = false
                 runCatching { listFocus.requestFocus() }
+            }
+        }
+        LaunchedEffect(focusNext) {
+            if (focusNext != null) {
+                runCatching { nextFocus.requestFocus() }
+                focusNext = null
             }
         }
         // Asks for the next stored page when one of the last two rows is shown.

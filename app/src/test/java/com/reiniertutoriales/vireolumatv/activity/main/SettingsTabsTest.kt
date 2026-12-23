@@ -122,6 +122,16 @@ class SettingsTabsTest {
         } finally { restore() }
     }
 
+    @Test fun theFocusedRowKeepsTheMarginThatTvsMayCrop() {
+        show()
+        for (tag in listOf("spAppLanguage", "llKeepScreenOn", "btnClearWebCache")) {
+            compose.onNodeWithTag(tag).requestFocus()
+            compose.waitForIdle()
+            val bottom = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.bottom
+            assertTrue("$tag ends at $bottom of 540", bottom <= 540f - 24f)
+        }
+    }
+
     @Test fun busyUpdateRemainsFocusedAndReportsItsState() {
         show()
         activate("about_page_tab")

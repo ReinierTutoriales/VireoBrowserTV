@@ -175,11 +175,11 @@ internal fun SettingsContent(general: GeneralPage, about: AboutPage) {
             val indexed = page == SettingsTab.GENERAL && window.width >= metrics.row * 18 &&
                 window.height >= metrics.row * 10 && LocalDensity.current.fontScale <= 1.2f
             val index = if (indexed) remember { SectionIndex(requesters.getValue(SettingsTab.GENERAL)) } else null
-            Row(Modifier.fillMaxWidth().weight(1f).padding(top = metrics.gap * 2),
+            // The margin is outside the scroll, so the focused row never reaches the edge TVs may crop.
+            Row(Modifier.fillMaxWidth().weight(1f).padding(top = metrics.gap * 2, bottom = metrics.top),
                 horizontalArrangement = Arrangement.spacedBy(metrics.gap * 3)) {
                 if (index != null) SectionMenu(index)
-                Column(Modifier.weight(1f).focusGroup().verticalScroll(rememberScrollState())
-                    .padding(bottom = metrics.top)) {
+                Column(Modifier.weight(1f).focusGroup().verticalScroll(rememberScrollState())) {
                     when (page) {
                         SettingsTab.GENERAL -> general.Content(index)
                         SettingsTab.SHORTCUTS -> ShortcutsPage(context)
@@ -245,8 +245,8 @@ internal class SectionIndex(val tab: FocusRequester) {
 private fun SectionMenu(index: SectionIndex) {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val metrics = LocalChromeMetrics.current
-    Column(Modifier.width(metrics.row * 5).focusGroup().verticalScroll(rememberScrollState())
-        .padding(bottom = metrics.top), verticalArrangement = Arrangement.spacedBy(metrics.gap)) {
+    Column(Modifier.width(metrics.row * 5).focusGroup().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(metrics.gap)) {
         GeneralSection.entries.forEach { section ->
             val target = index.targets.getValue(section)
             TvListRow(

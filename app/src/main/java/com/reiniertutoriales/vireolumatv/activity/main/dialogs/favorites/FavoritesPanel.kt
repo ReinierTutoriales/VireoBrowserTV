@@ -155,6 +155,11 @@ internal fun FavoritesContent(
     onDelete: (Favorite) -> Unit,
 ) {
     val first = remember { FocusRequester() }
+    // The deleted favorite and its place: the one that takes that place gets the focus it held.
+    val next = remember { FocusRequester() }
+    var deleted by remember { mutableStateOf<Pair<Long, Int>?>(null) }
+    val inItsPlace = deleted?.takeIf { (id, _) -> items != null && items.none { it.id == id } }
+        ?.let { (_, index) -> items.orEmpty().getOrNull(index) ?: items.orEmpty().lastOrNull() }
     Column(
         Modifier.semantics { testTagsAsResourceId = true }.fillMaxSize()
             .padding(start = 24.dp, end = dimensionResource(R.dimen.safe_horizontal),
@@ -174,17 +179,25 @@ internal fun FavoritesContent(
             }
             LazyColumn(Modifier.fillMaxSize().testTag("favorites_list")) {
                 items(items.orEmpty(), key = { it.id }, contentType = { "favorite" }) { item ->
-                    FavoriteRow(item, editMode, onOpen, onEdit, onDelete)
+                    FavoriteRow(item, editMode, onOpen, onEdit,
+                        onDelete = { deleted = it.id to items.orEmpty().indexOf(it); onDelete(it) },
+                        deleteModifier = if (item === inItsPlace) Modifier.focusRequester(next) else Modifier)
                 }
             }
         }
     }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    LaunchedEffect(items) {
+        val id = deleted?.first ?: return@LaunchedEffect
+        if (items == null || items.any { it.id == id }) return@LaunchedEffect
+        runCatching { (if (inItsPlace != null) next else first).requestFocus() }
+        deleted = null
+    }
 }
 
 @Composable
 private fun FavoriteRow(item: Favorite, editMode: Boolean, onOpen: (Favorite) -> Unit, onEdit: (Favorite) -> Unit,
-                        onDelete: (Favorite) -> Unit) {
+                        onDelete: (Favorite) -> Unit, deleteModifier: Modifier) {
     Row(Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         TvListRow(
@@ -195,7 +208,7 @@ private fun FavoriteRow(item: Favorite, editMode: Boolean, onOpen: (Favorite) ->
             modifier = Modifier.weight(1f).testTag("favorite_row_${item.id}"),
             leadingContent = { TvFavicon(item.url, Modifier.size(26.dp)) },
         )
-        if (editMode) DeleteButton(Modifier.testTag("favorite_delete_${item.id}")) { onDelete(item) }
+        if (editMode) DeleteButton(deleteModifier.testTag("favorite_delete_${item.id}")) { onDelete(item) }
     }
 }
 

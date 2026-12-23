@@ -346,6 +346,7 @@ app/src/main/res/xml/full_backup_content.xml	PROPIO
 app/src/main/res/xml/file_provider_paths.xml	PROPIO
 app/src/test/java/com/reiniertutoriales/vireolumatv/activity/downloads/DownloadListAdapterTest.kt	ELIMINADO
 app/src/test/java/com/reiniertutoriales/vireolumatv/activity/downloads/DownloadListTest.kt	PROPIO
+app/src/test/java/com/reiniertutoriales/vireolumatv/activity/downloads/DownloadDeletionTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireolumatv/activity/downloads/DownloadStateTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireolumatv/activity/history/HistoryAdapterTest.kt	ELIMINADO
 app/src/test/java/com/reiniertutoriales/vireolumatv/activity/history/HistoryListTest.kt	PROPIO
@@ -626,6 +627,7 @@ app/src/main/java/com/reiniertutoriales/vireolumatv/activity/main/cast/LoungeMes
 app/src/main/java/com/reiniertutoriales/vireolumatv/activity/main/cast/LoungeSession.kt	PROPIO
 app/src/main/java/com/reiniertutoriales/vireolumatv/activity/main/cast/YouTubeCastReceiver.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireolumatv/activity/main/cast/LoungeProtocolTest.kt	PROPIO
+app/src/test/java/com/reiniertutoriales/vireolumatv/activity/main/cast/LoungeSessionTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireolumatv/activity/main/cast/YouTubeCastReceiverTest.kt	PROPIO
 app/src/main/res/drawable-nodpi/home_youtube_icon.png	IDENTICO_BLOB
 scripts/BrandImages.java	ELIMINADO
