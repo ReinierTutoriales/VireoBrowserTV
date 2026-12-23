@@ -666,6 +666,28 @@ function page(filters, host = 'stream.example', setup = '') {
         assert.deepEqual(copiedCommands, ['copy', 'copy', 'copy', 'bold']);
     `, controlClipboard);
 
+    // A page that assigns its own sheets keeps the hiding sheet; its value is otherwise untouched.
+    let sheets = page({ hide: ['.ad'], script: call('remove-cookie', 'tracker') }, 'stream.example', `
+        Document = class { get adoptedStyleSheets() { return this.sheets || []; } set adoptedStyleSheets(v) { this.sheets = Array.from(v); } };
+        delete document.adoptedStyleSheets;
+        Object.setPrototypeOf(document, Document.prototype);
+        var nativeSetter = Function.prototype.toString.call(Object.getOwnPropertyDescriptor(Document.prototype, 'adoptedStyleSheets').set);
+        cookieJar = ['100%=x', 'tracker=1'];
+        location.pathname = '/watch';
+    `);
+    vm.runInContext(`
+        var hiding = document.adoptedStyleSheets[0], theirs = new CSSStyleSheet(), shadow = new Document();
+        assert.match(hiding.css, /\\.ad/);
+        document.adoptedStyleSheets = [theirs];
+        assert.deepEqual(document.adoptedStyleSheets, [theirs, hiding]);
+        document.adoptedStyleSheets = document.adoptedStyleSheets.concat([]);
+        assert.equal(document.adoptedStyleSheets.length, 2, 'The hiding sheet is not repeated');
+        shadow.adoptedStyleSheets = [theirs];
+        assert.deepEqual(shadow.adoptedStyleSheets, [theirs], 'Other documents are left alone');
+        assert.equal(Function.prototype.toString.call(Object.getOwnPropertyDescriptor(Document.prototype, 'adoptedStyleSheets').set), nativeSetter);
+        assert.ok(cookieJar.includes('tracker=') , 'A cookie named with a stray % does not stop the others');
+    `, sheets);
+
     // Single injection per frame.
     vm.runInContext(source, c);
     vm.runInContext(`assert.equal(document.adoptedStyleSheets.length, 1);`, c);

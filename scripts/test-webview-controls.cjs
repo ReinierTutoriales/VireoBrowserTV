@@ -112,6 +112,8 @@ const media = (overrides = {}) => ({tag: 'video', currentTime: 0, paused: false,
     assert.equal(sandbox.VIREOLUMATV_activeElement, tracked);
     listeners.touchstart({isTrusted: true, target: {isConnected: false}, touches: [{clientX: 1, clientY: 2}]});
     assert.equal(vm.runInContext(script, sandbox), null);
+    assert.deepEqual(Object.keys(sandbox).filter(name => /vireo/i.test(name)), [],
+        'Page scripts listing window keys must not find the browser');
     const oldMouseListener = listeners.mousedown;
     vm.runInContext(source, sandbox); assert.equal(listeners.mousedown, oldMouseListener);
     console.log('WebView controls passed: buffering pause, rejected play, live/DVR/gap seeks, nested links, trusted input and reinjection');

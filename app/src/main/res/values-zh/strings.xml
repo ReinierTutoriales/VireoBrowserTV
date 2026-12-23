@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="control_more_options">更多选项：%1$s</string>
-    <string name="about_source">VireoLumaTV · ReinierTutoriales 出品 · 源代码</string>
+    <string name="about_source">VireoBrowserTV · ReinierTutoriales 出品 · 源代码</string>
     <string name="about_tagline">为电视遥控器打造的网页浏览器</string>
     <string name="about_version">版本 %s</string>
     <string name="about_build">构建：%1$s · %2$s</string>
@@ -35,7 +35,7 @@
     <string name="menu_private">无痕模式</string>
     <string name="menu_settings">设置</string>
     <string name="menu_close_tab">关闭标签页</string>
-    <string name="menu_quit">退出 VireoLumaTV</string>
+    <string name="menu_quit">退出 VireoBrowserTV</string>
     <string name="pointer_move_page">移动页面</string>
     <string name="pointer_link_options">链接选项</string>
     <string name="pointer_zoom_in">放大</string>
@@ -119,13 +119,13 @@
     <string name="download_no_file_manager">未安装文件管理器</string>
     <string name="download_install">安装</string>
     <string name="install_allow_unknown_sources">请在系统设置中开启“未知来源”以安装应用。</string>
-    <string name="install_allow_this_app">请在系统设置中允许 VireoLumaTV 安装应用。</string>
+    <string name="install_allow_this_app">请在系统设置中允许 VireoBrowserTV 安装应用。</string>
     <string name="download_storage_unavailable">存储空间不可用</string>
     <string name="download_folder_error">无法创建下载文件夹</string>
     <string name="downloads_channel_description">下载进度</string>
     <string name="update_available_title">有可用更新</string>
     <string name="update_available_message">版本 %s 现已推出。</string>
-    <string name="update_none">VireoLumaTV 已是最新版本</string>
+    <string name="update_none">VireoBrowserTV 已是最新版本</string>
     <string name="update_failed">无法检查或安装更新</string>
     <string name="settings_tab_general">常规</string>
     <string name="settings_tab_shortcuts">快捷键</string>
@@ -144,7 +144,7 @@
     <string name="settings_video_quality">最高视频画质</string>
     <string name="settings_debugging">网页调试（重启后生效）</string>
     <string name="settings_debugging_warning">调试会让任何拥有此设备调试权限的人读取网页内容、Cookie 和会话数据。仅在受信任的设备上、排查问题时开启。</string>
-    <string name="settings_restart_needed">重启 VireoLumaTV 后生效</string>
+    <string name="settings_restart_needed">重启 VireoBrowserTV 后生效</string>
     <string name="settings_clear_cache">清除网页缓存</string>
     <string name="settings_section_browsing">浏览</string>
     <string name="settings_section_protection">防护</string>
@@ -175,7 +175,7 @@
         <item>拦截提示框和所有新窗口</item>
     </string-array>
     <string-array name="settings_home_page_modes">
-        <item>VireoLumaTV 起始页</item>
+        <item>VireoBrowserTV 起始页</item>
         <item>搜索引擎</item>
         <item>自定义地址</item>
         <item>空白页</item>

@@ -123,7 +123,7 @@ class CastDialServerTest {
             assertEquals(200, desc.code)
             // No trailing slash: the phone adds "/YouTube" itself.
             assertEquals("$base/apps", desc.headers["Application-URL"])
-            assertTrue(desc.body.contains("<friendlyName>VireoLumaTV</friendlyName>"))
+            assertTrue(desc.body.contains("<friendlyName>VireoBrowserTV</friendlyName>"))
             assertTrue(desc.body.contains("<URLBase>$base</URLBase>"))
 
             val appState = request("GET", "$base/apps/YouTube")

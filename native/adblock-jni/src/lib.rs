@@ -41,7 +41,7 @@ fn text(env: &Env, value: &JString) -> jni::errors::Result<String> {
     value.try_to_string(env)
 }
 
-/// One resource table per generation, shared by the main and auxiliary rule engines.
+/// One resource table per generation, shared with the rule engine built from it.
 #[derive(Clone)]
 struct SharedResources(Arc<InMemoryResourceStorage>);
 

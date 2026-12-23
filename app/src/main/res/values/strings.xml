@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="control_more_options">More options: %1$s</string>
-    <string name="app_name" translatable="false">VireoLumaTV</string>
+    <string name="app_name" translatable="false">VireoBrowserTV</string>
     <string name="download_progress_size" translatable="false">%1$s / %2$s</string>
     <string name="about_engine" translatable="false">WebView: %s</string>
-    <string name="about_source">VireoLumaTV by ReinierTutoriales · Source code</string>
+    <string name="about_source">VireoBrowserTV by ReinierTutoriales · Source code</string>
     <string name="about_tagline">A web browser made for the TV remote</string>
     <string name="about_version">Version %s</string>
     <string name="about_build">Build: %1$s · %2$s</string>
@@ -38,7 +38,7 @@
     <string name="menu_private">Incognito mode</string>
     <string name="menu_settings">Settings</string>
     <string name="menu_close_tab">Close tab</string>
-    <string name="menu_quit">Exit VireoLumaTV</string>
+    <string name="menu_quit">Exit VireoBrowserTV</string>
     <string name="pointer_move_page">Move the page</string>
     <string name="pointer_link_options">Link options</string>
     <string name="pointer_zoom_in">Zoom in</string>
@@ -124,13 +124,13 @@
     <string name="download_no_file_manager">No file manager is installed</string>
     <string name="download_install">Install</string>
     <string name="install_allow_unknown_sources">Turn on \"Unknown sources\" in the system settings to install apps.</string>
-    <string name="install_allow_this_app">Allow VireoLumaTV to install apps in the system settings.</string>
+    <string name="install_allow_this_app">Allow VireoBrowserTV to install apps in the system settings.</string>
     <string name="download_storage_unavailable">Storage is not available</string>
     <string name="download_folder_error">Could not create the Downloads folder</string>
     <string name="downloads_channel_description">Progress of your downloads</string>
     <string name="update_available_title">Update available</string>
     <string name="update_available_message">Version %s is available.</string>
-    <string name="update_none">VireoLumaTV is up to date</string>
+    <string name="update_none">VireoBrowserTV is up to date</string>
     <string name="update_in_progress">Updating…</string>
     <string name="update_failed">Could not check for or install the update</string>
     <string name="settings_tab_general">General</string>
@@ -150,7 +150,7 @@
     <string name="settings_video_quality">Highest video quality</string>
     <string name="settings_debugging">Web page debugging (after restart)</string>
     <string name="settings_debugging_warning">Debugging lets anyone with debug access to this device read page content, cookies and session data. Turn it on only on a trusted device, while troubleshooting.</string>
-    <string name="settings_restart_needed">Restart VireoLumaTV to apply this</string>
+    <string name="settings_restart_needed">Restart VireoBrowserTV to apply this</string>
     <string name="settings_clear_cache">Clear cached web data</string>
     <string name="settings_section_browsing">Browsing</string>
     <string name="settings_section_protection">Protection</string>
@@ -181,7 +181,7 @@
         <item>Block alerts and every new window</item>
     </string-array>
     <string-array name="settings_home_page_modes">
-        <item>VireoLumaTV start page</item>
+        <item>VireoBrowserTV start page</item>
         <item>Search engine</item>
         <item>Custom address</item>
         <item>Blank page</item>

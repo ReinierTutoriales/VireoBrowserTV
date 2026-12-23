@@ -167,6 +167,9 @@ class TabStore : ScreenModel() {
             readFromDisk = !newTab.rendererLost && newTab.savedState == null && newTab.wvStateFileName != null
             newTab.historyRestorePending = readFromDisk
             if (!readFromDisk) needsLoad = !newTab.restorePage()
+        } else {
+            // An opener kept behind its popup may have navigated without a window to report to.
+            newTab.engine.url?.let { newTab.url = it }
         }
         newTab.engine.attach(window, webViewParent)
         if (needsLoad && loadInitialUrl) {

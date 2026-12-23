@@ -269,7 +269,7 @@ def prepare_release(summary_file=None):
         summary_lines = [line.strip() for line in Path(summary_file).read_text().splitlines() if line.strip()]
     bullets = "\n".join(f"- {line}" for line in summary_lines) if summary_lines else "- Actualiza dependencias y herramientas de compilación a sus últimas versiones estables."
     header = (
-        f"# VireoLumaTV {new_version}\n\n"
+        f"# VireoBrowserTV {new_version}\n\n"
         "Actualiza dependencias y herramientas de compilación a sus últimas versiones estables.\n\n"
         f"{bullets}\n\n"
         "Compatible con Android 7.0 o superior. El modo incógnito requiere Android 9 o superior. Instala el APK de tu arquitectura sobre la versión existente para conservar los datos.\n\n"

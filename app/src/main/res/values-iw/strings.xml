@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="control_more_options">אפשרויות נוספות: %1$s</string>
-    <string name="about_source">VireoLumaTV מאת ReinierTutoriales · קוד מקור</string>
+    <string name="about_source">VireoBrowserTV מאת ReinierTutoriales · קוד מקור</string>
     <string name="about_tagline">דפדפן אינטרנט שנבנה לשלט הטלוויזיה</string>
     <string name="about_version">גרסה %s</string>
     <string name="about_build">גרסת בנייה: %1$s · %2$s</string>
@@ -35,7 +35,7 @@
     <string name="menu_private">מצב גלישה בסתר</string>
     <string name="menu_settings">הגדרות</string>
     <string name="menu_close_tab">סגירת כרטיסייה</string>
-    <string name="menu_quit">יציאה מ-VireoLumaTV</string>
+    <string name="menu_quit">יציאה מ-VireoBrowserTV</string>
     <string name="pointer_move_page">הזזת הדף</string>
     <string name="pointer_link_options">אפשרויות קישור</string>
     <string name="pointer_zoom_in">הגדלה</string>
@@ -123,13 +123,13 @@
     <string name="download_no_file_manager">לא מותקן מנהל קבצים</string>
     <string name="download_install">התקנה</string>
     <string name="install_allow_unknown_sources">כדי להתקין אפליקציות, יש להפעיל \"מקורות לא ידועים\" בהגדרות המערכת.</string>
-    <string name="install_allow_this_app">יש לאפשר ל-VireoLumaTV להתקין אפליקציות בהגדרות המערכת.</string>
+    <string name="install_allow_this_app">יש לאפשר ל-VireoBrowserTV להתקין אפליקציות בהגדרות המערכת.</string>
     <string name="download_storage_unavailable">האחסון אינו זמין</string>
     <string name="download_folder_error">לא ניתן ליצור את תיקיית ההורדות</string>
     <string name="downloads_channel_description">התקדמות ההורדות</string>
     <string name="update_available_title">עדכון זמין</string>
     <string name="update_available_message">גרסה %s זמינה.</string>
-    <string name="update_none">VireoLumaTV מעודכן</string>
+    <string name="update_none">VireoBrowserTV מעודכן</string>
     <string name="update_failed">לא ניתן לבדוק או להתקין את העדכון</string>
     <string name="settings_tab_general">כללי</string>
     <string name="settings_tab_shortcuts">קיצורי מקשים</string>
@@ -148,7 +148,7 @@
     <string name="settings_video_quality">איכות וידאו מרבית</string>
     <string name="settings_debugging">ניפוי באגים בדפי אינטרנט (לאחר הפעלה מחדש)</string>
     <string name="settings_debugging_warning">ניפוי באגים מאפשר לכל מי שיש לו גישת ניפוי באגים למכשיר לקרוא תוכן דפים, קובצי Cookie ונתוני הפעלה. יש להפעיל רק במכשיר מהימן ובזמן פתרון בעיות.</string>
-    <string name="settings_restart_needed">יש להפעיל מחדש את VireoLumaTV כדי להחיל</string>
+    <string name="settings_restart_needed">יש להפעיל מחדש את VireoBrowserTV כדי להחיל</string>
     <string name="settings_clear_cache">ניקוי נתוני אינטרנט שמורים</string>
     <string name="settings_section_browsing">גלישה</string>
     <string name="settings_section_protection">הגנה</string>
@@ -179,7 +179,7 @@
         <item>חסימת התראות וכל חלון חדש</item>
     </string-array>
     <string-array name="settings_home_page_modes">
-        <item>דף הפתיחה של VireoLumaTV</item>
+        <item>דף הפתיחה של VireoBrowserTV</item>
         <item>מנוע חיפוש</item>
         <item>כתובת מותאמת</item>
         <item>דף ריק</item>

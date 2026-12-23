@@ -99,8 +99,10 @@ open class DownloadsActivity : ComponentActivity() {
         board.changed.observe(this, false) { download -> download?.let(::redraw) }
         if (privateSession) return
         stored.loadedPage.observe(this, false) { list.addItems(it) }
-        if (stored.allItems.isEmpty()) stored.loadNextItems() else list.addItems(stored.allItems)
+        if (stored.allItems.isEmpty()) loadStored() else list.addItems(stored.allItems)
     }
+
+    private fun loadStored() = stored.loadNextItems { board.transfers.map { it.job } }
 
     override fun onResume() {
         super.onResume()
@@ -224,7 +226,7 @@ open class DownloadsActivity : ComponentActivity() {
         if (!privateSession) LaunchedEffect(state) {
             snapshotFlow { state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }.collect { last ->
                 val count = list.rows.size
-                if (count > 0 && last >= count - 2) stored.loadNextItems()
+                if (count > 0 && last >= count - 2) loadStored()
             }
         }
     }

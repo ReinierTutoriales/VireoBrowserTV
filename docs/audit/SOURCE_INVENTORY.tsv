@@ -175,7 +175,6 @@ app/src/main/java/com/reiniertutoriales/vireolumatv/utils/BundleBytes.kt	PROPIO
 app/src/main/java/com/reiniertutoriales/vireolumatv/utils/Connectivity.kt	PROPIO
 app/src/main/java/com/reiniertutoriales/vireolumatv/utils/CookiePersistence.kt	PROPIO
 app/src/main/java/com/reiniertutoriales/vireolumatv/utils/Dates.kt	PROPIO
-app/src/main/java/com/reiniertutoriales/vireolumatv/utils/Extensions.kt	REESCRITO
 app/src/main/java/com/reiniertutoriales/vireolumatv/utils/FileNames.kt	REESCRITO
 app/src/main/java/com/reiniertutoriales/vireolumatv/utils/FileUtils.kt	ELIMINADO
 app/src/main/java/com/reiniertutoriales/vireolumatv/utils/FrameStats.kt	PROPIO
@@ -453,6 +452,7 @@ app/src/test/java/com/reiniertutoriales/vireolumatv/utils/ReleaseUpdaterTest.kt	
 app/src/test/java/com/reiniertutoriales/vireolumatv/utils/UpdateScheduleTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireolumatv/utils/ReservedKeysTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireolumatv/utils/SameLocalDayTest.kt	PROPIO
+app/src/test/java/com/reiniertutoriales/vireolumatv/webengine/webview/BackgroundPageBlockingTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireolumatv/webengine/webview/BlobSpoolTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireolumatv/webengine/webview/BlobTransfersTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireolumatv/webengine/webview/BridgePagePolicyTest.kt	PROPIO
@@ -638,5 +638,5 @@ assets/brand/emblem.properties	ELIMINADO
 app/src/test/resources/adblock/0.13.9.dat	REGENERADO
 app/src/main/res/drawable/brand_icon_monochrome.xml	REGENERADO
 app/src/main/res/drawable/brand_lockup.xml	REGENERADO
-assets/brand/lettering.json	REGENERADO
+assets/brand/lettering.json	ELIMINADO
 assets/brand/vireoluma-logo.svg	REGENERADO

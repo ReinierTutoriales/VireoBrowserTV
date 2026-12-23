@@ -12,9 +12,12 @@
     bridge = bridge || window.VireoLumaTVApp;
     try { delete window.VireoLumaTVApp; } catch (_) {}
     if (window.__vireoPageFilters || window.__vireoPageFiltersWaiting) return;
+    if (window.VireoDownload) mark('VireoDownload', window.VireoDownload);
     // Browser markers are not enumerable, so detectors that list window keys do not see them.
     function mark(name, value) {
-        try { Object.defineProperty(window, name, { value: value, writable: true, configurable: true }); } catch (_) {}
+        try {
+            Object.defineProperty(window, name, { value: value, writable: true, configurable: true, enumerable: false });
+        } catch (_) {}
     }
     if (!bridge || typeof bridge.pageFilters !== 'function') return;
     var href = String(location.href);
@@ -52,6 +55,8 @@
         return;
     }
     mark('__vireoPageFilters', true);
+    // Native JSON functions, before the page or a scriptlet can wrap them.
+    var parseJson = JSON.parse, stringifyJson = JSON.stringify;
     var Reflect_ = window.Reflect, Proxy_ = window.Proxy;
     var defineProperty = Object.defineProperty, getOwnPropertyDescriptor = Object.getOwnPropertyDescriptor;
     var magic = 'vireo' + Math.floor(Math.random() * 1e9).toString(36);
@@ -101,6 +106,32 @@
         var original = owner && owner[name];
         if (typeof original !== 'function' || !Proxy_ || !Reflect_) return;
         try { owner[name] = cloak(new Proxy_(original, { apply: handler }), original); } catch (_) {}
+    }
+
+    /** The same for one side ('get' or 'set') of an accessor property. */
+    function wrapAccessor(owner, name, side, handler) {
+        var descriptor = owner && getOwnPropertyDescriptor(owner, name);
+        var original = descriptor && descriptor[side];
+        if (!original || !Proxy_ || !Reflect_) return;
+        try {
+            descriptor[side] = cloak(new Proxy_(original, { apply: handler }), original);
+            defineProperty(owner, name, descriptor);
+        } catch (_) {}
+    }
+
+    // Constructed sheets are not inline styles: page CSP cannot block them. A page that assigns
+    // document.adoptedStyleSheets replaces the whole list, so the hiding sheets are kept in it.
+    var ownSheets = [];
+    function adopt(sheet) {
+        if (!ownSheets.length) wrapAccessor(window.Document && Document.prototype, 'adoptedStyleSheets', 'set', function (target, self, args) {
+            if (self === document && args[0] && typeof args[0] === 'object') {
+                var sheets = Array.from(args[0]);
+                args[0] = sheets.concat(ownSheets.filter(function (own) { return sheets.indexOf(own) === -1; }));
+            }
+            return Reflect_.apply(target, self, args);
+        });
+        document.adoptedStyleSheets = document.adoptedStyleSheets.concat([sheet]);
+        ownSheets.push(sheet);
     }
 
     function stringOf(value) {
@@ -799,16 +830,13 @@
             results.set(xhr, { raw: raw, out: out });
             return out;
         }
-        try {
-            defineProperty(proto, 'responseText', { configurable: true, enumerable: true,
-                get: function () { return rewritten(this, textDescriptor.get.call(this)); } });
-            defineProperty(proto, 'response', { configurable: true, enumerable: true,
-                get: function () {
-                    var raw = responseDescriptor.get.call(this);
-                    var type = this.responseType;
-                    return type === '' || type === 'text' || type === 'json' ? rewritten(this, raw) : raw;
-                } });
-        } catch (_) {}
+        wrapAccessor(proto, 'responseText', 'get', function (target, self) {
+            return rewritten(self, Reflect_.apply(target, self, []));
+        });
+        wrapAccessor(proto, 'response', 'get', function (target, self) {
+            var raw = Reflect_.apply(target, self, []), type = self.responseType;
+            return type === '' || type === 'text' || type === 'json' ? rewritten(self, raw) : raw;
+        });
     }
     function addRewriter(where, matches, text) {
         var rewriter = { matches: matches, text: text };
@@ -835,9 +863,6 @@
     scriptlets['json-prune-xhr-response'] = jsonPruneResponse('xhr');
 
     // ---- json-edit: uBO JSON path queries ------------------------------------------------
-
-    // Native JSON functions, captured before any scriptlet wraps them.
-    var parseJson = JSON.parse, stringifyJson = JSON.stringify;
 
     /**
      * Compiles a query in the uBO "json-edit" syntax: steps ".key", "..key" (any depth), ".*",
@@ -1320,7 +1345,9 @@
         function clear() {
             String(document.cookie || '').split(';').forEach(function (pair) {
                 var name = pair.split('=')[0].trim();
-                if (!name || !matches(decodeURIComponent(name))) return;
+                var decoded = name;
+                try { decoded = decodeURIComponent(name); } catch (_) {} // A stray "%" is a valid name.
+                if (!name || !matches(decoded)) return;
                 var host = location.hostname, parts = host.split('.');
                 var domains = [''];
                 for (var i = 0; i < parts.length - 1; i++) domains.push('; domain=.' + parts.slice(i).join('.'));
@@ -1428,7 +1455,7 @@
     };
 
     scriptlets['alert-buster'] = function () {
-        try { window.alert = noopFunc; } catch (_) {}
+        wrapFunction(window, 'alert', noopFunc);
     };
 
     scriptlets['no-requestAnimationFrame-if'] = function (needle) {
@@ -1449,21 +1476,13 @@
     };
 
     scriptlets['prevent-innerHTML'] = function (selector, pattern) {
-        var proto = window.Element && Element.prototype;
-        var descriptor = proto && getOwnPropertyDescriptor(proto, 'innerHTML');
-        if (!descriptor || !descriptor.set) return;
         var re = toRegex(pattern);
-        try {
-            defineProperty(proto, 'innerHTML', {
-                configurable: true, enumerable: descriptor.enumerable, get: descriptor.get,
-                set: function (value) {
-                    var selected = true;
-                    if (selector) { try { selected = this.matches(selector); } catch (_) { selected = false; } }
-                    if (selected && re.test(String(value))) return;
-                    descriptor.set.call(this, value);
-                }
-            });
-        } catch (_) {}
+        wrapAccessor(window.Element && Element.prototype, 'innerHTML', 'set', function (target, self, args) {
+            var selected = true;
+            if (selector) { try { selected = self.matches(selector); } catch (_) { selected = false; } }
+            if (selected && re.test(String(args[0]))) return;
+            Reflect_.apply(target, self, args);
+        });
     };
 
     // ---- method and argument overrides ---------------------------------------------------
@@ -1923,10 +1942,9 @@
         var adopted = false;
         try {
             if (typeof CSSStyleSheet === 'function' && 'adoptedStyleSheets' in document) {
-                // Constructed sheets are not inline styles: page CSP cannot block them.
                 var sheet = new CSSStyleSheet();
                 sheet.replaceSync(css);
-                document.adoptedStyleSheets = document.adoptedStyleSheets.concat([sheet]);
+                adopt(sheet);
                 adopted = true;
             }
         } catch (_) {}
@@ -2026,7 +2044,7 @@
             }
             if (!newClasses.length && !newIds.length) return;
             var result = [];
-            try { result = JSON.parse(bridge.hiddenSelectors(href, newClasses.join(' '), newIds.join(' ')) || '[]'); } catch (_) {}
+            try { result = parseJson(bridge.hiddenSelectors(href, newClasses.join(' '), newIds.join(' ')) || '[]'); } catch (_) {}
             newClasses = []; newIds = [];
             if (Array.isArray(result) && result.length) addGeneric(result);
         };
@@ -2046,7 +2064,7 @@
         try {
             if (typeof CSSStyleSheet === 'function' && 'adoptedStyleSheets' in document) {
                 genericSheet = new CSSStyleSheet();
-                document.adoptedStyleSheets = document.adoptedStyleSheets.concat([genericSheet]);
+                adopt(genericSheet);
             }
         } catch (_) { genericSheet = null; }
         onReady(function () {

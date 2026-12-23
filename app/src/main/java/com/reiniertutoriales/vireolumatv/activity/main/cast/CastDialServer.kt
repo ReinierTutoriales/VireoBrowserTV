@@ -14,14 +14,14 @@ import java.util.UUID
 import java.util.concurrent.Executor
 
 /**
- * Local DIAL (SSDP + HTTP) responder that advertises VireoLumaTV as a YouTube / YouTube Music
+ * Local DIAL (SSDP + HTTP) responder that advertises VireoBrowserTV as a YouTube / YouTube Music
  * Cast target on the LAN while the app is open in the foreground.
  */
 internal class CastDialServer(
     context: Context,
     scope: CoroutineScope,
     deviceUuid: String,
-    private val friendlyName: String = "VireoLumaTV",
+    private val friendlyName: String = "VireoBrowserTV",
     hostInterfaceProvider: () -> LanServer.LocalInterface? = LanServer::findLocalInterface,
     background: Executor = Dispatchers.IO.asExecutor(),
     openSocket: (NetworkInterface) -> MulticastSocket = { LanServer.openSsdpSocket(it) },
@@ -127,7 +127,7 @@ internal class CastDialServer(
   <device>
     <deviceType>urn:dial-multiscreen-org:device:dial:1</deviceType>
     <friendlyName>$safeName</friendlyName>
-    <manufacturer>VireoLumaTV</manufacturer>
+    <manufacturer>VireoBrowserTV</manufacturer>
     <modelName>Android TV</modelName>
     <UDN>uuid:${xmlEscape(uuid)}</UDN>
     <serviceList>

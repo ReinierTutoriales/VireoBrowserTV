@@ -1,3 +1,15 @@
+# VireoLumaTV 3.1.12
+
+- Marca: el banner de Android TV, los iconos y Acerca de usan el logotipo unificado.
+- Bloqueador: la página que abre una ventana sigue filtrada cuando queda detrás. Antes podía cambiar su propia pestaña por un anuncio.
+- Bloqueador: las imágenes bloqueadas cargan vacías, sin el error que algunas webs usan para detectar un bloqueador.
+- Bloqueador: actualizado a adblock-rust 0.14.0, con un solo motor para la red y las ventanas emergentes. Tras actualizar, la caché de reglas se reconstruye una vez.
+- Navegación: la tira selecciona la pestaña que se muestra al abrir un enlace externo o una ventana. Al arrancar con el Inicio guardado, la cápsula se abre con foco.
+- Favoritos se abre con el foco en un botón. El Historial vacío muestra un aviso y desactiva Borrar.
+- Se retira código sin uso y Cast y DLNA comparten el mismo servidor de red local.
+
+Compatible con Android 7.0 o superior. El modo incógnito requiere Android 9 o superior.
+
 # VireoLumaTV 3.1.11
 
 - Marca: el banner de Android TV iguala el tamaño visible de VireoFlux y conserva las tres líneas originales sobre un fondo opaco completo.

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="control_more_options">Другие действия: %1$s</string>
-    <string name="about_source">VireoLumaTV от ReinierTutoriales · Исходный код</string>
+    <string name="about_source">VireoBrowserTV от ReinierTutoriales · Исходный код</string>
     <string name="about_tagline">Веб-браузер для управления пультом ТВ</string>
     <string name="about_version">Версия %s</string>
     <string name="about_build">Сборка: %1$s · %2$s</string>
@@ -35,7 +35,7 @@
     <string name="menu_private">Режим инкогнито</string>
     <string name="menu_settings">Настройки</string>
     <string name="menu_close_tab">Закрыть вкладку</string>
-    <string name="menu_quit">Выйти из VireoLumaTV</string>
+    <string name="menu_quit">Выйти из VireoBrowserTV</string>
     <string name="pointer_move_page">Двигать страницу</string>
     <string name="pointer_link_options">Действия со ссылкой</string>
     <string name="pointer_zoom_in">Увеличить</string>
@@ -125,13 +125,13 @@
     <string name="download_no_file_manager">Файловый менеджер не установлен</string>
     <string name="download_install">Установить</string>
     <string name="install_allow_unknown_sources">Включите «Неизвестные источники» в настройках системы, чтобы устанавливать приложения.</string>
-    <string name="install_allow_this_app">Разрешите VireoLumaTV устанавливать приложения в настройках системы.</string>
+    <string name="install_allow_this_app">Разрешите VireoBrowserTV устанавливать приложения в настройках системы.</string>
     <string name="download_storage_unavailable">Хранилище недоступно</string>
     <string name="download_folder_error">Не удалось создать папку загрузок</string>
     <string name="downloads_channel_description">Ход загрузок</string>
     <string name="update_available_title">Доступно обновление</string>
     <string name="update_available_message">Доступна версия %s.</string>
-    <string name="update_none">У вас последняя версия VireoLumaTV</string>
+    <string name="update_none">У вас последняя версия VireoBrowserTV</string>
     <string name="update_failed">Не удалось проверить или установить обновление</string>
     <string name="settings_tab_general">Общие</string>
     <string name="settings_tab_shortcuts">Сочетания клавиш</string>
@@ -150,7 +150,7 @@
     <string name="settings_video_quality">Максимальное качество видео</string>
     <string name="settings_debugging">Отладка веб-страниц (после перезапуска)</string>
     <string name="settings_debugging_warning">Отладка позволяет любому с отладочным доступом к устройству читать содержимое страниц, cookie и данные сеансов. Включайте её только на доверенном устройстве и только для поиска проблем.</string>
-    <string name="settings_restart_needed">Перезапустите VireoLumaTV, чтобы применить</string>
+    <string name="settings_restart_needed">Перезапустите VireoBrowserTV, чтобы применить</string>
     <string name="settings_clear_cache">Очистить кеш веб-данных</string>
     <string name="settings_section_browsing">Просмотр</string>
     <string name="settings_section_protection">Защита</string>
@@ -181,7 +181,7 @@
         <item>Блокировать сообщения и все новые окна</item>
     </string-array>
     <string-array name="settings_home_page_modes">
-        <item>Стартовая страница VireoLumaTV</item>
+        <item>Стартовая страница VireoBrowserTV</item>
         <item>Поисковая система</item>
         <item>Свой адрес</item>
         <item>Пустая страница</item>

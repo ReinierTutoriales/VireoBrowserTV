@@ -27,7 +27,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowChoreographer
 import java.lang.reflect.Proxy
 
 /** Exercise MainActivity's real handlers and XML hierarchy without loading a network page. */
@@ -143,6 +145,65 @@ class BrowserNavigationTest {
         f.activity.closeTab(background)
         assertSame(f.tab, f.tabs.currentTab.value)
         assertEquals(1, f.tabs.openTabs.size)
+    }
+
+    /** An engine with a live view that records when it is shown and let go. */
+    private fun recordingEngine(f: Fixture, name: String, events: MutableList<String>, address: String? = null) =
+        View(f.activity).let { view ->
+            Proxy.newProxyInstance(PageEngine::class.java.classLoader, arrayOf(PageEngine::class.java)) { _, method, args ->
+                when (method.name) {
+                    "getView" -> view
+                    "getUrl" -> address
+                    "attach" -> { events += "attach $name"; null }
+                    "detach" -> { events += "detach $name ${args!![0]}"; null }
+                    "isVirtualCursorMode", "getCanGoBack", "getCanGoForward", "getShowsCertificateWarning" -> false
+                    else -> null
+                }
+            } as PageEngine
+        }
+
+    private fun tabWith(engine: PageEngine, url: String) = BrowserTab(url = url).also {
+        BrowserTab::class.java.getDeclaredField("engine\$delegate").apply { isAccessible = true }.set(it, lazyOf(engine))
+    }
+
+    @Test fun closingAnOpenerLetsItsPageGoBeforeItsPopupTakesThePageArea() = Fixture().use { f ->
+        f.tabs.workScope.cancel()
+        val events = mutableListOf<String>()
+        val opener = tabWith(recordingEngine(f, "opener", events), "https://opener.test")
+        val popup = tabWith(recordingEngine(f, "popup", events), "https://popup.test").apply { this.opener = opener }
+        f.tabs.openTabs.clear()
+        f.tabs.openTabs.add(opener)
+        f.tabs.openTabs.add(popup)
+        f.tabs.currentTab.value = opener
+        f.activity.closeTab(opener)
+        assertSame(popup, f.tabs.currentTab.value)
+        // Letting it go afterwards would clear the pointer menu of the page area the popup now owns.
+        assertTrue("$events", events.indexOf("detach opener true") in 0 until events.indexOf("attach popup"))
+    }
+
+    @Test fun anOpenerThatNavigatedBehindItsPopupShowsItsNewAddress() = Fixture().use { f ->
+        f.tabs.workScope.cancel()
+        val opener = tabWith(recordingEngine(f, "opener", mutableListOf(), "https://opener.test/next"), "https://opener.test/")
+        f.tab.opener = opener
+        f.tabs.openTabs.add(0, opener)
+        f.activity.changeTab(opener)
+        assertEquals("https://opener.test/next", opener.url)
+    }
+
+    @Test fun aNewLoadKeepsTheProgressBarThatWasFadingOut() = Fixture().use { f ->
+        val bar = f.vb.loadProgress
+        val looper = shadowOf(Looper.getMainLooper())
+        // Real frame times, so the fade can be interrupted half-way.
+        ShadowChoreographer.setPaused(true)
+        ShadowChoreographer.setFrameDelay(java.time.Duration.ofMillis(16))
+        f.activity.showLoadProgress(100)
+        looper.idleFor(java.time.Duration.ofMillis(1_000))
+        repeat(6) { looper.idleFor(java.time.Duration.ofMillis(16)) }
+        assertTrue("The finished load is fading out: ${bar.alpha}", bar.alpha < 1f && bar.visibility == View.VISIBLE)
+        f.activity.showLoadProgress(10)
+        repeat(40) { looper.idleFor(java.time.Duration.ofMillis(16)) }
+        assertEquals("The bar of the new load stays", View.VISIBLE, bar.visibility)
+        assertEquals(1f, bar.alpha)
     }
 
     @Test fun aClaimedPopupGestureWithoutNativeActivationIsRejected() = Fixture().use { f ->

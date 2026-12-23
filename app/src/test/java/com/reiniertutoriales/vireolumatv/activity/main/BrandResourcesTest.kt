@@ -86,13 +86,13 @@ class BrandResourcesTest {
                 assertTrue("Visible mark in $name", pixels.count { (it shr 8 and 255) > 100 && (it and 255) > 100 && (it shr 16 and 255) < 40 } > width * height / 100)
                 if (name == "banner" || name == "about") {
                     // Measure the ring along its horizontal diameter, between the card outline and the wordmark.
-                    val scan = if (name == "banner") 0 until 310 else 20 until 400
+                    val scan = if (name == "banner") 0 until 310 else 20 until 420
                     val ring = scan.filter { x ->
                         val pixel = bitmap.getPixel(x, height / 2)
                         (pixel shr 8 and 255) > 128
                     }
-                    val left = if (name == "banner") 24 else 63
-                    val diameter = if (name == "banner") 280 else 322
+                    val left = if (name == "banner") 20 else 32
+                    val diameter = if (name == "banner") 288 else 380
                     assertEquals("$name ring position", left.toDouble(), ring.first().toDouble(), 3.0)
                     assertEquals("$name ring diameter", diameter.toDouble(), (ring.last() - ring.first() + 1).toDouble(), 4.0)
                 }

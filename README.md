@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="assets/brand/vireoluma-logo.svg" width="480" alt="VireoLuma para Android TV">
+  <img src="assets/brand/vireoluma-logo.svg" width="480" alt="VireoBrowserTV">
 </p>
 
-<h1 align="center">VireoLumaTV</h1>
+<h1 align="center">VireoBrowserTV</h1>
 <h3 align="center">El navegador web pensado para tu televisor.</h3>
 
 <p align="center">
@@ -26,9 +26,9 @@
 
 ---
 
-## Por qué usar VireoLumaTV en tu tele
+## Por qué usar VireoBrowserTV en tu tele
 
-La mayoría de los navegadores en Android TV son adaptaciones de móvil difíciles de manejar con cruceta o demasiado pesadas para televisores y TV boxes de salón. **VireoLumaTV** está diseñado desde cero para la pantalla grande y el mando a distancia.
+La mayoría de los navegadores en Android TV son adaptaciones de móvil difíciles de manejar con cruceta o demasiado pesadas para televisores y TV boxes de salón. **VireoBrowserTV** está diseñado desde cero para la pantalla grande y el mando a distancia.
 
 ### Control natural con tu mando o gamepad
 - **Cápsula superior rápida:** escribe una dirección, busca en la web, recarga o cambia de pestaña en pocos toques de cruceta, con una interfaz oscura pensada para pantallas OLED y LED.
@@ -81,7 +81,7 @@ Compatible con **Android TV, Google TV y TV boxes con Android 7.0 (API 24) o sup
 
 <p align="center">
   <sub>Creado por <strong>ReinierTutoriales</strong>.<br>
-  VireoLumaTV Browser para Android TV y Google TV.</sub>
+  VireoBrowserTV para Android TV y Google TV.</sub>
 </p>
 
 <p align="center">

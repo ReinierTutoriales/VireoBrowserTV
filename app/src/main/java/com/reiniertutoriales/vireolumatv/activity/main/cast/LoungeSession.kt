@@ -41,7 +41,7 @@ internal class LoungeSession(
         name = screenName,
         app = SCREEN_APP,
         theme = theme,
-        brand = "VireoLumaTV",
+        brand = "VireoBrowserTV",
         model = "Android TV",
     )
     private val ioDispatcher = Dispatchers.IO.limitedParallelism(1)
