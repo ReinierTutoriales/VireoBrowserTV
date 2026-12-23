@@ -1,4 +1,4 @@
-// VireoLumaTV surrogate for a blocked Google Tag Manager / gtag.js: events are not sent, but
+// VireoBrowserTV surrogate for a blocked Google Tag Manager / gtag.js: events are not sent, but
 // eventCallback / event_callback still run so links and forms that wait for them keep working.
 (function () {
     'use strict';

@@ -1,6 +1,6 @@
-# VireoLumaTV identity
+# VireoBrowserTV identity
 
-The owner approved this logo on 2026-12-23 for the three Vireo applications: a ring around a folded V with a play mark, followed by the rest of the name in white letters drawn with one round stroke. The emblem is the letter V, so the lettering is "ireoBrowser", with "TV" on the line below in four strokes of different colours. Letter size, stroke and margins are the same in the three applications. The application label is VireoBrowserTV. It replaces the VireoLumaTV Browser artwork, which remains in the Git history.
+The owner approved this logo on 2026-12-23 for the three Vireo applications: a ring around a folded V with a play mark, followed by the rest of the name in white letters drawn with one round stroke. The emblem is the letter V, so the lettering is "ireoBrowser", with "TV" on the line below in four strokes of different colours. Letter size, stroke and margins are the same in the three applications. The application label is VireoBrowserTV. It replaces the VireoBrowserTV Browser artwork, which remains in the Git history.
 
 Run `python scripts/generate-brand-assets.py` to regenerate every resource, or pass `--check` to verify them. It needs only Python. The letters are the `LETTERS` table of the script; no font is used.
 

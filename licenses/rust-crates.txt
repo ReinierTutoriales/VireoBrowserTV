@@ -1,4 +1,4 @@
-Rust dependency notices for VireoLumaTV
+Rust dependency notices for VireoBrowserTV
 Generated from Cargo.lock and Cargo metadata for the three Android ABIs.
 Build-only entries are not reported as runtime-linked code.
 

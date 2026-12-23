@@ -196,7 +196,7 @@ nsiyz3dy2TB63QNpK+ib5XGS2c3pDjtOq89+ayf+TNXRR9uFnL8QWoU9Wg==
         connection.connectTimeout = 10_000
         connection.readTimeout = 20_000
         connection.useCaches = false
-        connection.setRequestProperty("User-Agent", "VireoLumaTV/${BuildConfig.VERSION_NAME}")
+        connection.setRequestProperty("User-Agent", "VireoBrowserTV/${BuildConfig.VERSION_NAME}")
         accept?.let { connection.setRequestProperty("Accept", it) }
         try {
             val code = connection.responseCode

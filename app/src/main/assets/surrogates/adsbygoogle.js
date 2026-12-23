@@ -1,4 +1,4 @@
-// VireoLumaTV surrogate for a blocked adsbygoogle.js: the page sees a loaded, inert queue.
+// VireoBrowserTV surrogate for a blocked adsbygoogle.js: the page sees a loaded, inert queue.
 (function () {
     'use strict';
     var noop = function () {};

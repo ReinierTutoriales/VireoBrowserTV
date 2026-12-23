@@ -1,4 +1,4 @@
-# VireoLumaTV identity
+# VireoBrowserTV identity
 
 - Application label: **VireoBrowserTV**. Repository, identifiers and APK file names keep VireoLumaTV.
 - Platforms: Android TV, Google TV and compatible TV boxes, API 24+.

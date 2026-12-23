@@ -1,4 +1,4 @@
-// VireoLumaTV surrogate for a blocked analytics.js: nothing is sent, but hitCallback still runs
+// VireoBrowserTV surrogate for a blocked analytics.js: nothing is sent, but hitCallback still runs
 // (sites often delay link navigation or form submit until it is called).
 (function () {
     'use strict';

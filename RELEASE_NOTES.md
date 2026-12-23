@@ -1,4 +1,4 @@
-# VireoLumaTV 3.1.12
+# VireoBrowserTV 3.1.12
 
 - Marca: el banner de Android TV, los iconos y Acerca de usan el logotipo unificado.
 - Bloqueador: la página que abre una ventana sigue filtrada cuando queda detrás. Antes podía cambiar su propia pestaña por un anuncio.
@@ -10,14 +10,14 @@
 
 Compatible con Android 7.0 o superior. El modo incógnito requiere Android 9 o superior.
 
-# VireoLumaTV 3.1.11
+# VireoBrowserTV 3.1.11
 
-- Marca: el banner de Android TV iguala el tamaño visible de VireoFlux y conserva las tres líneas originales sobre un fondo opaco completo.
+- Marca: el banner de Android TV iguala el tamaño visible de VireoPlayTV y conserva las tres líneas originales sobre un fondo opaco completo.
 - Ajustes: la pestaña General permite saltar a Navegación, Protección, Vídeo, Mando y Avanzado. En pantallas anchas un índice lateral se maneja con OK y las flechas; en pantallas pequeñas y con texto grande se conserva una columna. Los controles compactos del puntero muestran el valor bajo el título.
 
 Compatible con Android 7.0 o superior. El modo incógnito requiere Android 9 o superior.
 
-# VireoLumaTV 3.1.10
+# VireoBrowserTV 3.1.10
 
 - Marca: el logotipo, el banner de Android TV y los iconos del lanzador usan el emblema vectorial con las proporciones aprobadas. El banner conserva las esquinas transparentes.
 - Bloqueador: actualizado a adblock-rust 0.13.11. Las reglas guardadas se cargan sin retener una copia completa del archivo durante la restauración. Tras actualizar, la caché de reglas se reconstruye una vez.
@@ -25,7 +25,7 @@ Compatible con Android 7.0 o superior. El modo incógnito requiere Android 9 o s
 
 Compatible con Android 7.0 o superior. El modo incógnito requiere Android 9 o superior.
 
-# VireoLumaTV 3.1.9
+# VireoBrowserTV 3.1.9
 
 - Actualizado el motor del bloqueador a adblock-rust 0.13.9 y las listas incluidas de EasyList y uBlock Origin. Se corrige la detección de dominios con coincidencias parciales anteriores.
 - Reforzada la comprobación de integridad de las listas incluidas.
@@ -33,7 +33,7 @@ Compatible con Android 7.0 o superior. El modo incógnito requiere Android 9 o s
 
 Compatible con Android 7.0 o superior. El modo incógnito requiere Android 9 o superior.
 
-# VireoLumaTV 3.1.8
+# VireoBrowserTV 3.1.8
 
 - Bloqueador: Quick fixes se reintenta sin adelantar la descarga completa. Si las reglas activas no cambiaron, el navegador evita releer y recompilar las otras listas.
 - Ajustes: cambiar el bloqueador no interrumpe el uso del mando. La opción de recargar aparece al salir solo si quedó un cambio pendiente en la página.
@@ -42,13 +42,13 @@ Compatible con Android 7.0 o superior. El modo incógnito requiere Android 9 o s
 
 Compatible con Android 7.0 o superior. El modo incógnito requiere Android 9 o superior.
 
-# VireoLumaTV 3.1.7
+# VireoBrowserTV 3.1.7
 
 - El banner del lanzador de Android TV rellena el lienzo de 640 × 360 px con fondo negro opaco para evitar el borde gris alrededor de los márgenes. Los iconos internos y el logotipo de Acerca de conservan su transparencia.
 
 Compatible con Android 7.0 o superior. El modo incógnito requiere Android 9 o superior. Instala el APK de tu arquitectura sobre la versión existente para conservar los datos.
 
-# VireoLumaTV 3.1.6
+# VireoBrowserTV 3.1.6
 
 - El banner de Android TV y el logo de Acerca de conservan las esquinas transparentes. El logo de Acerca de también tiene mayor resolución.
 - Los controles muestran cuándo se pulsa un botón del mando. Al abrir el menú del puntero con una pulsación larga, soltar el botón evita que se active una opción por accidente.
@@ -58,7 +58,7 @@ Compatible con Android 7.0 o superior. El modo incógnito requiere Android 9 o s
 
 Compatible con Android 7.0 o superior. El modo incógnito requiere Android 9 o superior. Instala el APK de tu arquitectura sobre la versión existente para conservar los datos.
 
-# VireoLumaTV 3.1.5
+# VireoBrowserTV 3.1.5
 
 Actualiza dependencias y herramientas de compilación a sus últimas versiones estables.
 
@@ -68,7 +68,7 @@ Actualiza dependencias y herramientas de compilación a sus últimas versiones e
 
 Compatible con Android 7.0 o superior. El modo incógnito requiere Android 9 o superior. Instala el APK de tu arquitectura sobre la versión existente para conservar los datos.
 
-# VireoLumaTV 3.1.4
+# VireoBrowserTV 3.1.4
 
 Actualiza dependencias y herramientas de compilación a sus últimas versiones estables.
 
@@ -76,12 +76,12 @@ Actualiza dependencias y herramientas de compilación a sus últimas versiones e
 
 Compatible con Android 7.0 o superior. El modo incógnito requiere Android 9 o superior. Instala el APK de tu arquitectura sobre la versión existente para conservar los datos.
 
-# VireoLumaTV 3.1.2
+# VireoBrowserTV 3.1.2
 
 - Al volver con el mando desde una página web, el historial vuelve a cargar Inicio aunque WebView todavía muestre la dirección anterior.
 - El acceso de YouTube incluye su icono en la aplicación. Inicio también recupera iconos de favoritos guardados con el nombre de dominio anterior.
 
-# VireoLumaTV 3.1.1
+# VireoBrowserTV 3.1.1
 
 Corrige la dirección que muestra la cápsula en Inicio y facilita que los accesos guardados obtengan sus iconos.
 
@@ -92,7 +92,7 @@ Corrige la dirección que muestra la cápsula en Inicio y facilita que los acces
 
 Compatible con Android 7.0 o superior. El modo incógnito requiere Android 9 o superior. Instala el APK de tu arquitectura sobre la versión existente para conservar los datos.
 
-# VireoLumaTV 3.1.0
+# VireoBrowserTV 3.1.0
 
 Recupera los iconos guardados en Inicio, reduce trabajo repetido del bloqueador y mejora la carga de imágenes DLNA.
 
@@ -104,7 +104,7 @@ Recupera los iconos guardados en Inicio, reduce trabajo repetido del bloqueador 
 
 Compatible con Android 7.0 o superior. El modo incógnito requiere Android 9 o superior. Instala el APK de tu arquitectura sobre la versión existente para conservar los datos.
 
-# VireoLumaTV 3.0.16
+# VireoBrowserTV 3.0.16
 
 Mejora la navegación con mando y corrige problemas en las descargas y el modo incógnito.
 
@@ -116,7 +116,7 @@ Mejora la navegación con mando y corrige problemas en las descargas y el modo i
 
 Compatible con Android 7.0 o superior. El modo incógnito requiere Android 9 o superior. Instala el APK de tu arquitectura sobre la versión existente para conservar los datos.
 
-# VireoLumaTV 3.0.15
+# VireoBrowserTV 3.0.15
 
 Actualiza el bloqueador de anuncios y renueva las siete listas de filtros incluidas para el primer arranque sin conexión.
 
@@ -126,7 +126,7 @@ Actualiza el bloqueador de anuncios y renueva las siete listas de filtros inclui
 
 Compatible con Android 7.0 o superior. El modo incógnito requiere Android 9 o superior. Instala el APK de tu arquitectura sobre la versión existente para conservar los datos.
 
-# VireoLumaTV 3.0.14
+# VireoBrowserTV 3.0.14
 
 Refuerza el receptor de envíos desde el teléfono.
 
@@ -141,7 +141,7 @@ Las comprobaciones automatizadas cubren pruebas, lint, APK de distribución, con
 
 Compatible con Android 7.0 o superior. El modo incógnito requiere Android 9 o superior. Instala el APK de tu arquitectura sobre la versión existente para conservar los datos.
 
-# VireoLumaTV 3.0.13
+# VireoBrowserTV 3.0.13
 
 Lo que envías desde el teléfono empieza a sonar sin tocar el mando.
 
@@ -158,7 +158,7 @@ Las comprobaciones automatizadas cubren pruebas, lint, APK de distribución, con
 
 Compatible con Android 7.0 o superior. El modo incógnito requiere Android 9 o superior. Instala el APK de tu arquitectura sobre la versión existente para conservar los datos.
 
-# VireoLumaTV 3.0.12
+# VireoBrowserTV 3.0.12
 
 El receptor de YouTube y YouTube Music está reescrito como port del protocolo de yt-cast-receiver, un receptor de código abierto que funciona con las dos apps.
 
@@ -176,7 +176,7 @@ Las comprobaciones automatizadas cubren pruebas, lint, APK de distribución, con
 
 Compatible con Android 7.0 o superior. El modo incógnito requiere Android 9 o superior. Instala el APK de tu arquitectura sobre la versión existente para conservar los datos.
 
-# VireoLumaTV 3.0.11
+# VireoBrowserTV 3.0.11
 
 Rehace la recepción desde YouTube y YouTube Music siguiendo el protocolo de un receptor que ya funciona con las dos apps.
 
@@ -191,7 +191,7 @@ Las comprobaciones automatizadas cubren pruebas, lint, APK de distribución, con
 
 Compatible con Android 7.0 o superior. El modo incógnito requiere Android 9 o superior. Instala el APK de tu arquitectura sobre la versión existente para conservar los datos.
 
-# VireoLumaTV 3.0.10
+# VireoBrowserTV 3.0.10
 
 Corrige el envío desde YouTube Music al TV.
 
@@ -207,7 +207,7 @@ Las comprobaciones automatizadas cubren pruebas, lint, APK de distribución, con
 
 Compatible con Android 7.0 o superior. El modo incógnito requiere Android 9 o superior. Instala el APK de tu arquitectura sobre la versión existente para conservar los datos.
 
-# VireoLumaTV 3.0.9
+# VireoBrowserTV 3.0.9
 
 El TV puede recibir lo que envíes desde YouTube, YouTube Music o una app DLNA del teléfono. Las dos funciones vienen desactivadas.
 
@@ -227,7 +227,7 @@ Las comprobaciones automatizadas cubren pruebas, lint, APK de distribución, con
 
 Compatible con Android 7.0 o superior. El modo incógnito requiere Android 9 o superior. Instala el APK de tu arquitectura sobre la versión existente para conservar los datos.
 
-# VireoLumaTV 3.0.8
+# VireoBrowserTV 3.0.8
 
 Descargas y actualización de listas más resistentes a fallos del servidor.
 

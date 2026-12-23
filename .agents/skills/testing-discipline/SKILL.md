@@ -1,6 +1,6 @@
 ---
 name: testing-discipline
-description: Use when changing product logic, adding features, or fixing regressions in VireoLumaTV. Selects relevant tests and records what CI and device checks actually covered.
+description: Use when changing product logic, adding features, or fixing regressions in VireoBrowserTV. Selects relevant tests and records what CI and device checks actually covered.
 ---
 
 # Testing Discipline

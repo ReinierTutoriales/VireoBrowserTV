@@ -1,6 +1,6 @@
 ---
 name: Browser problem
-about: Report a reproducible VireoLumaTV failure
+about: Report a reproducible VireoBrowserTV failure
 title: ''
 labels: bug
 assignees: ''

@@ -66,7 +66,7 @@ internal object AdblockListDownloader {
                 connection.connectTimeout = 10_000
                 connection.readTimeout = 20_000
                 connection.useCaches = false
-                connection.setRequestProperty("User-Agent", "VireoLumaTV/1.0 (filter list updater)")
+                connection.setRequestProperty("User-Agent", "VireoBrowserTV/1.0 (filter list updater)")
                 connection.setRequestProperty("Accept", "text/plain")
                 // Decode explicitly so the bound below applies to decompressed text.
                 connection.setRequestProperty("Accept-Encoding", "gzip")

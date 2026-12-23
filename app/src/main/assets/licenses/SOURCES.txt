@@ -1,4 +1,4 @@
-VireoLumaTV — source and license information
+VireoBrowserTV — source and license information
 
 Original application code: MIT, Copyright (c) 2026 ReinierTutoriales.
 The application license is included as APP-LICENSE.txt.

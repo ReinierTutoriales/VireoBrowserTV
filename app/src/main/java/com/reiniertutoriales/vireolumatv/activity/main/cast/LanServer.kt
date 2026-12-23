@@ -391,7 +391,7 @@ internal abstract class LanServer(
                 "OPT: \"http://schemas.upnp.org/upnp/1/0/\"; ns=01\r\n" +
                 "CONFIGID.UPNP.ORG: 7337\r\n" +
                 "BOOTID.UPNP.ORG: 7337\r\n" +
-                "SERVER: Linux/Android UPnP/1.0 VireoLumaTV/1.0\r\n" +
+                "SERVER: Linux/Android UPnP/1.0 VireoBrowserTV/1.0\r\n" +
                 "ST: $st\r\n" +
                 "USN: $usn\r\n\r\n"
 
@@ -403,7 +403,7 @@ internal abstract class LanServer(
                 if (location.isNotEmpty()) append("LOCATION: $location\r\n")
                 append("NT: $nt\r\n")
                 append("NTS: $nts\r\n")
-                append("SERVER: Linux/Android UPnP/1.0 VireoLumaTV/1.0\r\n")
+                append("SERVER: Linux/Android UPnP/1.0 VireoBrowserTV/1.0\r\n")
                 append("USN: $usn\r\n\r\n")
             }
 

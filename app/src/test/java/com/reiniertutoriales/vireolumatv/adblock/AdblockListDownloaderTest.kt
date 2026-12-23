@@ -106,7 +106,7 @@ class AdblockListDownloaderTest {
         }
         server.createContext("/mirror") { exchange ->
             mirrorCalls.incrementAndGet()
-            assertTrue(exchange.requestHeaders.getFirst("User-Agent").startsWith("VireoLumaTV/"))
+            assertTrue(exchange.requestHeaders.getFirst("User-Agent").startsWith("VireoBrowserTV/"))
             val body = rules.toByteArray()
             exchange.sendResponseHeaders(200, body.size.toLong())
             exchange.responseBody.use { it.write(body) }

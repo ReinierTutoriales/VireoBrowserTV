@@ -8,7 +8,7 @@ import org.json.JSONObject
 /**
  * Resources handed to adblock-rust (see `adblock::resources::Resource`): bodies for `$redirect`
  * rules and scriptlet templates for `##+js(...)` rules. Everything here is written for
- * VireoLumaTV; no third-party resource files are bundled.
+ * VireoBrowserTV; no third-party resource files are bundled.
  *
  * Scriptlet templates do not contain code: each renders to a JSON array `["name",["arg1",...]]`
  * between VIREO/END comment markers, which assets/adblock/page_filters.js executes with its own

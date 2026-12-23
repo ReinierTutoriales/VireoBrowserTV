@@ -1,4 +1,4 @@
-//! JNI bridge between VireoLumaTV and Brave's adblock-rust engine.
+//! JNI bridge between VireoBrowserTV and Brave's adblock-rust engine.
 //!
 //! The engine is created once per filter-list generation and shared by every WebView thread:
 //! with the "single-thread" feature disabled `adblock::Engine` is `Sync`, so callers need no lock

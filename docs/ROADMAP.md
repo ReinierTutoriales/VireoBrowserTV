@@ -1,4 +1,4 @@
-# VireoLumaTV — mantenimiento actual
+# VireoBrowserTV — mantenimiento actual
 
 El desarrollo parte de `master`, con Android System WebView como único motor.
 Las versiones de bibliotecas y herramientas se fijan en `gradle/libs.versions.toml`

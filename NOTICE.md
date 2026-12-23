@@ -1,8 +1,8 @@
-# VireoLumaTV — component notices
+# VireoBrowserTV — component notices
 
 Copyright (c) 2026 ReinierTutoriales.
 
-The MIT license in LICENSE.md covers the original VireoLumaTV application code.
+The MIT license in LICENSE.md covers the original VireoBrowserTV application code.
 Separately licensed components retain their own notices and terms; the application
 license does not relicense those components.
 

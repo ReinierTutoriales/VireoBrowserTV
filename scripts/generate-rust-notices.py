@@ -66,7 +66,7 @@ def inventory():
                     f"{p.get('repository') or 'https://crates.io/crates/' + p['name']} — "
                     f"{'; '.join(scopes)} — {', '.join(refs) or 'See declared license and upstream package'}")
     return (
-        'Rust dependency notices for VireoLumaTV\n'
+        'Rust dependency notices for VireoBrowserTV\n'
         'Generated from Cargo.lock and Cargo metadata for the three Android ABIs.\n'
         'Build-only entries are not reported as runtime-linked code.\n\n'
         + '\n'.join(rows)

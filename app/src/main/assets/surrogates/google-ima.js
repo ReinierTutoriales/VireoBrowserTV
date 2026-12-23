@@ -1,4 +1,4 @@
-// VireoLumaTV replacement for the Google IMA HTML5 SDK (ima3.js), written for this project from
+// VireoBrowserTV replacement for the Google IMA HTML5 SDK (ima3.js), written for this project from
 // the public IMA SDK API reference. Video players load the SDK to show pre-rolls; when it is
 // blocked they wait for it forever or show an error. This stand-in exposes the same API and
 // answers every ad request with "no ads" (an AD_ERROR event), which players handle by starting

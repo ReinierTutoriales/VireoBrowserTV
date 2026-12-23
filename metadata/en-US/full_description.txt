@@ -1,4 +1,4 @@
-VireoLumaTV is a browser for Android TV, maintained by ReinierTutoriales.
+VireoBrowserTV is a browser for Android TV, maintained by ReinierTutoriales.
 
 Use the remote to browse, switch tabs, save pages and manage downloads. The address field offers local suggestions from bookmarks and history. Settings include per-site blocking, search providers, browser identification and remote shortcuts.
 

@@ -224,7 +224,7 @@ open class BrowserWebView(context: Context, internal val engine: WebViewPageEngi
 
     companion object {
         const val TAG = "BrowserWebView"
-        const val LOG_TAG = "VireoLumaTV WebView"
+        const val LOG_TAG = "VireoBrowserTV WebView"
         private const val JS_INTERFACE_NAME = "VireoLumaTVApp"
         private const val ASSET_BASE = "file:///android_asset/"
         private const val CERTIFICATE_WARNING_ASSET = "pages/warning-certificate.html"

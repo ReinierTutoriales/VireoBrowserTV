@@ -1,4 +1,4 @@
-# VireoLumaTV — Agent Instructions
+# VireoBrowserTV — Agent Instructions
 
 ## Project
 Simple WebView-only Android TV browser optimized for remote control and low-memory devices using Android System WebView.

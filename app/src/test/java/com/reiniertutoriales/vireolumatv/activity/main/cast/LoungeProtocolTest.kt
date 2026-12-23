@@ -36,7 +36,7 @@ class LoungeProtocolTest {
         assertTrue(messages[2].payloadObject!!.getString("devices").contains("REMOTE_CONTROL"))
         assertNull(messages[3].payload)
 
-        val params = LoungeBindParams("dev", "VireoLumaTV", "vireolumatv", "m", "VireoLumaTV", "Android TV")
+        val params = LoungeBindParams("dev", "VireoBrowserTV", "vireolumatv", "m", "VireoBrowserTV", "Android TV")
         params.loungeIdToken = "token"
         messages.forEach { params.updateWith(it) }
         assertEquals("9E2668AE12D306DC", params.sid)
@@ -46,7 +46,7 @@ class LoungeProtocolTest {
 
     @Test
     fun bindQueriesCarryTheReferenceScreenParameters() {
-        val params = LoungeBindParams("dev-1", "VireoLumaTV", "vireolumatv", "m", "VireoLumaTV", "Android TV")
+        val params = LoungeBindParams("dev-1", "VireoBrowserTV", "vireolumatv", "m", "VireoBrowserTV", "Android TV")
         params.loungeIdToken = "token-1"
         val rid = params.rid
         val init = decode(params.initSessionQuery())

@@ -27,7 +27,7 @@ internal class CastDialServer(
     openSocket: (NetworkInterface) -> MulticastSocket = { LanServer.openSsdpSocket(it) },
     /** Returns whether the launch succeeded (pairing code registered on the theme's session). */
     private val onDialLaunch: (DialLaunchRequest) -> Boolean,
-) : LanServer(context, scope, deviceUuid, TAG, "VireoLumaTV-DIAL", hostInterfaceProvider, background, openSocket) {
+) : LanServer(context, scope, deviceUuid, TAG, "VireoBrowserTV-DIAL", hostInterfaceProvider, background, openSocket) {
 
     /** Launch data of a YouTube or YouTube Music phone: its pairing code and lounge theme ("cl" or "m"). */
     data class DialLaunchRequest(

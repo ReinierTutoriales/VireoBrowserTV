@@ -27,7 +27,7 @@ internal class DlnaMediaRendererServer(
     background: Executor = Dispatchers.IO.asExecutor(),
     private val stateProvider: () -> PlaybackSnapshot,
     private val onCommand: (DlnaCommand) -> Unit,
-) : LanServer(context, scope, deviceUuid, TAG, "VireoLumaTV-DLNA", hostInterfaceProvider, background, { LanServer.openSsdpSocket(it) }) {
+) : LanServer(context, scope, deviceUuid, TAG, "VireoBrowserTV-DLNA", hostInterfaceProvider, background, { LanServer.openSsdpSocket(it) }) {
 
     enum class MediaKind { VIDEO, AUDIO, IMAGE }
 
