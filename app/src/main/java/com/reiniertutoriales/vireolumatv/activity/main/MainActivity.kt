@@ -20,7 +20,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.Window
 import android.view.WindowManager
-import android.view.animation.AnimationUtils
 import android.view.animation.DecelerateInterpolator
 import android.view.inputmethod.InputMethodManager
 import android.webkit.GeolocationPermissions
@@ -47,6 +46,7 @@ import com.reiniertutoriales.vireolumatv.activity.downloads.TransferBoard
 import com.reiniertutoriales.vireolumatv.activity.history.HistoryActivity
 import com.reiniertutoriales.vireolumatv.activity.main.cast.DlnaRendererController
 import com.reiniertutoriales.vireolumatv.activity.main.cast.YouTubeCastController
+import com.reiniertutoriales.vireolumatv.activity.main.compose.BrowserCommandActions
 import com.reiniertutoriales.vireolumatv.activity.main.compose.TvDialog
 import com.reiniertutoriales.vireolumatv.activity.main.compose.TvSymbol
 import com.reiniertutoriales.vireolumatv.activity.main.dialogs.favorites.FavoritesPanel
@@ -67,7 +67,6 @@ import com.reiniertutoriales.vireolumatv.utils.activemodel.ScreenModels
 import com.reiniertutoriales.vireolumatv.utils.CookiePersistence
 import com.reiniertutoriales.vireolumatv.utils.NetworkWatcher
 import com.reiniertutoriales.vireolumatv.utils.OfflineGrace
-import com.reiniertutoriales.vireolumatv.utils.onAnimationEnd
 import com.reiniertutoriales.vireolumatv.singleton.AppDatabase
 import com.reiniertutoriales.vireolumatv.utils.toast
 import com.reiniertutoriales.vireolumatv.webengine.PageEngine
@@ -176,11 +175,11 @@ open class MainActivity : ComponentActivity() {
         vb.tabPreview.visibility = View.INVISIBLE
         vb.controlsOverlay.visibility = View.INVISIBLE
         vb.loadProgress.visibility = View.GONE
-        vb.controlsHost.onTabFocus = { index -> onTabCommand(com.reiniertutoriales.vireolumatv.activity.main.view.tabs.TabCommand.Focus(index)) }
-        vb.controlsHost.onTabActivate = { index -> onTabCommand(com.reiniertutoriales.vireolumatv.activity.main.view.tabs.TabCommand.Show(index)) }
-        vb.controlsHost.onTabClose = { tab -> onTabCommand(com.reiniertutoriales.vireolumatv.activity.main.view.tabs.TabCommand.Close(tab)) }
+        vb.controlsHost.onTabFocus = { index -> onTabCommand(TabCommand.Focus(index)) }
+        vb.controlsHost.onTabActivate = { index -> onTabCommand(TabCommand.Show(index)) }
+        vb.controlsHost.onTabClose = { tab -> onTabCommand(TabCommand.Close(tab)) }
         vb.controlsHost.onTabOptions = { tab -> showTabOptions(tab) }
-        vb.controlsHost.onAddTab = { onTabCommand(com.reiniertutoriales.vireolumatv.activity.main.view.tabs.TabCommand.Add) }
+        vb.controlsHost.onAddTab = { onTabCommand(TabCommand.Add) }
         nativeHome = NativeHome(this, vb.nativeHomeContainer)
         configureBrowserControls()
         observeModels()
@@ -542,7 +541,7 @@ open class MainActivity : ComponentActivity() {
         vb.controlsHost.onFocusSuggestions = { focusSuggestions() }
         vb.vSuggestions.onPick = { vb.controlsHost.submit(it.url) }
         vb.vSuggestions.onExitUp = { vb.controlsHost.focusAddressEditor() }
-        val actions = com.reiniertutoriales.vireolumatv.activity.main.compose.BrowserCommandActions(
+        val actions = BrowserCommandActions(
             back = { closeCapsule(); navigateBack() },
             forward = { closeCapsule(); tabStore.currentTab.value?.engine?.let { if (it.canGoForward) it.forward() } },
             reload = { closeCapsule(); refresh() },
@@ -677,7 +676,6 @@ open class MainActivity : ComponentActivity() {
     fun focusSuggestions(): Boolean = vb.vSuggestions.hasSuggestions &&
         if (vb.pageContainer.pointerEnabled) vb.vSuggestions.focusPointer() else vb.vSuggestions.focusFirst()
 
-
     fun onAddressInputCancelled() = closeSuggestions()
 
     /** Suggestions take the tab strip's place while there are any, so the capsule does not grow. */
@@ -721,8 +719,7 @@ open class MainActivity : ComponentActivity() {
 
     // Tabs
 
-
-    private fun showTabOptions(tab: com.reiniertutoriales.vireolumatv.model.BrowserTab) {
+    private fun showTabOptions(tab: BrowserTab) {
         val actions = arrayOf(
             getString(R.string.tab_action_new),
             getString(R.string.tab_action_close),
@@ -732,9 +729,9 @@ open class MainActivity : ComponentActivity() {
             .setTitle(R.string.tabs_title)
             .setItems(actions) { _, which ->
                 when (which) {
-                    0 -> onTabCommand(com.reiniertutoriales.vireolumatv.activity.main.view.tabs.TabCommand.AddAt(tabStore.openTabs.indexOf(tab) + 1))
-                    1 -> onTabCommand(com.reiniertutoriales.vireolumatv.activity.main.view.tabs.TabCommand.Close(tab))
-                    2 -> onTabCommand(com.reiniertutoriales.vireolumatv.activity.main.view.tabs.TabCommand.Favorite(tab))
+                    0 -> onTabCommand(TabCommand.AddAt(tabStore.openTabs.indexOf(tab) + 1))
+                    1 -> onTabCommand(TabCommand.Close(tab))
+                    2 -> onTabCommand(TabCommand.Favorite(tab))
                 }
             }.show()
     }
@@ -789,7 +786,12 @@ open class MainActivity : ComponentActivity() {
         if (position < 0) return
         val keepCapsule = overlayVisible
         val wasCurrent = tabStore.currentTab.value === tab
-        if (wasCurrent) tabStore.currentTab.value = null
+        if (wasCurrent) {
+            tabStore.currentTab.value = null
+            // Before a neighbour takes the page area: a popup shown next keeps its opener's WebView,
+            // and detaching that one later would clear the pointer menu of the popup.
+            tab.engine.detach(destroyView = true)
+        }
         val neighbour = tabs.getOrNull(position - 1)?.takeIf { position > 0 } ?: tabs.getOrNull(position + 1)
         if (wasCurrent || tabStore.currentTab.value == null) {
             if (neighbour != null) changeTab(neighbour)
@@ -1029,13 +1031,14 @@ open class MainActivity : ComponentActivity() {
     // Loading progress and downloads
 
     private val hideProgress = Runnable {
-        val fade = AnimationUtils.loadAnimation(this, android.R.anim.fade_out)
-        fade.onAnimationEnd { vb.loadProgress.visibility = View.GONE }
-        vb.loadProgress.startAnimation(fade)
+        vb.loadProgress.animate().alpha(0f).withEndAction { vb.loadProgress.visibility = View.GONE }
     }
 
     /** The thin bar shows loading; it fades a second after completion, or after 5 s without news. */
     internal fun showLoadProgress(progress: Int) {
+        // A fade still running would hide the bar of this load when it ends.
+        vb.loadProgress.animate().cancel()
+        vb.loadProgress.alpha = 1f
         vb.loadProgress.visibility = View.VISIBLE
         vb.loadProgress.setProgress(progress, true)
         mainThread.removeCallbacks(hideProgress)
