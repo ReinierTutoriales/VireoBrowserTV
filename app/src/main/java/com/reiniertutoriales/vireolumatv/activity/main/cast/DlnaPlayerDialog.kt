@@ -7,7 +7,6 @@ import android.view.KeyEvent
 import android.view.WindowManager
 import android.widget.VideoView
 import androidx.activity.ComponentDialog
-import androidx.core.net.toUri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -161,6 +160,12 @@ internal class DlnaPlayerDialog(
         applyPlayerVolume()
     }
 
+    /** The focused buttons take most presses, so every one keeps the visible controls on screen. */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (hudVisible && event.action == KeyEvent.ACTION_DOWN) hudInteractionTick++
+        return super.dispatchKeyEvent(event)
+    }
+
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         when (keyCode) {
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
@@ -221,31 +226,16 @@ internal class DlnaPlayerDialog(
         scope.launch {
             val loaded = withContext(Dispatchers.IO) {
                 runCatching {
-                    val parsed = runCatching { url.toUri() }.getOrNull()
-                    if (!ExternalWebNavigation.isAllowed(parsed)) return@runCatching null
-                    val conn = (URI.create(url).toURL().openConnection() as HttpURLConnection).apply {
-                        instanceFollowRedirects = false
-                        connectTimeout = 8_000
-                        readTimeout = 12_000
+                    val bytes = fetchBoundedImageBytes(url) ?: return@runCatching null
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
+                    var sample = 1
+                    while (bounds.outWidth / sample > 1920 || bounds.outHeight / sample > 1080) {
+                        sample *= 2
                     }
-                    try {
-                        if (conn.responseCode !in 200..299) return@runCatching null
-                        val declaredLength = conn.contentLengthLong
-                        if (declaredLength > MAX_IMAGE_BYTES) return@runCatching null
-                        val bytes = conn.inputStream.use { readBoundedImageBytes(it, MAX_IMAGE_BYTES) }
-                            ?: return@runCatching null
-                        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-                        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
-                        var sample = 1
-                        while (bounds.outWidth / sample > 1920 || bounds.outHeight / sample > 1080) {
-                            sample *= 2
-                        }
-                        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)?.asImageBitmap()
-                    } finally {
-                        conn.disconnect()
-                    }
+                    val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)?.asImageBitmap()
                 }.getOrNull()
             }
             if (mediaUri == url) {

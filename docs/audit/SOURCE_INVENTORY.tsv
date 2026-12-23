@@ -620,6 +620,7 @@ app/src/main/java/com/reiniertutoriales/vireolumatv/activity/main/cast/LanServer
 app/src/main/java/com/reiniertutoriales/vireolumatv/activity/main/cast/DlnaPlayerDialog.kt	PROPIO
 app/src/main/java/com/reiniertutoriales/vireolumatv/activity/main/cast/DlnaRendererController.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireolumatv/activity/main/cast/DlnaMediaRendererServerTest.kt	PROPIO
+app/src/test/java/com/reiniertutoriales/vireolumatv/activity/main/cast/DlnaPlayerDialogTest.kt	PROPIO
 app/src/main/java/com/reiniertutoriales/vireolumatv/activity/main/cast/LoungeBindParams.kt	PROPIO
 app/src/main/java/com/reiniertutoriales/vireolumatv/activity/main/cast/LoungeMessage.kt	PROPIO
 app/src/main/java/com/reiniertutoriales/vireolumatv/activity/main/cast/LoungeSession.kt	PROPIO
