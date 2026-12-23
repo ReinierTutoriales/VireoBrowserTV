@@ -23,5 +23,11 @@ f('fetch propio ads.js','/ads.js');
 const i=new Image();i.onload=()=>set('imagen anuncio','no');i.onerror=()=>set('imagen anuncio','DETECTADO: onerror');i.src='https://www.google.com/favicon.ico?adsize=1&advertiser=1&ad_box_=1';
 const g=(k,o)=>{try{if(!o)return set(k,'biblioteca ausente');set(k,'sin respuesta');o.onDetected(()=>set(k,'DETECTADO'));o.onNotDetected(()=>set(k,'no'));o.check&&o.check(false)}catch(e){set(k,String(e))}};
 addEventListener('load',()=>{g('BlockAdBlock',window.blockAdBlock);g('FuckAdBlock',window.fuckAdBlock)});
+setTimeout(()=>{const n=Object.keys(window).filter(k=>/vireo|adblock_|lumatv/i.test(k));set('nombres enumerables',n.length?'DETECTADO: '+n:'no');
+ set('nombres propios (informativo)',Object.getOwnPropertyNames(window).filter(k=>/vireo|lumatv/i.test(k)).join()||'no');
+ const V=HTMLMediaElement.prototype,F={fetch,open:window.open,alert,parse:JSON.parse,stringify:JSON.stringify,xhrOpen:XMLHttpRequest.prototype.open,xhrSend:XMLHttpRequest.prototype.send,canPlayType:V.canPlayType,play:V.play,mse:window.MediaSource&&MediaSource.isTypeSupported,decodingInfo:navigator.mediaCapabilities&&navigator.mediaCapabilities.decodingInfo,setTimeout,addEventListener,sheets:(Object.getOwnPropertyDescriptor(Document.prototype,'adoptedStyleSheets')||{}).set};
+ const bad=Object.keys(F).filter(k=>typeof F[k]==='function'&&!/\[native code\]/.test(Function.prototype.toString.call(F[k])));set('funciones no nativas',bad.length?'DETECTADO: '+bad:'no');
+ set('decodingInfo propio',navigator.mediaCapabilities&&Object.hasOwn(navigator.mediaCapabilities,'decodingInfo')?'DETECTADO':'no');
+ const a=document.adoptedStyleSheets.length;document.adoptedStyleSheets=[new CSSStyleSheet()];const b=document.adoptedStyleSheets.length;set('hojas adoptadas',a===0&&b===1?'no':'DETECTADO: '+a+'/'+b)},5500);
 setTimeout(()=>{o.innerHTML=Object.entries(R).map(([k,v])=>'<p>'+k+': '+v).join('')},7000);
 </script>
