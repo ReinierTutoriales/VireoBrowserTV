@@ -180,6 +180,11 @@ android {
     }
 
     testOptions.unitTests.isIncludeAndroidResources = true
+    // Robolectric downloads each Android version itself, outside the repositories of settings.gradle.kts.
+    testOptions.unitTests.all {
+        it.systemProperty("robolectric.dependency.repo.id", "google-maven-central")
+        it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
+    }
 }
 
 // The profile is generated on demand (Baseline profile workflow) into src/main/generated and
