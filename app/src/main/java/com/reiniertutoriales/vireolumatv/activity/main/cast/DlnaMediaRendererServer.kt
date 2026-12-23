@@ -14,14 +14,14 @@ import java.util.UUID
 import java.util.concurrent.Executor
 
 /**
- * Local UPnP/DLNA MediaRenderer (SSDP + HTTP/SOAP) that advertises VireoLumaTV on the LAN
+ * Local UPnP/DLNA MediaRenderer (SSDP + HTTP/SOAP) that advertises VireoBrowserTV on the LAN
  * for video, music, and photo casting apps while the browser is open in the foreground.
  */
 internal class DlnaMediaRendererServer(
     context: Context,
     scope: CoroutineScope,
     deviceUuid: String,
-    private val friendlyName: String = "VireoLumaTV",
+    private val friendlyName: String = "VireoBrowserTV",
     hostInterfaceProvider: () -> LanServer.LocalInterface? = LanServer::findLocalInterface,
     private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main,
     background: Executor = Dispatchers.IO.asExecutor(),
@@ -318,8 +318,8 @@ internal class DlnaMediaRendererServer(
   <device>
     <deviceType>$MEDIA_RENDERER_TYPE</deviceType>
     <friendlyName>${xmlEscape(friendlyName)}</friendlyName>
-    <manufacturer>VireoLumaTV</manufacturer>
-    <modelName>VireoLumaTV</modelName>
+    <manufacturer>VireoBrowserTV</manufacturer>
+    <modelName>VireoBrowserTV</modelName>
     <UDN>uuid:${xmlEscape(uuid)}</UDN>
     <serviceList>
       <service>

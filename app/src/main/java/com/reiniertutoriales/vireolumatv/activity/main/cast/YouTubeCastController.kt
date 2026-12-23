@@ -229,7 +229,7 @@ internal class YouTubeCastController(
     }
 
     internal companion object {
-        private const val SCREEN_NAME = "VireoLumaTV"
+        private const val SCREEN_NAME = "VireoBrowserTV"
         private const val YOUTUBE_HOST = "www.youtube.com"
         private const val YOUTUBE_MUSIC_HOST = "music.youtube.com"
         private const val PAIRING_TIMEOUT_MS = 4_000L

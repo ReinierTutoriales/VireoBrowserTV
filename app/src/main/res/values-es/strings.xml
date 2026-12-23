@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="control_more_options">Más opciones: %1$s</string>
-    <string name="about_source">VireoLumaTV de ReinierTutoriales · Código fuente</string>
+    <string name="about_source">VireoBrowserTV de ReinierTutoriales · Código fuente</string>
     <string name="about_tagline">Un navegador web pensado para el mando de la TV</string>
     <string name="about_version">Versión %s</string>
     <string name="about_build">Compilación: %1$s · %2$s</string>
@@ -35,7 +35,7 @@
     <string name="menu_private">Modo incógnito</string>
     <string name="menu_settings">Ajustes</string>
     <string name="menu_close_tab">Cerrar pestaña</string>
-    <string name="menu_quit">Salir de VireoLumaTV</string>
+    <string name="menu_quit">Salir de VireoBrowserTV</string>
     <string name="pointer_move_page">Mover la página</string>
     <string name="pointer_link_options">Opciones del enlace</string>
     <string name="pointer_zoom_in">Acercar</string>
@@ -123,13 +123,13 @@
     <string name="download_no_file_manager">No hay ningún gestor de archivos instalado</string>
     <string name="download_install">Instalar</string>
     <string name="install_allow_unknown_sources">Activa «Orígenes desconocidos» en los ajustes del sistema para instalar aplicaciones.</string>
-    <string name="install_allow_this_app">Permite que VireoLumaTV instale aplicaciones en los ajustes del sistema.</string>
+    <string name="install_allow_this_app">Permite que VireoBrowserTV instale aplicaciones en los ajustes del sistema.</string>
     <string name="download_storage_unavailable">El almacenamiento no está disponible</string>
     <string name="download_folder_error">No se pudo crear la carpeta Descargas</string>
     <string name="downloads_channel_description">Progreso de tus descargas</string>
     <string name="update_available_title">Actualización disponible</string>
     <string name="update_available_message">La versión %s está disponible.</string>
-    <string name="update_none">VireoLumaTV está actualizado</string>
+    <string name="update_none">VireoBrowserTV está actualizado</string>
     <string name="update_in_progress">Actualizando…</string>
     <string name="update_failed">No se pudo comprobar ni instalar la actualización</string>
     <string name="settings_tab_general">General</string>
@@ -149,7 +149,7 @@
     <string name="settings_video_quality">Calidad de vídeo máxima</string>
     <string name="settings_debugging">Depuración de páginas web (al reiniciar)</string>
     <string name="settings_debugging_warning">La depuración permite que cualquiera con acceso de depuración a este dispositivo lea el contenido de las páginas, las cookies y los datos de sesión. Actívala solo en un dispositivo de confianza y mientras resuelves un problema.</string>
-    <string name="settings_restart_needed">Reinicia VireoLumaTV para aplicarlo</string>
+    <string name="settings_restart_needed">Reinicia VireoBrowserTV para aplicarlo</string>
     <string name="settings_clear_cache">Borrar los datos web en caché</string>
     <string name="settings_section_browsing">Navegación</string>
     <string name="settings_section_protection">Protección</string>
@@ -180,7 +180,7 @@
         <item>Bloquear avisos y toda ventana nueva</item>
     </string-array>
     <string-array name="settings_home_page_modes">
-        <item>Página de inicio de VireoLumaTV</item>
+        <item>Página de inicio de VireoBrowserTV</item>
         <item>Buscador</item>
         <item>Dirección personalizada</item>
         <item>Página en blanco</item>

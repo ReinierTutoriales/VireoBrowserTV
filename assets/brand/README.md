@@ -1,6 +1,6 @@
 # VireoLumaTV identity
 
-The owner approved this logo on 2026-12-23 for the three Vireo applications: a ring around a folded V with a play mark, followed by the rest of the name in white Google Sans Flex Bold. The emblem is the letter V, so the lettering is "ireoBrowser" and the logo reads VireoBrowser. The application label is still VireoLumaTV. It replaces the VireoLumaTV Browser artwork, which remains in the Git history.
+The owner approved this logo on 2026-12-23 for the three Vireo applications: a ring around a folded V with a play mark, followed by the rest of the name in white Google Sans Flex Bold. The emblem is the letter V, so the lettering is "ireoBrowser" and the logo reads VireoBrowser. The application label is VireoBrowserTV. It replaces the VireoLumaTV Browser artwork, which remains in the Git history.
 
 Run `python scripts/generate-brand-assets.py` to regenerate every resource, or pass `--check` to verify them. It needs only Python. `lettering.json` holds the outlines of the letters; `--font` rebuilds it from the pinned Google Sans Flex file with fontTools and uharfbuzz. The font is under the SIL Open Font License 1.1 and is not packaged in the application.
 

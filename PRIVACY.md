@@ -1,12 +1,12 @@
-# VireoLumaTV privacy policy
+# VireoBrowserTV privacy policy
 
 Source review updated November 28, 2026. Consult the source tag for your installed release.
 
-VireoLumaTV is an Android TV browser maintained by ReinierTutoriales and distributed through its independent GitHub repository. This policy describes the application's handling of data. Component licenses and source provenance are recorded separately in [NOTICE.md](NOTICE.md).
+VireoBrowserTV is an Android TV browser maintained by ReinierTutoriales and distributed through its independent GitHub repository. This policy describes the application's handling of data. Component licenses and source provenance are recorded separately in [NOTICE.md](NOTICE.md).
 
 ## Browser data
 
-VireoLumaTV processes pages and search queries to provide browsing. It stores browser information on your device: history, bookmarks, settings, open-tab URLs and state, previews, favicon/host information, cookies and website storage, and download records. Download records can include URL, referring page, filename, destination, size and progress. Files are saved to your chosen or configured destination.
+VireoBrowserTV processes pages and search queries to provide browsing. It stores browser information on your device: history, bookmarks, settings, open-tab URLs and state, previews, favicon/host information, cookies and website storage, and download records. Download records can include URL, referring page, filename, destination, size and progress. Files are saved to your chosen or configured destination.
 
 The reviewed application source does not include a developer-operated analytics or crash-reporting service. This does not mean that no information leaves the device: the services described below receive information needed to provide their functions.
 
@@ -14,7 +14,7 @@ The reviewed application source does not include a developer-operated analytics 
 
 Websites and your selected search provider receive page requests, search queries and information transmitted by WebView, such as IP address, browser headers and applicable cookies. Their policies apply. HTTP pages may transmit information without transport encryption.
 
-VireoLumaTV downloads and caches filters from the configured ad-block provider. By default these are EasyList, EasyPrivacy, EasyList Spanish and the uBlock Origin lists (filters, quick fixes, unbreak, badware), fetched from easylist-downloads.adblockplus.org, easylist.to, ublockorigin.github.io, ublockorigin.pages.dev and cdn.jsdelivr.net. Those hosts receive connection information, including IP address, even when you are not visiting those websites. Automatic refresh decisions run at startup, on foreground/connectivity events and during long sessions; retry timing depends on the previous result. You can also request an update from settings.
+VireoBrowserTV downloads and caches filters from the configured ad-block provider. By default these are EasyList, EasyPrivacy, EasyList Spanish and the uBlock Origin lists (filters, quick fixes, unbreak, badware), fetched from easylist-downloads.adblockplus.org, easylist.to, ublockorigin.github.io, ublockorigin.pages.dev and cdn.jsdelivr.net. Those hosts receive connection information, including IP address, even when you are not visiting those websites. Automatic refresh decisions run at startup, on foreground/connectivity events and during long sessions; retry timing depends on the previous result. You can also request an update from settings.
 
 Site icons are requested from the websites you visit, the icon hosts they reference, and the sites of your bookmarks. The internal home page uses icons bundled with the app and does not contact a Google favicon service. These requests are separate from developer analytics.
 
@@ -22,9 +22,9 @@ Opening source, license, support and policy links contacts GitHub or the linked 
 
 ## Voice and permissions
 
-VireoLumaTV has no voice search. It does not record audio by itself.
+VireoBrowserTV has no voice search. It does not record audio by itself.
 
-Websites may request camera, microphone or approximate location access. VireoLumaTV displays prompts and uses Android permissions where required. If you allow access, websites may receive the corresponding data under their own policies. Protected-media websites may interact with device DRM facilities through WebView.
+Websites may request camera, microphone or approximate location access. VireoBrowserTV displays prompts and uses Android permissions where required. If you allow access, websites may receive the corresponding data under their own policies. Protected-media websites may interact with device DRM facilities through WebView.
 
 Other declared permissions support connectivity, download notifications, foreground downloads, keeping the device awake, file access on supported Android versions and package-installation flows. Declared permissions are not necessarily used in every session.
 
@@ -42,10 +42,10 @@ Data can remain until removed through available browser controls or Android app-
 
 ## Children and updates
 
-Parents and guardians should supervise minors' browsing. Websites and device services apply their own age restrictions and data practices. VireoLumaTV does not control those providers' collection.
+Parents and guardians should supervise minors' browsing. Websites and device services apply their own age restrictions and data practices. VireoBrowserTV does not control those providers' collection.
 
 This policy will be updated when the distributed application's behavior changes. Review it together with the source and release notes for your installed version.
 
 ## Contact
 
-Contact the maintainer through [VireoLumaTV issues](https://github.com/ReinierTutoriales/VireoLumaTV-browser/issues). Issues are public: do not post browsing history, credentials, personal files or other sensitive information. GitHub's policy applies to information submitted there.
+Contact the maintainer through [VireoBrowserTV issues](https://github.com/ReinierTutoriales/VireoLumaTV-browser/issues). Issues are public: do not post browsing history, credentials, personal files or other sensitive information. GitHub's policy applies to information submitted there.

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="control_more_options">Tùy chọn khác: %1$s</string>
-    <string name="about_source">VireoLumaTV của ReinierTutoriales · Mã nguồn</string>
+    <string name="about_source">VireoBrowserTV của ReinierTutoriales · Mã nguồn</string>
     <string name="about_tagline">Trình duyệt web dành cho điều khiển TV</string>
     <string name="about_version">Phiên bản %s</string>
     <string name="about_build">Bản dựng: %1$s · %2$s</string>
@@ -35,7 +35,7 @@
     <string name="menu_private">Chế độ ẩn danh</string>
     <string name="menu_settings">Cài đặt</string>
     <string name="menu_close_tab">Đóng thẻ</string>
-    <string name="menu_quit">Thoát VireoLumaTV</string>
+    <string name="menu_quit">Thoát VireoBrowserTV</string>
     <string name="pointer_move_page">Di chuyển trang</string>
     <string name="pointer_link_options">Tùy chọn liên kết</string>
     <string name="pointer_zoom_in">Phóng to</string>
@@ -119,13 +119,13 @@
     <string name="download_no_file_manager">Chưa cài trình quản lý tệp</string>
     <string name="download_install">Cài đặt</string>
     <string name="install_allow_unknown_sources">Bật \"Nguồn không xác định\" trong cài đặt hệ thống để cài ứng dụng.</string>
-    <string name="install_allow_this_app">Cho phép VireoLumaTV cài ứng dụng trong cài đặt hệ thống.</string>
+    <string name="install_allow_this_app">Cho phép VireoBrowserTV cài ứng dụng trong cài đặt hệ thống.</string>
     <string name="download_storage_unavailable">Bộ nhớ không khả dụng</string>
     <string name="download_folder_error">Không tạo được thư mục Tải xuống</string>
     <string name="downloads_channel_description">Tiến trình tải xuống</string>
     <string name="update_available_title">Có bản cập nhật</string>
     <string name="update_available_message">Đã có phiên bản %s.</string>
-    <string name="update_none">VireoLumaTV đã là bản mới nhất</string>
+    <string name="update_none">VireoBrowserTV đã là bản mới nhất</string>
     <string name="update_failed">Không kiểm tra hoặc cài đặt được bản cập nhật</string>
     <string name="settings_tab_general">Chung</string>
     <string name="settings_tab_shortcuts">Phím tắt</string>
@@ -144,7 +144,7 @@
     <string name="settings_video_quality">Chất lượng video cao nhất</string>
     <string name="settings_debugging">Gỡ lỗi trang web (sau khi khởi động lại)</string>
     <string name="settings_debugging_warning">Gỡ lỗi cho phép bất kỳ ai có quyền gỡ lỗi trên thiết bị này đọc nội dung trang, cookie và dữ liệu phiên. Chỉ bật trên thiết bị tin cậy và khi đang khắc phục sự cố.</string>
-    <string name="settings_restart_needed">Khởi động lại VireoLumaTV để áp dụng</string>
+    <string name="settings_restart_needed">Khởi động lại VireoBrowserTV để áp dụng</string>
     <string name="settings_clear_cache">Xóa dữ liệu web đã lưu</string>
     <string name="settings_section_browsing">Duyệt web</string>
     <string name="settings_section_protection">Bảo vệ</string>
@@ -175,7 +175,7 @@
         <item>Chặn thông báo và mọi cửa sổ mới</item>
     </string-array>
     <string-array name="settings_home_page_modes">
-        <item>Trang khởi động VireoLumaTV</item>
+        <item>Trang khởi động VireoBrowserTV</item>
         <item>Công cụ tìm kiếm</item>
         <item>Địa chỉ tùy chỉnh</item>
         <item>Trang trống</item>

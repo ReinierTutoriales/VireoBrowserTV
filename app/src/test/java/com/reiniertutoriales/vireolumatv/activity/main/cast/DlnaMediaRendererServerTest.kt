@@ -125,7 +125,7 @@ class DlnaMediaRendererServerTest {
             val desc = http("GET", "$base/dlna/device.xml")
             assertEquals(200, desc.code)
             assertTrue(desc.body.contains("urn:schemas-upnp-org:device:MediaRenderer:1"))
-            assertTrue(desc.body.contains("<friendlyName>VireoLumaTV</friendlyName>"))
+            assertTrue(desc.body.contains("<friendlyName>VireoBrowserTV</friendlyName>"))
 
             val avScpd = http("GET", "$base/dlna/scpd/avtransport.xml")
             assertEquals(200, avScpd.code)
