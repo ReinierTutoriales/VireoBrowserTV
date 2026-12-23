@@ -238,7 +238,7 @@ internal class YouTubeCastController(
             "(()=>{const v=document.querySelector('video');if(!v)return null;" +
                 "const id=new URL(location.href).searchParams.get('v')||'';" +
                 "return JSON.stringify({t:v.currentTime||0,d:v.duration||0,p:v.paused," +
-                "vol:Math.round((v.volume||1)*100),m:!!v.muted,id:id})})()"
+                "vol:Math.round(v.volume*100),m:!!v.muted,id:id})})()"
 
         /**
          * YouTube starts muted or paused when it last could not autoplay with sound: retry the

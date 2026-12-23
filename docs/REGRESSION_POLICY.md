@@ -400,3 +400,8 @@ reales pendiente; no añadir timers, precargas o cambios de límites por intuici
 - Al cerrar una pestaña con su ventana emergente al lado, su WebView se suelta antes de mostrar
   la emergente. Una pestaña que navegó detrás de su emergente muestra su dirección actual.
   Prueba: `BrowserNavigationTest`.
+- El receptor DLNA rechaza un volumen o una posición que no puede leer en vez de aplicar 100 o 0,
+  sigue las redirecciones al cargar fotos y mantiene visibles los controles mientras se usan.
+  Pruebas: `DlnaMediaRendererServerTest`, `DlnaPlayerDialogTest`.
+- El volumen cero de un vídeo enviado desde el teléfono se informa como cero. Prueba:
+  `scripts/test-webview-controls.cjs`.
