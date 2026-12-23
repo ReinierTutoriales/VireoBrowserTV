@@ -37,9 +37,9 @@ import org.robolectric.annotation.Config
 @Config(application = VireoLumaTVApp::class, sdk = [28], qualifiers = "w960dp-h540dp-mdpi")
 class AddressSuggestionsFocusTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>(ComposeUiTestConfig(inputMode = InputMode.Keyboard))
-    private val first = AddressSuggestion("First", "https://first.test", false)
-    private val second = AddressSuggestion("Second", "https://second.test", true)
-    private val third = AddressSuggestion("Third", "https://third.test", false)
+    private val first = AddressSuggestion("First", "https://first.test")
+    private val second = AddressSuggestion("Second", "https://second.test")
+    private val third = AddressSuggestion("Third", "https://third.test")
 
     private fun suggestions(): AddressSuggestionsView {
         lateinit var view: AddressSuggestionsView
@@ -138,7 +138,7 @@ class AddressSuggestionsFocusTest {
     @Config(qualifiers = "w960dp-h540dp-television-mdpi", fontScale = 1.5f)
     @Test fun allSixEnlargedSuggestionsRemainReachableInsideTheRealBrowserOverlay() {
         lateinit var binding: BrowserWindowBinding
-        val items = (1..6).map { AddressSuggestion("History result $it", "https://result$it.test/page", false) }
+        val items = (1..6).map { AddressSuggestion("History result $it", "https://result$it.test/page") }
         val picked = mutableListOf<String>()
         compose.runOnUiThread {
             compose.activity.setTheme(R.style.AppTheme)

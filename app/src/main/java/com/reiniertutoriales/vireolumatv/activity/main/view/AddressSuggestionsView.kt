@@ -133,7 +133,7 @@ class AddressSuggestionsView @JvmOverloads constructor(context: Context, attrs: 
                 TvListRow(
                     title = suggestion.title,
                     supporting = suggestion.url.takeIf { it != suggestion.title },
-                    symbol = if (suggestion.bookmark) TvSymbol.Bookmark else TvSymbol.History,
+                    symbol = TvSymbol.History,
                     onClick = { onPick?.invoke(suggestion) },
                     modifier = Modifier.padding(bottom = 2.dp).testTag("suggestion_${suggestion.url}")
                         .focusRequester(focus[index])
