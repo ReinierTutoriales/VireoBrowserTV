@@ -10,7 +10,6 @@ import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -150,7 +149,7 @@ class HistoryActivity : ComponentActivity() {
         Column(
             Modifier.semantics { testTagsAsResourceId = true }.fillMaxSize()
                 .padding(start = dimensionResource(R.dimen.safe_horizontal), end = dimensionResource(R.dimen.safe_horizontal),
-                    top = dimensionResource(R.dimen.safe_vertical)),
+                    top = dimensionResource(R.dimen.safe_vertical), bottom = dimensionResource(R.dimen.safe_vertical)),
         ) {
             Row(Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
                 list.revision.let {
@@ -171,7 +170,6 @@ class HistoryActivity : ComponentActivity() {
                 LazyColumn(
                     state = state,
                     modifier = Modifier.fillMaxSize().testTag("history_list"),
-                    contentPadding = PaddingValues(bottom = dimensionResource(R.dimen.safe_vertical)),
                 ) {
                     // contentType lets the list reuse a header's composition only for headers, a row's for rows.
                     items(rows, key = { if (it.isDayHeader) "day:${it.time}" else "visit:${it.id}" },

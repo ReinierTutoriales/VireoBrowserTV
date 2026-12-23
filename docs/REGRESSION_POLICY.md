@@ -405,3 +405,13 @@ reales pendiente; no añadir timers, precargas o cambios de límites por intuici
   Pruebas: `DlnaMediaRendererServerTest`, `DlnaPlayerDialogTest`.
 - El volumen cero de un vídeo enviado desde el teléfono se informa como cero. Prueba:
   `scripts/test-webview-controls.cjs`.
+- Una ventana que su página escribe o genera (recibo, impresión, blob) se muestra, y una de pago o
+  acceso dispone de 8 s para cargar; si sigue vacía se cierra. Pruebas: `BrowserNavigationTest`,
+  `scripts/test-webview-controls.cjs`.
+- Los archivos cebo de `adblockanalytics.com` se cargan: no son anuncios y bloquearlos delata al
+  navegador. Prueba: `AdblockDecisionCacheTest`.
+- Un fallo de red o del servidor no cambia la pantalla que conocen los teléfonos vinculados; sus
+  órdenes solo llegan a la pestaña del envío, y una pausa durante la carga se respeta. Pruebas:
+  `LoungeSessionTest`, `YouTubeCastReceiverTest`, `DlnaPlayerDialogTest`.
+- La fila enfocada respeta el margen inferior seguro y borrar un favorito o una descarga deja el foco
+  en el vecino. Pruebas: `SettingsTabsTest`, `FavoritesPanelTest`, `DownloadDeletionTest`.

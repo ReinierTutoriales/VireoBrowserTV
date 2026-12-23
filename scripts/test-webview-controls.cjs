@@ -120,6 +120,14 @@ const media = (overrides = {}) => ({tag: 'video', currentTime: 0, paused: false,
         document: {querySelector: () => ({currentTime: 1, duration: 2, paused: false, volume, muted: false})}}));
     assert.equal(watched(0).vol, 0, 'A cast silenced from the phone must not be reported at full volume');
     assert.equal(watched(0.5).vol, 50);
+    const ownContent = fs.readFileSync('app/src/main/java/com/reiniertutoriales/vireolumatv/webengine/webview/PageScripts.kt', 'utf8')
+        .split('OWN_CONTENT_SCRIPT = """')[1].split('"""')[0];
+    const holds = ({text = '', control = null, frames = []} = {}) => vm.runInNewContext(ownContent, {URL, self: {origin: 'https://site.test'},
+        document: {body: {innerText: text, querySelector: () => control, querySelectorAll: () => frames}}});
+    assert.equal(holds(), false, 'A blank window is a popunder');
+    assert.equal(holds({text: 'Receipt'}), true);
+    assert.equal(holds({frames: [{src: 'https://ads.test/x'}]}), false, 'Only a foreign frame is an ad window');
+    assert.equal(holds({frames: [{src: 'https://site.test/print'}]}), true);
     const oldMouseListener = listeners.mousedown;
     vm.runInContext(source, sandbox); assert.equal(listeners.mousedown, oldMouseListener);
     console.log('WebView controls passed: buffering pause, rejected play, live/DVR/gap seeks, nested links, trusted input and reinjection');

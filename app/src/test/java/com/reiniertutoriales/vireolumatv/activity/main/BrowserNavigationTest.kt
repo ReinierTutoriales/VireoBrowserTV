@@ -1,5 +1,6 @@
 package com.reiniertutoriales.vireolumatv.activity.main
 
+import com.reiniertutoriales.vireolumatv.webengine.webview.PageScripts
 import android.graphics.Bitmap
 import android.os.Handler
 import android.os.Looper
@@ -204,6 +205,42 @@ class BrowserNavigationTest {
         repeat(40) { looper.idleFor(java.time.Duration.ofMillis(16)) }
         assertEquals("The bar of the new load stays", View.VISIBLE, bar.visibility)
         assertEquals(1f, bar.alpha)
+    }
+
+    private fun openBlankPopup(f: Fixture): BrowserTab {
+        f.activity.config.adBlockEnabled = true
+        // Robolectric has no location store to clear.
+        f.activity.config.prefs.edit().putBoolean("legacy_location_grants_cleared:${android.app.Application.getProcessName()}", true).commit()
+        f.activity.adBlocker = AdBlocker(autoLoad = false)
+        UserActivation.onKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER))
+        assertNotNull(TabWindow(f.activity, f.tab).createWindow(dialog = false, userGesture = true))
+        return f.tabs.openTabs.single { it.opener === f.tab }
+    }
+
+    /** Lets the browser look at the blank window, whose page answers whether it has content. */
+    private fun answerOwnContent(popup: BrowserTab, afterMs: Long, content: Boolean) {
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(afterMs))
+        val page = shadowOf(popup.engine.view as android.webkit.WebView)
+        assertEquals(PageScripts.OWN_CONTENT_SCRIPT, page.lastEvaluatedJavascript)
+        page.lastEvaluatedJavascriptCallback.onReceiveValue(content.toString())
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    @Test fun aWindowWrittenByItsOpenerIsShown() = Fixture().use { f ->
+        val popup = openBlankPopup(f)
+        answerOwnContent(popup, 1_200, content = false)
+        assertSame("Still hidden while it is blank", f.tab, f.tabs.currentTab.value)
+        answerOwnContent(popup, 1_800, content = true)
+        assertSame(popup, f.tabs.currentTab.value)
+        assertFalse(popup.closed)
+    }
+
+    @Test fun aWindowThatStaysBlankIsClosed() = Fixture().use { f ->
+        val popup = openBlankPopup(f)
+        for (wait in listOf(1_200L, 1_800L, 5_000L)) answerOwnContent(popup, wait, content = false)
+        assertTrue(popup.closed)
+        assertSame(f.tab, f.tabs.currentTab.value)
+        assertEquals(1, f.tab.blockedPopups)
     }
 
     @Test fun aClaimedPopupGestureWithoutNativeActivationIsRejected() = Fixture().use { f ->

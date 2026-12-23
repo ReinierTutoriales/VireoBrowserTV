@@ -74,12 +74,12 @@ internal class AppMenuPanel(context: Context, entries: List<AppMenuEntry>, priva
 internal fun TvAppMenu(entries: List<AppMenuEntry>, onPick: (AppMenuEntry) -> Unit) {
     val first = remember { FocusRequester() }
     Column(
-        Modifier.semantics { testTagsAsResourceId = true }.fillMaxSize().verticalScroll(rememberScrollState()).padding(
+        Modifier.semantics { testTagsAsResourceId = true }.fillMaxSize().padding(
             start = 24.dp,
             top = dimensionResource(R.dimen.safe_vertical),
             end = dimensionResource(R.dimen.safe_horizontal),
             bottom = dimensionResource(R.dimen.safe_vertical),
-        ),
+        ).verticalScroll(rememberScrollState()),
     ) {
         Text(
             stringResource(R.string.app_name),

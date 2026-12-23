@@ -118,6 +118,22 @@ class YouTubeCastReceiverTest {
     }
 
     @Test
+    fun closingTheCastTabStopsItOnThePhoneAndAllowsCastingItAgain() {
+        connectPhone(music)
+        val cast = """[[6,["setPlaylist",{"listId":"RQ1","videoIds":"a1,b2","videoId":"a1","currentIndex":"0"}]]]"""
+        receiver.onMessages(music, incoming(cast), initial = false)
+        music.sent.clear()
+        receiver.onPlayerClosed()
+        assertEquals(PlayerState.STOPPED, receiver.state.status)
+        assertEquals(emptyMap<String, Any?>(), music.sent.last { it.name == "nowPlaying" }.payload)
+        player.calls.clear()
+        receiver.onMessages(music, incoming("""[[7,["pause"]]]"""), initial = false)
+        assertTrue("Nothing left to pause on the TV", player.calls.isEmpty())
+        receiver.onMessages(music, incoming(cast), initial = false)
+        assertEquals("play a1 m 0.0", player.calls.last())
+    }
+
+    @Test
     fun theTrackThePageMovesToIsReportedToThePhone() {
         connectPhone(music)
         receiver.onMessages(

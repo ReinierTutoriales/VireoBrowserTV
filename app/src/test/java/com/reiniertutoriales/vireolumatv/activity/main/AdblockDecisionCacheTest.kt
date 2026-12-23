@@ -62,7 +62,8 @@ class AdblockDecisionCacheTest {
     @Test fun aNewRequestIsMatchedOnceAndARepeatedOneNotAtAllRedirectIncluded() {
         val model = AdBlocker(autoLoad = false)
         val noop = AdVerdict.redirect("data:application/javascript;base64,KGZ1bmN0aW9uKCl7fSkoKQ==")
-        val blocker = VerdictBlocker(mapOf("cdn.test" to noop, "ads.test" to AdVerdict.BLOCK))
+        val blocker = VerdictBlocker(mapOf("cdn.test" to noop, "ads.test" to AdVerdict.BLOCK,
+            "www.adblockanalytics.com" to AdVerdict.BLOCK))
         val page = Uri.parse("https://page.test")
         try {
             install(model, blocker)
@@ -72,6 +73,8 @@ class AdblockDecisionCacheTest {
             repeat(50) { assertSame(noop, model.verdict(redirected, "script", page)) }
             assertTrue(model.isAd(redirected, "script", page))
             assertEquals("redirects come from the cache too", 1, blocker.matches)
+            // Files a detector names like ads: blocking them is what gives the browser away.
+            assertSame(AdVerdict.ALLOW, model.verdict(Uri.parse("https://www.adblockanalytics.com/google-adsense.js"), "script", page))
             assertSame(AdVerdict.BLOCK, model.verdict(Uri.parse("https://ads.test/b.js"), "script", page))
             assertSame(AdVerdict.ALLOW, model.verdict(Uri.parse("https://page.test/app.js"), "script", page))
             repeat(10) {

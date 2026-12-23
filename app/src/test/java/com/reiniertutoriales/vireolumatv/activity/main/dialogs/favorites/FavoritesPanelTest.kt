@@ -78,6 +78,22 @@ class FavoritesPanelTest {
         compose.onNodeWithTag("favorites_empty").assertIsDisplayed()
     }
 
+    @Test fun deletingAFavoriteLeavesTheRemoteFocusInThePanel() {
+        var items by mutableStateOf((1L..3L).map { bookmark(it, "F$it", "https://f$it.test") })
+        editMode = true
+        compose.setContent {
+            VireoTvTheme {
+                FavoritesContent(items, editMode, false, {}, {}, {}, {}, onDelete = { gone -> items = items - gone })
+            }
+        }
+        for ((deleted, next) in listOf("favorite_delete_2" to "favorite_delete_3",
+            "favorite_delete_3" to "favorite_delete_1", "favorite_delete_1" to "favorites_add")) {
+            compose.onNodeWithTag(deleted).requestFocus().performKeyInput { pressKey(Key.DirectionCenter) }
+            compose.waitForIdle()
+            compose.onNodeWithTag(next).assertIsFocused()
+        }
+    }
+
     @Test fun editModeEditsOnActivationAndDeleteIsOneStepRight() {
         val page = bookmark(1, "Ejemplo", "https://example.test")
         show(listOf(page))
