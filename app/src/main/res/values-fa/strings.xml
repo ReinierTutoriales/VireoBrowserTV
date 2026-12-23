@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="control_more_options">گزینه‌های بیشتر: %1$s</string>
-    <string name="about_source">VireoLumaTV از ReinierTutoriales · کد منبع</string>
+    <string name="about_source">VireoBrowserTV از ReinierTutoriales · کد منبع</string>
     <string name="about_tagline">مرورگر وب ساخته‌شده برای کنترل تلویزیون</string>
     <string name="about_version">نسخهٔ %s</string>
     <string name="about_build">ساخت: %1$s · %2$s</string>
@@ -35,7 +35,7 @@
     <string name="menu_private">حالت ناشناس</string>
     <string name="menu_settings">تنظیمات</string>
     <string name="menu_close_tab">بستن زبانه</string>
-    <string name="menu_quit">خروج از VireoLumaTV</string>
+    <string name="menu_quit">خروج از VireoBrowserTV</string>
     <string name="pointer_move_page">جابه‌جایی صفحه</string>
     <string name="pointer_link_options">گزینه‌های پیوند</string>
     <string name="pointer_zoom_in">بزرگ‌نمایی</string>
@@ -121,13 +121,13 @@
     <string name="download_no_file_manager">هیچ مدیر فایلی نصب نیست</string>
     <string name="download_install">نصب</string>
     <string name="install_allow_unknown_sources">برای نصب برنامه‌ها، «منابع ناشناس» را در تنظیمات سیستم روشن کنید.</string>
-    <string name="install_allow_this_app">در تنظیمات سیستم به VireoLumaTV اجازهٔ نصب برنامه بدهید.</string>
+    <string name="install_allow_this_app">در تنظیمات سیستم به VireoBrowserTV اجازهٔ نصب برنامه بدهید.</string>
     <string name="download_storage_unavailable">حافظه در دسترس نیست</string>
     <string name="download_folder_error">پوشهٔ بارگیری‌ها ساخته نشد</string>
     <string name="downloads_channel_description">پیشرفت بارگیری‌ها</string>
     <string name="update_available_title">به‌روزرسانی در دسترس است</string>
     <string name="update_available_message">نسخهٔ %s در دسترس است.</string>
-    <string name="update_none">VireoLumaTV به‌روز است</string>
+    <string name="update_none">VireoBrowserTV به‌روز است</string>
     <string name="update_failed">بررسی یا نصب به‌روزرسانی ممکن نشد</string>
     <string name="settings_tab_general">عمومی</string>
     <string name="settings_tab_shortcuts">میان‌برها</string>
@@ -146,7 +146,7 @@
     <string name="settings_video_quality">بیشترین کیفیت ویدیو</string>
     <string name="settings_debugging">اشکال‌زدایی صفحه‌های وب (پس از راه‌اندازی دوباره)</string>
     <string name="settings_debugging_warning">اشکال‌زدایی به هر کسی که به این دستگاه دسترسی اشکال‌زدایی دارد اجازه می‌دهد محتوای صفحه، کوکی‌ها و داده‌های نشست را بخواند. فقط روی دستگاه مورد اعتماد و هنگام رفع اشکال روشنش کنید.</string>
-    <string name="settings_restart_needed">برای اعمال، VireoLumaTV را دوباره راه‌اندازی کنید</string>
+    <string name="settings_restart_needed">برای اعمال، VireoBrowserTV را دوباره راه‌اندازی کنید</string>
     <string name="settings_clear_cache">پاک کردن دادهٔ وب ذخیره‌شده</string>
     <string name="settings_section_browsing">مرور</string>
     <string name="settings_section_protection">محافظت</string>
@@ -177,7 +177,7 @@
         <item>مسدود کردن هشدارها و همهٔ پنجره‌های جدید</item>
     </string-array>
     <string-array name="settings_home_page_modes">
-        <item>صفحهٔ آغاز VireoLumaTV</item>
+        <item>صفحهٔ آغاز VireoBrowserTV</item>
         <item>موتور جست‌وجو</item>
         <item>نشانی سفارشی</item>
         <item>صفحهٔ خالی</item>
