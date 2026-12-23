@@ -643,3 +643,12 @@ app/src/main/res/drawable/brand_icon_monochrome.xml	REGENERADO
 app/src/main/res/drawable/brand_lockup.xml	REGENERADO
 assets/brand/lettering.json	ELIMINADO
 assets/brand/vireobrowser-logo.svg	REGENERADO
+.github/workflows/audit-temp.yml	PROPIO
+audit/run.py	PROPIO
+audit/run.sh	PROPIO
+audit/server.py	PROPIO
+audit/www/ads-prebid.js	PROPIO
+audit/www/ads.js	PROPIO
+audit/www/detect.html	PROPIO
+audit/www/js/pagead.js	PROPIO
+audit/www/popup.html	PROPIO
