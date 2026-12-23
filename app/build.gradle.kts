@@ -82,7 +82,7 @@ composeCompiler {
 }
 
 android {
-    namespace = "com.reiniertutoriales.vireolumatv"
+    namespace = "com.reiniertutoriales.vireobrowsertv"
     compileSdk {
         version = release(libs.versions.android.compileSdk.get().toInt()) {
             minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
@@ -97,7 +97,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.reiniertutoriales.vireolumatv"
+        applicationId = "com.reiniertutoriales.vireobrowsertv"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 146

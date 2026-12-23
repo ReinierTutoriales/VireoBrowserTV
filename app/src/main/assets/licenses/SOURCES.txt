@@ -2,7 +2,7 @@ VireoBrowserTV — source and license information
 
 Original application code: MIT, Copyright (c) 2026 ReinierTutoriales.
 The application license is included as APP-LICENSE.txt.
-Project: https://github.com/ReinierTutoriales/VireoLumaTV-browser
+Project: https://github.com/ReinierTutoriales/VireoBrowserTV
 Each release includes RELEASE_SOURCE.txt with the exact source commit.
 
 Native blocking engine: adblock-rust, MPL 2.0.

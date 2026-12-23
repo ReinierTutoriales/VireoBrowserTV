@@ -8,7 +8,7 @@ y `native/adblock-jni/Cargo.lock`. No se conserva una cola de cambios del fork.
 
 - GitHub identifica este repositorio como independiente.
 - La versión publicada y sus APK firmados se consultan en
-  [Releases](https://github.com/ReinierTutoriales/VireoLumaTV-browser/releases).
+  [Releases](https://github.com/ReinierTutoriales/VireoBrowserTV/releases).
   El código de `master` puede incluir correcciones todavía no publicadas.
 - CI comprueba inventario, pruebas, esquemas Room, compilaciones debug/release,
   lint y correspondencia entre los assets del APK y sus fuentes.

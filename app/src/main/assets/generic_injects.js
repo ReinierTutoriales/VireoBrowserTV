@@ -3,13 +3,13 @@
 
     // Blob downloads reach the browser only as main-frame WebMessages (VireoDownload), whose replies
     // arrive asynchronously. Without that channel the frame cannot be identified: links stay WebView's.
-    var replies = page.vireoLumaTVDownloadReplies;
+    var replies = page.vireoBrowserTVDownloadReplies;
     function channel() {
         var target = page.VireoDownload;
         return target && typeof target.postMessage === 'function' ? target : null;
     }
     if (!replies && channel() && typeof channel().addEventListener === 'function') {
-        replies = page.vireoLumaTVDownloadReplies = {};
+        replies = page.vireoBrowserTVDownloadReplies = {};
         channel().addEventListener('message', function (event) {
             var parts = String(event && event.data).split('\n');
             var key = parts[0] + '\n' + parts[1], handler = replies[key];
@@ -90,8 +90,8 @@
         } catch (_) { cancel(); }
     }
 
-    if (!page.vireoLumaTVClicksListener) {
-        page.vireoLumaTVClicksListener = function (event) {
+    if (!page.vireoBrowserTVClicksListener) {
+        page.vireoBrowserTVClicksListener = function (event) {
             if (!event || event.isTrusted !== true) return;
             var anchor = event.target && typeof event.target.closest === 'function'
                 ? event.target.closest('a[href]') : null;
@@ -103,7 +103,7 @@
             event.preventDefault();
             event.stopPropagation();
         };
-        document.addEventListener('click', page.vireoLumaTVClicksListener);
+        document.addEventListener('click', page.vireoBrowserTVClicksListener);
     }
 
     function playing(element) { return !!element && !element.paused && !element.ended; }
@@ -193,25 +193,25 @@
             seek(element, element.currentTime + action);
         }
     }
-    page.vireoLumaTVIsPlaying = playing;
-    page.vireoLumaTVMedia = currentMedia;
-    page.vireoLumaTVSeek = seek;
-    page.vireoLumaTVTogglePlayback = function () { command('toggle'); };
-    page.vireoLumaTVPlay = function () { command('play'); };
-    page.vireoLumaTVPause = function () { command('pause'); };
-    page.vireoLumaTVStopPlayback = function () { command('stop'); };
-    page.vireoLumaTVRewind = function () { command(-10); };
-    page.vireoLumaTVFastForward = function () { command(10); };
+    page.vireoBrowserTVIsPlaying = playing;
+    page.vireoBrowserTVMedia = currentMedia;
+    page.vireoBrowserTVSeek = seek;
+    page.vireoBrowserTVTogglePlayback = function () { command('toggle'); };
+    page.vireoBrowserTVPlay = function () { command('play'); };
+    page.vireoBrowserTVPause = function () { command('pause'); };
+    page.vireoBrowserTVStopPlayback = function () { command('stop'); };
+    page.vireoBrowserTVRewind = function () { command(-10); };
+    page.vireoBrowserTVFastForward = function () { command(10); };
 
-    if (!page.vireoLumaTVTouchStartListener) {
-        page.vireoLumaTVTouchStartListener = function (event) {
+    if (!page.vireoBrowserTVTouchStartListener) {
+        page.vireoBrowserTVTouchStartListener = function (event) {
             if (!event || event.isTrusted !== true) return;
             var position = event.touches && event.touches.length ? event.touches[0] : event;
-            page.VIREOLUMATV_activeElement = event.target;
-            page.VIREOLUMATV_touchStartX = position.clientX;
-            page.VIREOLUMATV_touchStartY = position.clientY;
+            page.VIREOBROWSERTV_activeElement = event.target;
+            page.VIREOBROWSERTV_touchStartX = position.clientX;
+            page.VIREOBROWSERTV_touchStartY = position.clientY;
         };
-        page.addEventListener('touchstart', page.vireoLumaTVTouchStartListener, {passive: true});
-        page.addEventListener('mousedown', page.vireoLumaTVTouchStartListener, {passive: true});
+        page.addEventListener('touchstart', page.vireoBrowserTVTouchStartListener, {passive: true});
+        page.addEventListener('mousedown', page.vireoBrowserTVTouchStartListener, {passive: true});
     }
 })(window);

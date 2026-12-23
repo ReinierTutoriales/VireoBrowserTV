@@ -11,7 +11,7 @@ const CHUNK = 512 * 1024;
     const sandbox = {
         document: {addEventListener(name, listener) { events[name] = listener; }},
         addEventListener() {},
-        VireoLumaTVApp: {pageFilters() { return ''; }},
+        VireoBrowserTVApp: {pageFilters() { return ''; }},
         XMLHttpRequest: class { constructor() { requests.push(this); } },
     };
     sandbox.window = sandbox;
@@ -37,7 +37,7 @@ function modern({size = 3, sendThrows = false, readThrows = false} = {}) {
     const sandbox = {
         document: {addEventListener(name, listener) { events[name] = listener; }},
         addEventListener() {},
-        VireoLumaTVApp: {pageFilters() { return ''; }},
+        VireoBrowserTVApp: {pageFilters() { return ''; }},
         VireoDownload: {
             postMessage(message) { sent.push(message); },
             addEventListener(name, listener) { if (name === 'message') receive = listener; },

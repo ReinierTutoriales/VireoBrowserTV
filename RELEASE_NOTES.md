@@ -219,7 +219,7 @@ El TV puede recibir lo que envíes desde YouTube, YouTube Music o una app DLNA d
 
 ## Compilaciones de prueba
 
-- Los APK de depuración que genera CI se instalan como `com.reiniertutoriales.vireolumatv.test`, junto a la app oficial y sin sustituirla, así que instalarlos ya no borra las sesiones de la versión normal.
+- Los APK de depuración que genera CI se instalan como `com.reiniertutoriales.vireobrowsertv.test`, junto a la app oficial y sin sustituirla, así que instalarlos ya no borra las sesiones de la versión normal.
 
 ## Validación e instalación
 

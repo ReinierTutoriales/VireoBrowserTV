@@ -19,6 +19,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "VireoLumaTV-browser"
+rootProject.name = "VireoBrowserTV"
 include(":app")
 include(":baselineprofile")

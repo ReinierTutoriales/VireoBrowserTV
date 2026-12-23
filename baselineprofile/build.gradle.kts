@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.reiniertutoriales.vireolumatv.baselineprofile"
+    namespace = "com.reiniertutoriales.vireobrowsertv.baselineprofile"
     compileSdk {
         version = release(libs.versions.android.compileSdk.get().toInt()) {
             minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
@@ -29,11 +29,11 @@ android {
         // Each flavor tells the generator which installed package to profile (foss adds ".foss").
         create("generic") {
             dimension = "distribution"
-            testInstrumentationRunnerArguments["targetAppId"] = "com.reiniertutoriales.vireolumatv"
+            testInstrumentationRunnerArguments["targetAppId"] = "com.reiniertutoriales.vireobrowsertv"
         }
         create("foss") {
             dimension = "distribution"
-            testInstrumentationRunnerArguments["targetAppId"] = "com.reiniertutoriales.vireolumatv.foss"
+            testInstrumentationRunnerArguments["targetAppId"] = "com.reiniertutoriales.vireobrowsertv.foss"
         }
     }
 

@@ -9,8 +9,8 @@
     'use strict';
     // Capture the browser's bridge and remove it from the page's global scope, so page scripts can
     // neither detect the browser by it nor query the filter engine. Retries reuse the capture.
-    bridge = bridge || window.VireoLumaTVApp;
-    try { delete window.VireoLumaTVApp; } catch (_) {}
+    bridge = bridge || window.VireoBrowserTVApp;
+    try { delete window.VireoBrowserTVApp; } catch (_) {}
     if (window.__vireoPageFilters || window.__vireoPageFiltersWaiting) return;
     // Browser markers are not enumerable, so detectors that list window keys do not see them.
     function mark(name, value) {

@@ -7,7 +7,7 @@ drawn here as round strokes, so there is no font to license or ship and regenera
 Python.
 
 Outputs:
-  assets/brand/vireoluma-logo.svg         logo card, 1280 x 480
+  assets/brand/vireobrowser-logo.svg         logo card, 1280 x 480
   app/src/main/res/drawable/brand_*.xml   About card, home favicon and icon layers
   app/src/main/res/mipmap-anydpi*/        TV banner and launcher icons
   app/src/main/res/values/brand.xml       brand colours of the interface
@@ -299,7 +299,7 @@ def outputs():
     colors = (("background", BLACK), ("foreground", "#80DEEA"), ("on_primary", "#00363A"),
               ("container", "#004F55"), ("on_container", "#B2EBF2"))
     return {
-        "assets/brand/vireoluma-logo.svg": svg(1280, 480, logo(), "VireoBrowserTV"),
+        "assets/brand/vireobrowser-logo.svg": svg(1280, 480, logo(), "VireoBrowserTV"),
         res + "drawable/brand_lockup.xml": vector(1280, 480, logo(), dp=(480, 180)),
         res + "drawable/brand_symbol.xml": vector(26, 26, emblem(13, 13, 12.9, small=True)),
         res + "drawable/brand_logo.xml": icon_legacy(),

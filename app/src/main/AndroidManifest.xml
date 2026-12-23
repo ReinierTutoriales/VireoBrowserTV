@@ -64,7 +64,7 @@
     <!-- Private browsing data, cookies and sessions must not enter Android cloud/device backups. -->
     <!-- Network security config: plain http:// sites must open. Legacy storage: public Downloads on Android 10. -->
     <application
-        android:name=".VireoLumaTVApp"
+        android:name=".VireoBrowserTVApp"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/full_backup_content"
