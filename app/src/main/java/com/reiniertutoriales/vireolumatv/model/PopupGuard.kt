@@ -17,6 +17,7 @@ class PopupGuard(
     @Volatile var active = true
         private set
 
+    val isPending: Boolean get() = state.get() == PENDING
     val isBlocked: Boolean get() = state.get() == BLOCKED
 
     /** @return true if this main-frame navigation must be cancelled. */
@@ -41,8 +42,8 @@ class PopupGuard(
     }
 
     /**
-     * The caller's timeout: a window that never navigated (about:blank written by script, or a
-     * destination still undecided) is a popunder pattern, so it is closed rather than shown.
+     * The caller's timeout: a window that neither navigated nor holds content of its own is a
+     * popunder pattern, so it is closed rather than shown.
      */
     fun expire() {
         if (state.compareAndSet(PENDING, BLOCKED)) {

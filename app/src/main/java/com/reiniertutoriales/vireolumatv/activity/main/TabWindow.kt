@@ -9,6 +9,7 @@ import android.util.Log
 import android.view.View
 import android.view.WindowManager
 import android.webkit.MimeTypeMap
+import android.webkit.WebView
 import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -28,6 +29,7 @@ import com.reiniertutoriales.vireolumatv.utils.toast
 import com.reiniertutoriales.vireolumatv.webengine.PageEngine
 import com.reiniertutoriales.vireolumatv.webengine.PagePoint
 import com.reiniertutoriales.vireolumatv.webengine.PageWindow
+import com.reiniertutoriales.vireolumatv.webengine.webview.PageScripts
 import com.reiniertutoriales.vireolumatv.webengine.webview.UserActivation
 import com.reiniertutoriales.vireolumatv.widgets.cursor.PointerController
 import kotlinx.coroutines.Job
@@ -266,12 +268,31 @@ internal class TabWindow(private val browser: MainActivity, private val tab: Bro
                 onBlocked = { ui.post { browser.onPopupAdBlocked(popup, opener) } },
                 onAllowed = { ui.post(show) },
             )
-            ui.postDelayed({ popup.popupGuard?.expire() }, POPUP_DECISION_TIMEOUT_MS)
+            decidePopup(popup, view as WebView, POPUP_CHECKS_MS)
         } else {
             // Let Chromium finish handing the window over before the opener's WebView may go.
             vb.pageContainer.post(show)
         }
         return view
+    }
+
+    /**
+     * A hidden pop-up that has not navigated is looked at after each of [waits]: shown once it holds
+     * content of its own, closed if it is still blank at the end. Sign-in and payment pages open it
+     * blank on the click and fill it when their server answers.
+     */
+    private fun decidePopup(popup: BrowserTab, view: WebView, waits: List<Long>) {
+        val guard = popup.popupGuard ?: return
+        ui.postDelayed({
+            if (popup.closed || !guard.isPending) return@postDelayed
+            view.evaluateJavascript(PageScripts.OWN_CONTENT_SCRIPT) { shown ->
+                when {
+                    shown == "true" -> guard.allow()
+                    waits.size > 1 -> decidePopup(popup, view, waits.drop(1))
+                    else -> guard.expire()
+                }
+            }
+        }, waits.first())
     }
 
     override fun closeWindow(view: Any) {
@@ -374,7 +395,7 @@ internal class TabWindow(private val browser: MainActivity, private val tab: Bro
     private companion object {
         const val TAG = "TabWindow"
         const val PREVIEW_DELAY_MS = 1500L
-        // A pop-up that has requested no page by then (about:blank and document.write) is closed.
-        const val POPUP_DECISION_TIMEOUT_MS = 1200L
+        /** Waits before each look at a pop-up that has requested no page: 8 s in total. */
+        val POPUP_CHECKS_MS = listOf(1_200L, 1_800L, 5_000L)
     }
 }
