@@ -200,7 +200,7 @@ ADS=['https://www.popads.net/x','https://onclickads.net/x','https://popcash.net/
 CASES=[('anuncio directo '+u.split('/')[2],'open',u) for u in ADS]+[('anuncio tras about:blank','delayed',ADS[0]),('anuncio por enlace _blank','blank_link',ADS[1]),
  ('anuncio tras redireccion','redirect',ADS[2]),('anuncio sin pulsar','auto',ADS[0]),('pagina original cambiada a anuncio','tabunder',ADS[0]),('pagina original cambiada a anuncio 2','tabunder',ADS[1]),('pagina original cambiada a anuncio 3','tabunder',ADS[2]),('pagina original a sitio normal','tabunder','https://example.com/'),('doble ventana','double',ADS[1]),
  ('legitima directa','open','https://example.com/'),('legitima _blank','blank_link','https://example.com/'),('legitima tras about:blank','delayed','https://example.com/'),
- ('legitima escrita con document.write','write','x'),('legitima sin pulsar','auto','https://example.com/')]
+ ('legitima escrita con document.write','write','x'),('legitima que tarda 5 s','slow','https://example.com/'),('anuncio que tarda 5 s','slow',ADS[0]),('ventana vacia','blank','x'),('anuncio dentro de un marco','adframe',ADS[0]),('legitima sin pulsar','auto','https://example.com/')]
 def targets(): return [x['url'] for x in json.load(urllib.request.urlopen('http://127.0.0.1:9222/json',timeout=20)) if x['type']=='page']
 def ev(c,x): return (c.send('Runtime.evaluate',expression=x,returnByValue=True).get('result') or {}).get('value')
 def blocked_lines(): return [l.split(': ',1)[-1][:120] for l in sh('logcat','-d').splitlines() if re.search(r'Blocked (a|tab)',l)]
@@ -214,7 +214,7 @@ def click(c,expr,n=4):
 def popup(name,kind,u,on):
     from urllib.parse import quote
     sh('am','force-stop',PKG); sh('logcat','-c'); start(f'{L}/popup.html?c={kind}&u={quote(u,safe="")}'); time.sleep(6)
-    c=Cdp(); n=0 if kind=='auto' else click(c,'window.clicked>0'); time.sleep(5)
+    c=Cdp(); n=0 if kind=='auto' else click(c,'window.clicked>0'); time.sleep(11 if kind in ('slow','blank','adframe') else 5)
     try: ret=ev(c,'window.ret')
     except Exception: ret='cerrada'
     log('POPUP',dict(case=name,on=on,presses=n,ret=ret,targets=[t[:90] for t in targets()],log=blocked_lines()))

@@ -6,6 +6,9 @@ const go=()=>{let w;
  if(c==='open')w=window.open(u);
  if(c==='delayed'){w=window.open('about:blank');setTimeout(()=>{try{w.location=u}catch(e){}},300)}
  if(c==='write'){w=window.open('');try{w.document.write('<h1>ventana legitima escrita</h1>')}catch(e){}}
+ if(c==='slow'){w=window.open('');setTimeout(()=>{try{w.location=u}catch(e){}},5000)}
+ if(c==='blank')w=window.open('');
+ if(c==='adframe'){w=window.open('');try{w.document.write('<iframe src="'+u+'" style="width:100%;height:100%"></iframe>')}catch(e){}}
  if(c==='tabunder'){w=window.open(location.href.replace('tabunder','none'));setTimeout(()=>location.href=u,200)}
  if(c==='double'){w=window.open('https://example.com/');window.open(u)}
  if(c==='redirect')w=window.open('/r?u='+encodeURIComponent(u));
