@@ -48,7 +48,8 @@ internal class LoungeSession(
     private val sendDispatcher = Dispatchers.IO.limitedParallelism(1)
     private var job: Job? = null
     private var ofs = 0
-    private var tokenRefreshAtMs = 0L
+    /** Also reset by the sender thread to force a new session. */
+    @Volatile private var tokenRefreshAtMs = 0L
     @Volatile private var closed = false
     @Volatile private var pollConnection: HttpURLConnection? = null
 

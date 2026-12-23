@@ -114,6 +114,12 @@ const media = (overrides = {}) => ({tag: 'video', currentTime: 0, paused: false,
     assert.equal(vm.runInContext(script, sandbox), null);
     assert.deepEqual(Object.keys(sandbox).filter(name => /vireo/i.test(name)), [],
         'Page scripts listing window keys must not find the browser');
+    const cast = fs.readFileSync('app/src/main/java/com/reiniertutoriales/vireolumatv/activity/main/cast/YouTubeCastController.kt', 'utf8');
+    const observe = [...cast.split('OBSERVE_SCRIPT =')[1].split('/**')[0].matchAll(/"(.*)"/g)].map(m => m[1]).join('');
+    const watched = volume => JSON.parse(vm.runInNewContext(observe, {URL, location: {href: 'https://www.youtube.com/watch?v=a'},
+        document: {querySelector: () => ({currentTime: 1, duration: 2, paused: false, volume, muted: false})}}));
+    assert.equal(watched(0).vol, 0, 'A cast silenced from the phone must not be reported at full volume');
+    assert.equal(watched(0.5).vol, 50);
     const oldMouseListener = listeners.mousedown;
     vm.runInContext(source, sandbox); assert.equal(listeners.mousedown, oldMouseListener);
     console.log('WebView controls passed: buffering pause, rejected play, live/DVR/gap seeks, nested links, trusted input and reinjection');
