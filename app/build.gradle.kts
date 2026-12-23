@@ -100,8 +100,8 @@ android {
         applicationId = "com.reiniertutoriales.vireobrowsertv"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 146
-        versionName = "3.1.12"
+        versionCode = 147
+        versionName = "3.1.13"
     }
 
     // Release keys come from the environment (CI secrets); without them the release is unsigned,
