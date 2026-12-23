@@ -6,7 +6,7 @@ description: Use for Android TV browser performance, security, WebView capabilit
 # Evidence-driven WebView optimization
 
 ## Mission
-Improve VireoLumaTV's real-world browsing speed, resilience, privacy, security and D-pad experience without sacrificing low-memory devices or existing behavior. Innovation means a verified user benefit, not maximum API adoption.
+Improve VireoBrowserTV's real-world browsing speed, resilience, privacy, security and D-pad experience without sacrificing low-memory devices or existing behavior. Innovation means a verified user benefit, not maximum API adoption.
 
 ## Read first
 1. `AGENTS.md`, `docs/REGRESSION_POLICY.md`, affected source/tests, and the relevant `agent-governance`, `precise-coding` and `testing-discipline` skills.

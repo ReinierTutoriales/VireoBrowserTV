@@ -114,7 +114,7 @@ ocupa la pantalla detrás de los controles, sin recortar. Cambios de título o U
 en otra pestaña no cambian la selección del mando. Las acciones y el orden de foco
 (N01–N06) conservan las correcciones posteriores de controles deshabilitados y cierre de pestañas. Pendiente de validación en Android TV.
 
-**Identidad de VireoBrowserTV (2026-12-23):** el nombre visible de la aplicación es **VireoBrowserTV** y sustituye a VireoLumaTV (2026-11-11). El `applicationId`, la firma, el repositorio, la dirección de actualización y los archivos `VireoLumaTV-<versión>-<abi>.apk` no cambian: las versiones instaladas buscan esos nombres exactos. El logotipo aprobado el 2026-12-23 (anillo con la V plegada y el play, que hace de inicial, las letras ireoBrowser y debajo TV en cuatro colores, dibujadas con trazo redondo) se genera con `scripts/generate-brand-assets.py`. El banner de TV es un vector opaco de 160 × 90 dp con fondo negro hasta los bordes para que el lanzador aplique una sola máscara; Acerca de conserva las esquinas transparentes. El icono adaptativo y el favicon usan el anillo con la V. El escudo conserva verde/rojo y las superficies AMOLED siguen negras.
+**Identidad de VireoBrowserTV (2026-12-23):** el nombre visible de la aplicación es **VireoBrowserTV** y sustituye a VireoLumaTV (2026-11-11). Por decisión del propietario, el `applicationId` (`com.reiniertutoriales.vireobrowsertv`), el repositorio, la dirección de actualización, las clases y los archivos `VireoBrowserTV-<versión>-<abi>.apk` usan también ese nombre; las claves de firma no cambian. Para Android es una aplicación nueva: una instalación de VireoLumaTV no se actualiza a esta y sus datos se quedan en la antigua. La prueba de arranque comprueba que la base de datos de la 2.0.16 se sigue migrando. El logotipo aprobado el 2026-12-23 (anillo con la V plegada y el play, que hace de inicial, las letras ireoBrowser y debajo TV en cuatro colores, dibujadas con trazo redondo) se genera con `scripts/generate-brand-assets.py`. El banner de TV es un vector opaco de 160 × 90 dp con fondo negro hasta los bordes para que el lanzador aplique una sola máscara; Acerca de conserva las esquinas transparentes. El icono adaptativo y el favicon usan el anillo con la V. El escudo conserva verde/rojo y las superficies AMOLED siguen negras.
 
 **Interfaz en Compose (2026-11-08, plan integral del propietario):** Ajustes, Inicio, Favoritos, Historial,
 Descargas, diálogos, sugerencias, menú del puntero, aviso y atajo de tecla se dibujan con Compose y TV
@@ -388,3 +388,30 @@ Guías oficiales: https://developer.android.com/topic/architecture/data-layer/of
 (local antes de red) y https://developer.android.com/topic/performance/threads
 (trabajo costoso fuera de Main). Medición física de arranque, app/renderer y sitios
 reales pendiente; no añadir timers, precargas o cambios de límites por intuición.
+
+## Segunda auditoría de código (2026-12-23)
+
+- Una página que asigna `document.adoptedStyleSheets` conserva la hoja que oculta anuncios
+  (`page_filters.js`). Prueba: `scripts/test-page-filters.cjs`.
+- Los scripts del navegador no dejan nombres enumerables en `window`, y las funciones que
+  sustituyen siguen mostrándose como nativas. Pruebas: `scripts/test-*.cjs`.
+- Una descarga guardada como activa sin tarea que la ejecute se lista como fallida y puede
+  eliminarse; una que aún conecta ofrece Cancelar. Prueba: `DownloadStateTest`.
+- Al cerrar una pestaña con su ventana emergente al lado, su WebView se suelta antes de mostrar
+  la emergente. Una pestaña que navegó detrás de su emergente muestra su dirección actual.
+  Prueba: `BrowserNavigationTest`.
+- El receptor DLNA rechaza un volumen o una posición que no puede leer en vez de aplicar 100 o 0,
+  sigue las redirecciones al cargar fotos y mantiene visibles los controles mientras se usan.
+  Pruebas: `DlnaMediaRendererServerTest`, `DlnaPlayerDialogTest`.
+- El volumen cero de un vídeo enviado desde el teléfono se informa como cero. Prueba:
+  `scripts/test-webview-controls.cjs`.
+- Una ventana que su página escribe o genera (recibo, impresión, blob) se muestra, y una de pago o
+  acceso dispone de 8 s para cargar; si sigue vacía se cierra. Pruebas: `BrowserNavigationTest`,
+  `scripts/test-webview-controls.cjs`.
+- Los archivos cebo de `adblockanalytics.com` se cargan: no son anuncios y bloquearlos delata al
+  navegador. Prueba: `AdblockDecisionCacheTest`.
+- Un fallo de red o del servidor no cambia la pantalla que conocen los teléfonos vinculados; sus
+  órdenes solo llegan a la pestaña del envío, y una pausa durante la carga se respeta. Pruebas:
+  `LoungeSessionTest`, `YouTubeCastReceiverTest`, `DlnaPlayerDialogTest`.
+- La fila enfocada respeta el margen inferior seguro y borrar un favorito o una descarga deja el foco
+  en el vecino. Pruebas: `SettingsTabsTest`, `FavoritesPanelTest`, `DownloadDeletionTest`.

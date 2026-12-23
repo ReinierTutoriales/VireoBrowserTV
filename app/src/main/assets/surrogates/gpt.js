@@ -1,4 +1,4 @@
-// VireoLumaTV surrogate for a blocked Google Publisher Tag: every API call is an inert chain and
+// VireoBrowserTV surrogate for a blocked Google Publisher Tag: every API call is an inert chain and
 // queued googletag.cmd callbacks still run, so page initialisation is not left waiting.
 (function () {
     'use strict';

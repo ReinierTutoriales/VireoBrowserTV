@@ -82,7 +82,7 @@ composeCompiler {
 }
 
 android {
-    namespace = "com.reiniertutoriales.vireolumatv"
+    namespace = "com.reiniertutoriales.vireobrowsertv"
     compileSdk {
         version = release(libs.versions.android.compileSdk.get().toInt()) {
             minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
@@ -97,7 +97,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.reiniertutoriales.vireolumatv"
+        applicationId = "com.reiniertutoriales.vireobrowsertv"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 146
@@ -180,6 +180,11 @@ android {
     }
 
     testOptions.unitTests.isIncludeAndroidResources = true
+    // Robolectric downloads each Android version itself, outside the repositories of settings.gradle.kts.
+    testOptions.unitTests.all {
+        it.systemProperty("robolectric.dependency.repo.id", "google-maven-central")
+        it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
+    }
 }
 
 // The profile is generated on demand (Baseline profile workflow) into src/main/generated and

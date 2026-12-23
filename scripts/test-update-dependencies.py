@@ -141,7 +141,7 @@ class UpdateDependenciesTest(unittest.TestCase):
             gradle = root / "app/build.gradle.kts"
             gradle.write_text('    defaultConfig {\n        versionCode = 137\n        versionName = "3.1.3"\n    }\n')
             notes = root / "RELEASE_NOTES.md"
-            notes.write_text("# VireoLumaTV 3.1.2\n\nAnterior.\n")
+            notes.write_text("# VireoBrowserTV 3.1.2\n\nAnterior.\n")
             summary = root / "summary.txt"
             summary.write_text("agp: 9.5.3 -> 9.6.0\nRust: 1.100.1 -> 1.101.0\n")
             cwd = os.getcwd()
@@ -155,7 +155,7 @@ class UpdateDependenciesTest(unittest.TestCase):
                 updated_notes = notes.read_text()
                 self.assertTrue(updated_notes.startswith("# VireoBrowserTV 3.1.4\n"))
                 self.assertIn("- agp: 9.5.3 -> 9.6.0", updated_notes)
-                self.assertIn("# VireoLumaTV 3.1.2", updated_notes)
+                self.assertIn("# VireoBrowserTV 3.1.2", updated_notes)
             finally:
                 os.chdir(cwd)
 

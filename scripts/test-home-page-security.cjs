@@ -6,7 +6,7 @@ assert.equal((warning.match(/<button\b/gi) ?? []).length, 1, 'TLS warning must o
 const vm = require('node:vm');
 const back = warning.match(/id="back" autofocus data-home="\{\{homeUrl\}\}" onclick="([^"]+)"/);
 assert.ok(back, 'TLS warning Back needs an internal fallback');
-const config = fs.readFileSync('app/src/main/java/com/reiniertutoriales/vireolumatv/Config.kt', 'utf8');
+const config = fs.readFileSync('app/src/main/java/com/reiniertutoriales/vireobrowsertv/Config.kt', 'utf8');
 const home = config.match(/const val HOME_PAGE_URL = "([^"]+)"/)[1];
 for (const [length, expected] of [[1, [home]], [2, ['back']]]) {
     const destinations = [];
@@ -17,7 +17,7 @@ for (const [length, expected] of [[1, [home]], [2, ['back']]]) {
     assert.deepEqual(destinations, expected);
 }
 assert.doesNotMatch(warning, /VireoCertificate|trustCertificateOnce|id="proceed"/i);
-const webviewRoot = 'app/src/main/java/com/reiniertutoriales/vireolumatv/webengine/webview/';
+const webviewRoot = 'app/src/main/java/com/reiniertutoriales/vireobrowsertv/webengine/webview/';
 const client = fs.readFileSync(webviewRoot + 'BrowserWebViewClient.kt', 'utf8');
 assert.match(client, /override fun onReceivedSslError[^\n]*\{\s*handler\.cancel\(\)/,
     'Certificate errors must cancel before updating UI or state');

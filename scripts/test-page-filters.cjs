@@ -39,7 +39,7 @@ function page(filters, host = 'stream.example', setup = '') {
         window.fetch = function () { return Promise.resolve('network'); };
         class Response { constructor(body, init) { this.body = body; this.status = init.status; } json() { return Promise.resolve(JSON.parse(this.body || 'null')); } }
         window.eval = function (code) { return 'evaluated'; };
-        VireoLumaTVApp = { pageFilters(url) { assert.equal(url, location.href); return ${JSON.stringify(JSON.stringify(filters))}; } };
+        VireoBrowserTVApp = { pageFilters(url) { assert.equal(url, location.href); return ${JSON.stringify(JSON.stringify(filters))}; } };
         ${setup}
     `, context);
     vm.runInContext(source, context);
@@ -50,7 +50,7 @@ function page(filters, host = 'stream.example', setup = '') {
     // A cold engine must not permanently mark a frame as filtered before rules arrive.
     let delayed = page({}, 'stream.example', `
         var filterReads = 0;
-        VireoLumaTVApp.pageFilters = function () {
+        VireoBrowserTVApp.pageFilters = function () {
             filterReads++;
             return JSON.stringify(filterReads === 1 ? { pending: true } : { hide: ['.late-ad'], script: '' });
         };
@@ -60,17 +60,17 @@ function page(filters, host = 'stream.example', setup = '') {
     delayed.flush();
     vm.runInContext(`
         assert.equal(filterReads, 2);
-        assert.equal('VireoLumaTVApp' in window, false);
+        assert.equal('VireoBrowserTVApp' in window, false);
         assert.equal(window.__vireoPageFilters, true);
         assert.match(document.adoptedStyleSheets[0].css, /late-ad/);
     `, delayed);
     let waiting = page({}, 'stream.example', `
         var filterReads = 0;
-        VireoLumaTVApp.pageFilters = function () { filterReads++; return '{"pending":true}'; };
+        VireoBrowserTVApp.pageFilters = function () { filterReads++; return '{"pending":true}'; };
     `);
     waiting.flush();
     vm.runInContext(`assert.equal(filterReads, 13); assert.equal(window.__vireoPageFilters, undefined);`, waiting);
-    let empty = page({}, 'stream.example', `var filterReads = 0; VireoLumaTVApp.pageFilters = function () { filterReads++; return '{}'; };`);
+    let empty = page({}, 'stream.example', `var filterReads = 0; VireoBrowserTVApp.pageFilters = function () { filterReads++; return '{}'; };`);
     empty.flush();
     vm.runInContext(`assert.equal(filterReads, 1);`, empty);
 
@@ -107,7 +107,7 @@ function page(filters, host = 'stream.example', setup = '') {
     // Media playback is reported once per frame, so popups cannot replace a playing player.
     c = page({ script: '' }, 'stream.example', `
         var played = 0, playingListener = null;
-        VireoLumaTVApp.mediaStarted = function () { played++; };
+        VireoBrowserTVApp.mediaStarted = function () { played++; };
         document.addEventListener = function (type, fn) { if (type === 'DOMContentLoaded') window.__ready = fn; if (type === 'playing') playingListener = fn; };
         document.removeEventListener = function (type, fn) { if (type === 'playing' && fn === playingListener) playingListener = null; };
     `);
@@ -276,7 +276,7 @@ function page(filters, host = 'stream.example', setup = '') {
             querySelectorAll() { leafScans++; return []; }};
         document.documentElement = root;
         document.readyState = 'complete';
-        VireoLumaTVApp.hiddenSelectors = function (url, classes, ids) { lookups.push({classes, ids}); return '[]'; };
+        VireoBrowserTVApp.hiddenSelectors = function (url, classes, ids) { lookups.push({classes, ids}); return '[]'; };
     `);
     batched.flush();
     vm.runInContext(`
@@ -306,7 +306,7 @@ function page(filters, host = 'stream.example', setup = '') {
             get classList() { reads++; return this.classes; }};
         document.documentElement = root;
         document.readyState = 'complete';
-        VireoLumaTVApp.hiddenSelectors = function (url, classes, ids) {
+        VireoBrowserTVApp.hiddenSelectors = function (url, classes, ids) {
             lookups.push([classes, ids]); return '[]';
         };
         function reportAttributes() {
@@ -337,7 +337,7 @@ function page(filters, host = 'stream.example', setup = '') {
             var done = false;
             return {nextNode() { if (done) return null; done = true; return node; }};
         };
-        VireoLumaTVApp.hiddenSelectors = function (url, classes) { names.push(...classes.split(' ').filter(Boolean)); return '[]'; };
+        VireoBrowserTVApp.hiddenSelectors = function (url, classes) { names.push(...classes.split(' ').filter(Boolean)); return '[]'; };
     `);
     churn.flush();
     vm.runInContext(`
@@ -373,7 +373,7 @@ function page(filters, host = 'stream.example', setup = '') {
             var index = 0;
             return {nextNode() { visited++; return children[index++]; }};
         };
-        VireoLumaTVApp.hiddenSelectors = function (url, classes) { names.push(...classes.split(' ')); return '[]'; };
+        VireoBrowserTVApp.hiddenSelectors = function (url, classes) { names.push(...classes.split(' ')); return '[]'; };
     `);
     vm.runInContext(`assert.ok(visited <= 256); assert.ok(names.length < 1000);`, sliced);
     sliced.flush();
@@ -413,7 +413,7 @@ function page(filters, host = 'stream.example', setup = '') {
             children.splice(index, 1); current.parentElement = null;
             observers[0].fn([{type: 'childList', addedNodes: [], removedNodes: [current]}]);
         }
-        VireoLumaTVApp.hiddenSelectors = function (url, classes) { names.push(...classes.split(' ')); return '[]'; };
+        VireoBrowserTVApp.hiddenSelectors = function (url, classes) { names.push(...classes.split(' ')); return '[]'; };
     `);
     vm.runInContext(`assert.ok(names.length < 1000); removeCurrent();`, removal);
     removal.flush();
@@ -665,6 +665,28 @@ function page(filters, host = 'stream.example', setup = '') {
         document.execCommand('copy');
         assert.deepEqual(copiedCommands, ['copy', 'copy', 'copy', 'bold']);
     `, controlClipboard);
+
+    // A page that assigns its own sheets keeps the hiding sheet; its value is otherwise untouched.
+    let sheets = page({ hide: ['.ad'], script: call('remove-cookie', 'tracker') }, 'stream.example', `
+        Document = class { get adoptedStyleSheets() { return this.sheets || []; } set adoptedStyleSheets(v) { this.sheets = Array.from(v); } };
+        delete document.adoptedStyleSheets;
+        Object.setPrototypeOf(document, Document.prototype);
+        var nativeSetter = Function.prototype.toString.call(Object.getOwnPropertyDescriptor(Document.prototype, 'adoptedStyleSheets').set);
+        cookieJar = ['100%=x', 'tracker=1'];
+        location.pathname = '/watch';
+    `);
+    vm.runInContext(`
+        var hiding = document.adoptedStyleSheets[0], theirs = new CSSStyleSheet(), shadow = new Document();
+        assert.match(hiding.css, /\\.ad/);
+        document.adoptedStyleSheets = [theirs];
+        assert.deepEqual(document.adoptedStyleSheets, [theirs, hiding]);
+        document.adoptedStyleSheets = document.adoptedStyleSheets.concat([]);
+        assert.equal(document.adoptedStyleSheets.length, 2, 'The hiding sheet is not repeated');
+        shadow.adoptedStyleSheets = [theirs];
+        assert.deepEqual(shadow.adoptedStyleSheets, [theirs], 'Other documents are left alone');
+        assert.equal(Function.prototype.toString.call(Object.getOwnPropertyDescriptor(Document.prototype, 'adoptedStyleSheets').set), nativeSetter);
+        assert.ok(cookieJar.includes('tracker=') , 'A cookie named with a stray % does not stop the others');
+    `, sheets);
 
     // Single injection per frame.
     vm.runInContext(source, c);

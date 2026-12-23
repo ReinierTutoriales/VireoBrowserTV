@@ -24,7 +24,7 @@ Regression coverage: recycled selection; reorder identity and unsaved IDs; cache
 
 CI runs the full generic unit test suite, homepage security checks, a debug APK and a minified release APK. Consult the linked pull request and exact-head Actions run for results.
 
-Required device checks before claiming a measured performance gain: 720p/1080p/4K display, D-pad selection/reordering/closing, favorites scrolling, rapid preview changes, home launcher/banner on the device launcher, background/restore, slow network and low-memory pressure. Record `adb shell dumpsys meminfo com.reiniertutoriales.vireolumatv` for the same pages before/after. No device RAM or frame-time measurements were available in this environment; this audit does not certify zero defects.
+Required device checks before claiming a measured performance gain: 720p/1080p/4K display, D-pad selection/reordering/closing, favorites scrolling, rapid preview changes, home launcher/banner on the device launcher, background/restore, slow network and low-memory pressure. Record `adb shell dumpsys meminfo com.reiniertutoriales.vireobrowsertv` for the same pages before/after. No device RAM or frame-time measurements were available in this environment; this audit does not certify zero defects.
 
 ## Primary documentation
 

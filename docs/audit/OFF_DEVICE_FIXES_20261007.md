@@ -7,7 +7,7 @@ listas de anuncios, dependencias, Room v19, versión o firma.
 ## Evidencia previa: pruebas que detectan los fallos
 
 Commit `77a013d` añadió pruebas sin cambiar el código funcional. La
-[CI 37615956279](https://github.com/ReinierTutoriales/VireoLumaTV-browser/actions/runs/37615956279)
+[CI 37615956279](https://github.com/ReinierTutoriales/VireoBrowserTV/actions/runs/37615956279)
 ejecutó 112 pruebas Android: cinco fallaron y una quedó omitida.
 Los cinco fallos corresponden a las nuevas regresiones:
 
@@ -57,7 +57,7 @@ Restauración: [WebView.restoreState](https://developer.android.com/reference/an
 ## Validación posterior y límite de alcance
 
 El estado posterior se comprueba en los checks del
-[PR #76](https://github.com/ReinierTutoriales/VireoLumaTV-browser/pull/76)
+[PR #76](https://github.com/ReinierTutoriales/VireoBrowserTV/pull/76)
 para el SHA exacto que contiene los dos arreglos. Exigir las suites completas,
 APK debug, comparación del esquema Room y release minificado antes de integrar.
 La CI roja anterior es evidencia deliberada del fallo, no el estado final.

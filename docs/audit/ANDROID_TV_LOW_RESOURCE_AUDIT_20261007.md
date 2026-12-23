@@ -15,7 +15,7 @@ foco real del mando ni limpieza privada después de muerte abrupta del proceso.
 Una auditoría estática tampoco garantiza encontrar todos los fallos posibles.
 
 La CI del código exacto terminó correctamente:
-[run 37605080801](https://github.com/ReinierTutoriales/VireoLumaTV-browser/actions/runs/37605080801).
+[run 37605080801](https://github.com/ReinierTutoriales/VireoBrowserTV/actions/runs/37605080801).
 Incluye pruebas Android/Javascript, APK debug, comparación del esquema Room v19
 y compilación release con R8. Eso demuestra compilación y las regresiones
 cubiertas, no certificación física Android TV.
@@ -62,7 +62,7 @@ la prueba indicada.
 | R02 | Alta en poca RAM | La única WebView viva no limita todos los estados: `WebTabState.savedState` sigue referenciado tras persistirlo; trimMemory lo conserva; no hay presupuesto agregado de pestañas/Bundle. `restoreWebView()` lee todo el fichero con readBytes desde la ruta síncrona de cambio de pestaña. Tamaño, latencia y crecimiento reales no medidos. | Limitar tamaño antes de leer y captura de historial; lectura/deserialización IO, liberación de snapshots ya persistidos con control de revisiones. Probar 1/10/50 pestañas con historial largo, corrupción y fichero excesivo. No afirmar TransactionTooLarge por esta persistencia a disco: no se demostró que estos Bundles viajen en savedInstanceState [S12]. |
 | R03 | Alta para vídeo | `onPause()` pausa WebView y timers, lo cual es útil. Pero `MainActivity.onStop()` solo desliga descargas; no libera la WebView activa ni el custom view de vídeo. `onTrimMemory()` solo recorre pestañas no seleccionadas. No se ha demostrado que el proveedor siga reproduciendo o retenga el decoder: depende de WebView y sitio. | Medir salida a Home durante vídeo normal/fullscreen, audio, buffers y decoder. Diseñar liberación al quedar realmente oculto sin romper selector de archivos ni retorno del usuario. La guía TV recomienda liberar recursos multimedia al parar [S1]; TV-NP exige vídeo pausado al salir [S3]. En Android 14 no se debe depender de las antiguas notificaciones de trim: revisar UI_HIDDEN y BACKGROUND [S17]. |
 | R04 | Media | `largeHeap=true` está aplicado a todos los procesos y no hay comprobación `isLowRamDevice` ni presupuesto documentado. No demuestra fuga ni que quitarlo mejore el rendimiento. | Medir heap normal/grande, app + renderer, GC y presión del sistema en release; definir presupuesto antes de cambiarlo. Android indica que largeHeap no garantiza memoria adicional y aconseja reducir consumo [S13]. |
-| R05 | Alta para coherencia entre procesos | `VireoLumaTVApp` abre preferencias con MODE_MULTI_PROCESS; modo normal e incógnito usan procesos distintos. `incognitoMode` usa commit síncrono, lo que mejora durabilidad, pero no ofrece reconciliación entre procesos. No se reprodujo pérdida de ajustes. | Probar cambios con descargas todavía vivas en el otro proceso; usar propietario explícito y mecanismo IPC/almacenamiento multiproceso compatible. No basta sustituir por MODE_PRIVATE sin diseñar coordinación. La API está deprecada y Android dice que no es fiable [S14]. |
+| R05 | Alta para coherencia entre procesos | `VireoBrowserTVApp` abre preferencias con MODE_MULTI_PROCESS; modo normal e incógnito usan procesos distintos. `incognitoMode` usa commit síncrono, lo que mejora durabilidad, pero no ofrece reconciliación entre procesos. No se reprodujo pérdida de ajustes. | Probar cambios con descargas todavía vivas en el otro proceso; usar propietario explícito y mecanismo IPC/almacenamiento multiproceso compatible. No basta sustituir por MODE_PRIVATE sin diseñar coordinación. La API está deprecada y Android dice que no es fiable [S14]. |
 | R06 | Alta, divergencia de seguridad | `onReceivedSslError()` cancela por defecto, pero permite proceed tras acción explícita y comparación de certificado. Está restringido y no es un bypass silencioso; aun así diverge del contrato recomendado oficialmente. | Revisar si se conserva la excepción como política de navegador. Para cumplimiento estricto cancelar siempre. Probar cambio de certificado, host, subrecurso, navegación y consumo de la autorización. No afirmar explotación demostrada [S15]. |
 | R07 | Alta, frontera del bridge | `addJavascriptInterface` está disponible en todas las páginas. El token y activación nativa limitan blobs; comprobar URL principal no autentica el iframe llamante. Hay lecturas de estado mutable de vista desde el hilo del bridge. No se ha ejecutado una PoC que eluda token/activación ni se afirma acceso arbitrario a archivos. | Prueba con iframe de otro origen compitiendo por una activación y navegación concurrente. Para operaciones privilegiadas evaluar WebMessageListener con orígenes explícitos/isMainFrame y obtener snapshots de estado en Main de forma segura. Android documenta todos los frames e hilo de bridge separado [S6]. |
 | R08 | Alta para privacidad, condicionado al backup | allowBackup=true y sin fullBackupContent/dataExtractionRules. Las pestañas privadas se persisten en Room y sus estados en filesDir; limpiarlas al salir o al siguiente arranque no es una exclusión de copia de seguridad. CacheDir tiene exclusión propia; no se afirma que previews de cache entren en backup. No se comprobó una copia real ni política OEM. | Definir qué historial/preferencias se conserva y excluir datos privados. Como una DB mezcla filas normales/privadas, una regla por fichero no puede excluir solo ciertas filas: revisar almacenamiento privado separado o exclusivamente en memoria. Probar backup/restore durante sesión y tras cierre abrupto [S16]. |
@@ -133,11 +133,11 @@ Comandos de captura para un equipo con adb; no se ejecutaron en esta auditoría:
 adb shell getprop ro.build.version.release
 adb shell getprop ro.product.cpu.abilist
 adb shell dumpsys webviewupdate
-adb shell dumpsys meminfo com.reiniertutoriales.vireolumatv
-adb shell dumpsys activity processes com.reiniertutoriales.vireolumatv
+adb shell dumpsys meminfo com.reiniertutoriales.vireobrowsertv
+adb shell dumpsys activity processes com.reiniertutoriales.vireobrowsertv
 # Identificar PID de SandboxedProcessService asociado a la app, y medirlo aparte:
 adb shell dumpsys meminfo RENDERER_PID
-adb shell dumpsys gfxinfo com.reiniertutoriales.vireolumatv framestats
+adb shell dumpsys gfxinfo com.reiniertutoriales.vireobrowsertv framestats
 adb logcat -d -v threadtime
 ```
 

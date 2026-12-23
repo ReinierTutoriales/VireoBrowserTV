@@ -73,9 +73,9 @@ jobs:
           python scripts/refresh-bundled-filters.py
           for test in scripts/test-*.cjs; do node "$test"; done
           ./gradlew testGenericDebugUnitTest assembleGenericRelease lintGenericRelease --stacktrace
-      - name: Prepare startup upgrade baseline
+      - name: Prepare the published database baseline
         run: |
-          curl --fail --location --retry 3 https://github.com/ReinierTutoriales/VireoLumaTV-browser/releases/download/v2.0.16/VireoLumaTV-2.0.16-x86_64.apk -o baseline.apk
+          curl --fail --location --retry 3 "https://github.com/$GITHUB_REPOSITORY/releases/download/v2.0.16/VireoLumaTV-2.0.16-x86_64.apk" -o baseline.apk
           echo 'f59ceb8975191f0f90f27fac60ab940bbe8f604e3fc062f459e5d2244ab72c8d  baseline.apk' | sha256sum -c
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
@@ -112,7 +112,7 @@ jobs:
               abi = next(f['value'] for f in element['filters'] if f['filterType'] == 'ABI')
               assert abi in expected and abi not in actual
               actual.add(abi)
-              shutil.copy2(root / element['outputFile'], Path('dist') / f"VireoLumaTV-{os.environ['VERSION']}-{abi}.apk")
+              shutil.copy2(root / element['outputFile'], Path('dist') / f"VireoBrowserTV-{os.environ['VERSION']}-{abi}.apk")
           assert actual == expected
           PY
           build_tools=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -mindepth 1 -type d | sort -V | tail -n 1)
@@ -140,7 +140,7 @@ jobs:
           python - <<'PY'
           import os, re
           from pathlib import Path
-          source = Path('app/src/main/java/com/reiniertutoriales/vireolumatv/utils/ReleaseUpdater.kt').read_text()
+          source = Path('app/src/main/java/com/reiniertutoriales/vireobrowsertv/utils/ReleaseUpdater.kt').read_text()
           match = re.search(r'RELEASE_PUBLIC_KEY_PEM = """(-----BEGIN PUBLIC KEY-----.*?-----END PUBLIC KEY-----)"""', source, re.S)
           if match is None:
               raise SystemExit('Pinned release public key is missing')
@@ -184,7 +184,7 @@ jobs:
       - name: Save earlier release archive
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: VireoLumaTV-before-${{ env.VERSION }}
+          name: VireoBrowserTV-before-${{ env.VERSION }}
           path: previous-releases/
           if-no-files-found: error
           retention-days: 90

@@ -1,6 +1,6 @@
 ---
 name: source-migration
-description: Use when replacing existing code, layouts, assets or text in VireoLumaTV and recording whether a module can be considered independently implemented. Tracks provenance and behavior without mistaking Git blame or renamed files for proof of ownership.
+description: Use when replacing existing code, layouts, assets or text in VireoBrowserTV and recording whether a module can be considered independently implemented. Tracks provenance and behavior without mistaking Git blame or renamed files for proof of ownership.
 ---
 
 # Source migration

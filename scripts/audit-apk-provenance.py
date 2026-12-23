@@ -86,9 +86,9 @@ def audit(apk, aapt2, root):
     if not checks['profile_installer_initializer_present']: issues.append('Profile installer initializer missing')
     checks['package_name'] = re.search(r"package: name='([^']+)'", badging).group(1)
     expected_package = (
-        'com.reiniertutoriales.vireolumatv.test'
+        'com.reiniertutoriales.vireobrowsertv.test'
         if (apk.parent.name == 'debug' or '-debug' in apk.name)
-        else 'com.reiniertutoriales.vireolumatv'
+        else 'com.reiniertutoriales.vireobrowsertv'
     )
     if checks['package_name'] != expected_package: issues.append('Unexpected applicationId')
     for removed in ('anim/infinite_fadeinout_anim', 'menu/menu_link'):

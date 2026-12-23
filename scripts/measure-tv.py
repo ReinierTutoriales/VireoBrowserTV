@@ -21,7 +21,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--adb', default='adb', help='ADB executable or path to adb.exe')
     parser.add_argument('--serial', help='Authorized device; required when several are connected')
-    parser.add_argument('--package', default='com.reiniertutoriales.vireolumatv')
+    parser.add_argument('--package', default='com.reiniertutoriales.vireobrowsertv')
     parser.add_argument('--phase', required=True, help='Label such as baseline-one-tab or candidate-video')
     parser.add_argument('--source-sha', required=True, help='Source SHA of the installed APK, supplied by the tester')
     parser.add_argument('--output', required=True, type=Path)

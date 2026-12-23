@@ -1,10 +1,10 @@
-//! JNI bridge between VireoLumaTV and Brave's adblock-rust engine.
+//! JNI bridge between VireoBrowserTV and Brave's adblock-rust engine.
 //!
 //! The engine is created once per filter-list generation and shared by every WebView thread:
 //! with the "single-thread" feature disabled `adblock::Engine` is `Sync`, so callers need no lock
 //! of their own. adblock-rust still serializes each network check on its internal regex-manager
 //! mutex (adblock-rust `Blocker::borrow_regex_manager`): checks are thread-safe, not parallel.
-//! Handles are raw pointers to boxed [Blocker]s owned by `com.reiniertutoriales.vireolumatv.adblock.RustAdblock`.
+//! Handles are raw pointers to boxed [Blocker]s owned by `com.reiniertutoriales.vireobrowsertv.adblock.RustAdblock`.
 
 mod scoped;
 
@@ -41,7 +41,7 @@ fn text(env: &Env, value: &JString) -> jni::errors::Result<String> {
     value.try_to_string(env)
 }
 
-/// One resource table per generation, shared by the main and auxiliary rule engines.
+/// One resource table per generation, shared with the rule engine built from it.
 #[derive(Clone)]
 struct SharedResources(Arc<InMemoryResourceStorage>);
 
@@ -414,7 +414,7 @@ fn request(url: &str, source: &str, kind: &str, method: &str) -> Option<Request>
 }
 
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_com_reiniertutoriales_vireolumatv_adblock_RustAdblock_nativeCompile<'caller>(
+pub extern "system" fn Java_com_reiniertutoriales_vireobrowsertv_adblock_RustAdblock_nativeCompile<'caller>(
     mut unowned: EnvUnowned<'caller>,
     _class: JClass<'caller>,
     lists: JObjectArray<'caller, JString<'caller>>,
@@ -442,7 +442,7 @@ pub extern "system" fn Java_com_reiniertutoriales_vireolumatv_adblock_RustAdbloc
 /// Restores a [Blocker] from the cache file at `path`; 0 when it is missing or unusable. The
 /// file is read here, so its several megabytes never pass through the Java heap.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_com_reiniertutoriales_vireolumatv_adblock_RustAdblock_nativeDeserialize<'caller>(
+pub extern "system" fn Java_com_reiniertutoriales_vireobrowsertv_adblock_RustAdblock_nativeDeserialize<'caller>(
     mut unowned: EnvUnowned<'caller>,
     _class: JClass<'caller>,
     path: JString<'caller>,
@@ -460,7 +460,7 @@ pub extern "system" fn Java_com_reiniertutoriales_vireolumatv_adblock_RustAdbloc
 
 /// Writes the [Blocker] to the file at `path` (the caller's temporary file, renamed on success).
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_com_reiniertutoriales_vireolumatv_adblock_RustAdblock_nativeSerialize<'caller>(
+pub extern "system" fn Java_com_reiniertutoriales_vireobrowsertv_adblock_RustAdblock_nativeSerialize<'caller>(
     mut unowned: EnvUnowned<'caller>,
     _class: JClass<'caller>,
     handle: jlong,
@@ -476,7 +476,7 @@ pub extern "system" fn Java_com_reiniertutoriales_vireolumatv_adblock_RustAdbloc
 }
 
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_com_reiniertutoriales_vireolumatv_adblock_RustAdblock_nativeDestroy<'caller>(
+pub extern "system" fn Java_com_reiniertutoriales_vireobrowsertv_adblock_RustAdblock_nativeDestroy<'caller>(
     _unowned: EnvUnowned<'caller>,
     _class: JClass<'caller>,
     handle: jlong,
@@ -488,7 +488,7 @@ pub extern "system" fn Java_com_reiniertutoriales_vireolumatv_adblock_RustAdbloc
 }
 
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_com_reiniertutoriales_vireolumatv_adblock_RustAdblock_nativeCheck<'caller>(
+pub extern "system" fn Java_com_reiniertutoriales_vireobrowsertv_adblock_RustAdblock_nativeCheck<'caller>(
     mut unowned: EnvUnowned<'caller>,
     _class: JClass<'caller>,
     handle: jlong,
@@ -526,7 +526,7 @@ fn verdict(engine: &Blocker, url: &str, source: &str, kind: &str, method: &str) 
 }
 
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_com_reiniertutoriales_vireolumatv_adblock_RustAdblock_nativeVerdict<'caller>(
+pub extern "system" fn Java_com_reiniertutoriales_vireobrowsertv_adblock_RustAdblock_nativeVerdict<'caller>(
     mut unowned: EnvUnowned<'caller>,
     _class: JClass<'caller>,
     handle: jlong,
@@ -550,7 +550,7 @@ pub extern "system" fn Java_com_reiniertutoriales_vireolumatv_adblock_RustAdbloc
 /// Page filters for a document URL as JSON:
 /// `{"hide":[selectors],"procedural":[json],"script":"injected scriptlets","generichide":bool}`.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_com_reiniertutoriales_vireolumatv_adblock_RustAdblock_nativeCosmetic<'caller>(
+pub extern "system" fn Java_com_reiniertutoriales_vireobrowsertv_adblock_RustAdblock_nativeCosmetic<'caller>(
     mut unowned: EnvUnowned<'caller>,
     _class: JClass<'caller>,
     handle: jlong,
@@ -592,7 +592,7 @@ fn hidden_selectors(engine: &Blocker, url: &str, classes: &str, ids: &str) -> Ve
 /// Generic `##.class` / `###id` hiding rules for the classes and ids found in a page, as a JSON
 /// array of selectors. `classes` and `ids` are space-separated (neither can contain a space).
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_com_reiniertutoriales_vireolumatv_adblock_RustAdblock_nativeHiddenSelectors<'caller>(
+pub extern "system" fn Java_com_reiniertutoriales_vireobrowsertv_adblock_RustAdblock_nativeHiddenSelectors<'caller>(
     mut unowned: EnvUnowned<'caller>,
     _class: JClass<'caller>,
     handle: jlong,

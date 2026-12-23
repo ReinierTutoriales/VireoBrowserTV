@@ -1,6 +1,6 @@
 # Memoria de WebView en CI — 2026-11-04
 
-Evidencia: [CI del PR #196, SHA `41102d3d`](https://github.com/ReinierTutoriales/VireoLumaTV-browser/actions/runs/41806987618), integrada en `master` como `04da3a8f`. Los artefactos `release-startup-api-*` contienen `normal-home-memory.json`, `private-home-memory.json`, los volcados originales de procesos y `dumpsys meminfo`. GitHub conserva esos artefactos siete días; esta tabla retiene los resultados después de su caducidad.
+Evidencia: [CI del PR #196, SHA `41102d3d`](https://github.com/ReinierTutoriales/VireoBrowserTV/actions/runs/41806987618), integrada en `master` como `04da3a8f`. Los artefactos `release-startup-api-*` contienen `normal-home-memory.json`, `private-home-memory.json`, los volcados originales de procesos y `dumpsys meminfo`. GitHub conserva esos artefactos siete días; esta tabla retiene los resultados después de su caducidad.
 
 El APK minificado se abrió en los emuladores de API 24, 28, 34 y 37. Tras la prueba de arranque en frío de Inicio normal, y después de entrar en incógnito desde el menú, `scripts/capture-webview-memory.py` identificó el proceso de la app y buscó solo renderers vinculados a su `SandboxedProcessService` en `dumpsys activity processes`. Registró el PSS de cada PID con `dumpsys meminfo` y la RAM declarada por `/proc/meminfo`. Son **instantáneas de Inicio**, no una serie durante carga, vídeo o cambio de pestaña.
 
@@ -21,7 +21,7 @@ Para decidir un cambio de política: usar la misma API, proveedor, página y APK
 
 ## Método para la próxima comparación
 
-No integrar la prueba sintética del [PR #198, cerrado](https://github.com/ReinierTutoriales/VireoLumaTV-browser/pull/198): su recorrido de CI y sus instantáneas no representaban la fluidez ni el vídeo de una TV. Mantener la CI actual para detectar fallos de compilación y arranque, sin convertir sus emuladores en una clasificación de rendimiento de equipos reales. [Android desaconseja interpretar los resultados de Macrobenchmark en emuladores como representativos](https://developer.android.com/topic/performance/benchmarking/macrobenchmark-overview).
+No integrar la prueba sintética del [PR #198, cerrado](https://github.com/ReinierTutoriales/VireoBrowserTV/pull/198): su recorrido de CI y sus instantáneas no representaban la fluidez ni el vídeo de una TV. Mantener la CI actual para detectar fallos de compilación y arranque, sin convertir sus emuladores en una clasificación de rendimiento de equipos reales. [Android desaconseja interpretar los resultados de Macrobenchmark en emuladores como representativos](https://developer.android.com/topic/performance/benchmarking/macrobenchmark-overview).
 
 | Pregunta | Herramienta y dato comprobable |
 | --- | --- |
