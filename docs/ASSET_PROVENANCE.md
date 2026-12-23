@@ -7,7 +7,7 @@ trademark clearance.
 
 That bird logo and the later VireoLumaTV Browser artwork are no longer used; both remain in
 the Git history. The current emblem is drawn as geometry in `scripts/generate-brand-assets.py`
-and was approved by the owner on 2026-12-22. The lettering is outlined from Google Sans Flex
+and was approved by the owner on 2026-12-22; the lettering dates from 2026-12-23. The lettering is outlined from Google Sans Flex
 (SIL Open Font License 1.1). See `assets/brand/README.md`.
 
 Promotional screenshots must be captured from an actual released build. Historical
