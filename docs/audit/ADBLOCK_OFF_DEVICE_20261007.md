@@ -9,7 +9,7 @@ no certifica compatibilidad con sitios reales ni cierra toda la etapa ADS.
 1. Una solicitud manual durante restauración de caché reciente se descartaba
    por `clientLoading`; la carga automática terminaba sin descargar.
    Prueba publicada antes del arreglo: `76169ca`.
-   [CI 37618863779](https://github.com/ReinierTutoriales/VireoLumaTV-browser/actions/runs/37618863779):
+   [CI 37618863779](https://github.com/ReinierTutoriales/VireoBrowserTV/actions/runs/37618863779):
    114 pruebas, una fallida (`manualRefreshDuringCacheRestoreIsNotLost`), una
    omitida. La aserción exige una petición HTTP al servidor local después de
    liberar la restauración; el código anterior no la realizaba.

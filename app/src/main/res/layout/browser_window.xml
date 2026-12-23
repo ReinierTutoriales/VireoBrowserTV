@@ -13,7 +13,7 @@
     tools:context=".activity.main.MainActivity"
     tools:deviceIds="tv">
 
-    <com.reiniertutoriales.vireolumatv.widgets.cursor.PointerLayout
+    <com.reiniertutoriales.vireobrowsertv.widgets.cursor.PointerLayout
         android:id="@+id/page_container"
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
@@ -75,7 +75,7 @@
         android:clipToPadding="false"
         android:paddingBottom="48dp">
 
-        <com.reiniertutoriales.vireolumatv.activity.main.view.ComposeControlsHost
+        <com.reiniertutoriales.vireobrowsertv.activity.main.view.ComposeControlsHost
             android:id="@+id/controls_host"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -83,7 +83,7 @@
             android:clipToPadding="false" />
 
         <!-- Takes the tab row's place while the address being edited has suggestions. -->
-        <com.reiniertutoriales.vireolumatv.activity.main.view.AddressSuggestionsView
+        <com.reiniertutoriales.vireobrowsertv.activity.main.view.AddressSuggestionsView
             android:id="@+id/vSuggestions"
             android:clipToPadding="false"
             android:layout_width="match_parent"
@@ -95,7 +95,7 @@
             android:visibility="gone" />
     </RelativeLayout>
 
-    <com.reiniertutoriales.vireolumatv.activity.main.view.PointerMenu
+    <com.reiniertutoriales.vireobrowsertv.activity.main.view.PointerMenu
         android:id="@+id/pointer_menu"
         android:layout_width="match_parent"
         android:layout_height="match_parent"

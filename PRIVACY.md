@@ -48,4 +48,4 @@ This policy will be updated when the distributed application's behavior changes.
 
 ## Contact
 
-Contact the maintainer through [VireoBrowserTV issues](https://github.com/ReinierTutoriales/VireoLumaTV-browser/issues). Issues are public: do not post browsing history, credentials, personal files or other sensitive information. GitHub's policy applies to information submitted there.
+Contact the maintainer through [VireoBrowserTV issues](https://github.com/ReinierTutoriales/VireoBrowserTV/issues). Issues are public: do not post browsing history, credentials, personal files or other sensitive information. GitHub's policy applies to information submitted there.

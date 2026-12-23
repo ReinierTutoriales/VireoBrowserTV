@@ -1,16 +1,16 @@
-// VireoLumaTV page filters: element hiding and scriptlets for the current frame.
+// VireoBrowserTV page filters: element hiding and scriptlets for the current frame.
 //
 // Registered at document start in every frame. The native engine (adblock-rust) decides which
 // rules apply to this URL; scriptlet invocations come back as JSON markers produced by our own
 // resource templates, so nothing here uses eval() and page CSP cannot block it. The scriptlets
-// below are written for VireoLumaTV from the behaviour documented in the uBlock Origin wiki
+// below are written for VireoBrowserTV from the behaviour documented in the uBlock Origin wiki
 // ("Resources Library"); they accept the same names and arguments as the filter lists.
 (function applyPageFilters(attempt, bridge) {
     'use strict';
     // Capture the browser's bridge and remove it from the page's global scope, so page scripts can
     // neither detect the browser by it nor query the filter engine. Retries reuse the capture.
-    bridge = bridge || window.VireoLumaTVApp;
-    try { delete window.VireoLumaTVApp; } catch (_) {}
+    bridge = bridge || window.VireoBrowserTVApp;
+    try { delete window.VireoBrowserTVApp; } catch (_) {}
     if (window.__vireoPageFilters || window.__vireoPageFiltersWaiting) return;
     if (window.VireoDownload) mark('VireoDownload', window.VireoDownload);
     // Browser markers are not enumerable, so detectors that list window keys do not see them.

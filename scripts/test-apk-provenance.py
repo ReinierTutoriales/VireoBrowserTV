@@ -27,11 +27,11 @@ def dex_with_class(name):
 
 class PackageAuditTest(unittest.TestCase):
     def test_reads_defined_class_descriptors(self):
-        name = 'Lcom/reiniertutoriales/vireolumatv/Main;'
+        name = 'Lcom/reiniertutoriales/vireobrowsertv/Main;'
         self.assertEqual([name], audit.class_names(dex_with_class(name)))
         with self.assertRaises(ValueError): audit.class_names(b'not a dex')
 
-    def run_package(self, root, class_name, extras=(), resources='resource string/about_license', root_license=b'reviewed source', baseline=False, missing_baseline=False, manifest='androidx.profileinstaller.ProfileInstallerInitializer', apk_name='example.apk', package_name='com.reiniertutoriales.vireolumatv'):
+    def run_package(self, root, class_name, extras=(), resources='resource string/about_license', root_license=b'reviewed source', baseline=False, missing_baseline=False, manifest='androidx.profileinstaller.ProfileInstallerInitializer', apk_name='example.apk', package_name='com.reiniertutoriales.vireobrowsertv'):
         package = root / apk_name
         (root / 'LICENSE.md').write_bytes(root_license)
         with zipfile.ZipFile(package, 'w') as apk:
@@ -56,7 +56,7 @@ class PackageAuditTest(unittest.TestCase):
 
     def test_accepts_matching_sources_with_notices(self):
         with tempfile.TemporaryDirectory() as folder:
-            report = self.run_package(Path(folder), 'Lcom/reiniertutoriales/vireolumatv/Main;')
+            report = self.run_package(Path(folder), 'Lcom/reiniertutoriales/vireobrowsertv/Main;')
             self.assertEqual([], report['checks']['issues'])
             self.assertEqual(64, len(report['sha256']))
             self.assertFalse((Path(folder) / 'app/src/main/assets/licenses/APP-LICENSE.txt').exists())
@@ -66,7 +66,7 @@ class PackageAuditTest(unittest.TestCase):
     def test_checks_that_baseline_data_is_actually_packaged(self):
         for missing in [False, True]:
             with tempfile.TemporaryDirectory() as folder:
-                report = self.run_package(Path(folder), 'Lcom/reiniertutoriales/vireolumatv/Main;',
+                report = self.run_package(Path(folder), 'Lcom/reiniertutoriales/vireobrowsertv/Main;',
                                           baseline=True, missing_baseline=missing)
                 self.assertEqual(int(missing), len(report['checks']['issues']))
                 if missing: self.assertIn('adblock/baseline/test.filterdata', report['checks']['issues'][0])
@@ -75,22 +75,22 @@ class PackageAuditTest(unittest.TestCase):
         marker = 'androidx.emoji2.text.EmojiCompatInitializer'
         profile = 'androidx.profileinstaller.ProfileInstallerInitializer'
         with tempfile.TemporaryDirectory() as folder:
-            report = self.run_package(Path(folder), 'Lcom/reiniertutoriales/vireolumatv/Main;', manifest=profile + ' ' + marker)
+            report = self.run_package(Path(folder), 'Lcom/reiniertutoriales/vireobrowsertv/Main;', manifest=profile + ' ' + marker)
             self.assertEqual(['Automatic downloadable emoji startup must be disabled'], report['checks']['issues'])
         with tempfile.TemporaryDirectory() as folder:
-            report = self.run_package(Path(folder), 'Lcom/reiniertutoriales/vireolumatv/Main;', manifest='')
+            report = self.run_package(Path(folder), 'Lcom/reiniertutoriales/vireobrowsertv/Main;', manifest='')
             self.assertEqual(['Profile installer initializer missing'], report['checks']['issues'])
 
     def test_rejects_deleted_assets(self):
         with tempfile.TemporaryDirectory() as folder:
-            report = self.run_package(Path(folder), 'Lcom/reiniertutoriales/vireolumatv/Main;',
+            report = self.run_package(Path(folder), 'Lcom/reiniertutoriales/vireobrowsertv/Main;',
                                       ['assets/pages/ic_warning.svg'])
             self.assertEqual(1, len(report['checks']['issues']))
             self.assertEqual(['pages/ic_warning.svg'], report['checks']['removed_assets_still_packaged'])
 
     def test_rejects_different_application_license(self):
         with tempfile.TemporaryDirectory() as folder:
-            report = self.run_package(Path(folder), 'Lcom/reiniertutoriales/vireolumatv/Main;', root_license=b'other license')
+            report = self.run_package(Path(folder), 'Lcom/reiniertutoriales/vireobrowsertv/Main;', root_license=b'other license')
             self.assertFalse(report['checks']['application_license_matches_root'])
             self.assertEqual(2, len(report['checks']['issues']))
             self.assertIn('Packaged asset differs from reviewed source: licenses/APP-LICENSE.txt', report['checks']['issues'])
@@ -100,17 +100,17 @@ class PackageAuditTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             ok = self.run_package(
                 Path(folder),
-                'Lcom/reiniertutoriales/vireolumatv/Main;',
+                'Lcom/reiniertutoriales/vireobrowsertv/Main;',
                 apk_name='app-generic-arm64-v8a-debug.apk',
-                package_name='com.reiniertutoriales.vireolumatv.test',
+                package_name='com.reiniertutoriales.vireobrowsertv.test',
             )
             self.assertEqual([], ok['checks']['issues'])
         with tempfile.TemporaryDirectory() as folder:
             bad = self.run_package(
                 Path(folder),
-                'Lcom/reiniertutoriales/vireolumatv/Main;',
+                'Lcom/reiniertutoriales/vireobrowsertv/Main;',
                 apk_name='app-generic-arm64-v8a-debug.apk',
-                package_name='com.reiniertutoriales.vireolumatv',
+                package_name='com.reiniertutoriales.vireobrowsertv',
             )
             self.assertEqual(['Unexpected applicationId'], bad['checks']['issues'])
 

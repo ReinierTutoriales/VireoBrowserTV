@@ -1,4 +1,4 @@
-# VireoLumaTV artwork
+# VireoBrowserTV artwork
 
 The maintainer reports that the bird logo was generated from a text description
 with ChatGPT, without reference images. The original generation record has not

@@ -1,12 +1,12 @@
 # Release shrinking rules beyond the defaults of proguard-android-optimize.txt.
 
 # Pages call the JavaScript bridge by method name.
--keepclassmembers class com.reiniertutoriales.vireolumatv.webengine.webview.FilterBridge {
+-keepclassmembers class com.reiniertutoriales.vireobrowsertv.webengine.webview.FilterBridge {
     @android.webkit.JavascriptInterface public <methods>;
 }
 
 # ScreenModels creates each model through its no-argument constructor.
--keepclassmembers class * extends com.reiniertutoriales.vireolumatv.utils.activemodel.ScreenModel {
+-keepclassmembers class * extends com.reiniertutoriales.vireobrowsertv.utils.activemodel.ScreenModel {
     <init>();
 }
 

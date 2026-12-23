@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  VireoLumaTV: a TV browser. Normal browsing runs in the main process; private mode (window,
+  VireoBrowserTV: a TV browser. Normal browsing runs in the main process; private mode (window,
   downloads and their service) runs in ":incognito", whose WebView data never meets the main one.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
@@ -64,7 +64,7 @@
     <!-- Private browsing data, cookies and sessions must not enter Android cloud/device backups. -->
     <!-- Network security config: plain http:// sites must open. Legacy storage: public Downloads on Android 10. -->
     <application
-        android:name=".VireoLumaTVApp"
+        android:name=".VireoBrowserTVApp"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/full_backup_content"
