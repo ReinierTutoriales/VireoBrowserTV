@@ -8,7 +8,6 @@ import android.view.View
 import android.view.animation.AnimationUtils
 import android.webkit.WebView
 import android.widget.FrameLayout
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -33,6 +32,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.TextFieldState
@@ -497,7 +497,8 @@ internal class NativeHome(private val browser: MainActivity, private val host: F
                 .pointerInput(Unit) { detectTapGestures { closeCapsuleIfVisible() } }
                 .padding(horizontal = dimensionResource(R.dimen.safe_horizontal), vertical = dimensionResource(R.dimen.safe_vertical)),
         ) {
-            Text(stringResource(R.string.home_search_brand), color = MaterialTheme.colorScheme.onSurface, fontSize = 22.sp,
+            Text(stringResource(R.string.home_search_brand), color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.headlineMedium,
                 textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 SearchField(Modifier.weight(1f))
@@ -506,7 +507,8 @@ internal class NativeHome(private val browser: MainActivity, private val host: F
             searchError?.let {
                 Text(it, color = ErrorColor, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp).testTag("home_search_error"))
             }
-            Text(stringResource(R.string.home_shortcuts), color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp,
+            Text(stringResource(R.string.home_shortcuts), color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(top = 24.dp, bottom = 8.dp))
             TileGrid(Modifier.weight(1f))
         }
@@ -529,7 +531,7 @@ internal class NativeHome(private val browser: MainActivity, private val host: F
         val focused by interaction.collectIsFocusedAsState()
         val hovered by interaction.collectIsHoveredAsState()
         val pressed by interaction.collectIsPressedAsState()
-        val shape = RoundedCornerShape(12.dp)
+        val inverted = !typing && (focused || pressed)
         val hint = stringResource(R.string.home_search)
         val keys = Modifier.onPreviewKeyEvent { event ->
             when (event.key) {
@@ -548,8 +550,8 @@ internal class NativeHome(private val browser: MainActivity, private val host: F
             }
         }
         val frame = modifier.testTag("home_page_search").heightIn(min = 56.dp)
-            .background(TvControlColors.surface(focused || typing, hovered, pressed && !typing), shape)
-            .border(if (focused || typing) 2.dp else 1.dp, TvControlColors.border(focused || typing, hovered), shape)
+            .background(TvControlColors.surface(focused && !typing, hovered, pressed && !typing), CircleShape)
+            .then(if (typing) Modifier.border(2.dp, TvControlColors.BorderFocused, CircleShape) else Modifier)
         if (typing) {
             var hadFocus by remember { mutableStateOf(false) }
             LaunchedEffect(query) {
@@ -588,7 +590,8 @@ internal class NativeHome(private val browser: MainActivity, private val host: F
                 contentAlignment = Alignment.CenterStart,
             ) {
                 Text(query.text.toString().ifEmpty { hint },
-                    color = if (query.text.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else Color.White,
+                    color = if (query.text.isNotEmpty()) TvControlColors.content(inverted)
+                        else if (inverted) TvControlColors.FocusedSecondaryContent else TvControlColors.SecondaryContent,
                     fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -600,21 +603,15 @@ internal class NativeHome(private val browser: MainActivity, private val host: F
         val focused by interaction.collectIsFocusedAsState()
         val hovered by interaction.collectIsHoveredAsState()
         val pressed by interaction.collectIsPressedAsState()
-        val surface by animateColorAsState(
-            targetValue = TvControlColors.surface(focused, hovered, pressed),
-            label = "home-submit-surface",
-        )
-        val shape = RoundedCornerShape(28.dp)
         val label = stringResource(R.string.home_search)
         Box(
             Modifier.testTag("home_submit").focusRequester(submitFocus).size(56.dp)
                 .semantics { contentDescription = label }
                 .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = ::submitSearch)
                 .tvFocusScale(focused, pressed, TvFocusScale.CONTROL)
-                .background(surface, shape)
-                .border(if (focused) 2.dp else 1.dp, TvControlColors.border(focused, hovered), shape),
+                .background(TvControlColors.surface(focused, hovered, pressed), CircleShape),
             contentAlignment = Alignment.Center,
-        ) { TvSymbolIcon(TvSymbol.Search, Modifier.size(28.dp)) }
+        ) { TvSymbolIcon(TvSymbol.Search, Modifier.size(28.dp), tint = TvControlColors.content(focused || pressed)) }
     }
 
     /**
@@ -645,11 +642,12 @@ internal class NativeHome(private val browser: MainActivity, private val host: F
         val focused by interaction.collectIsFocusedAsState()
         val hovered by interaction.collectIsHoveredAsState()
         val pressed by interaction.collectIsPressedAsState()
-        val surface by animateColorAsState(
-            targetValue = if (focused || pressed) TvControlColors.surface(focused, hovered, pressed)
-                else if (tile.selected) TvControlColors.Selected else TvControlColors.Card,
-            label = "home-tile-surface",
-        )
+        val surface = when {
+            focused || pressed -> TvControlColors.CardFocused
+            hovered -> TvControlColors.Hovered
+            tile.selected -> TvControlColors.Selected
+            else -> TvControlColors.Card
+        }
         val shape = RoundedCornerShape(16.dp)
         val description = when {
             tile.hidden -> stringResource(R.string.home_youtube_removed)
@@ -673,28 +671,40 @@ internal class NativeHome(private val browser: MainActivity, private val host: F
                 .tvFocusScale(focused, pressed, TvFocusScale.CARD)
                 .alpha(if (tile.hidden || !tile.enabled) .5f else 1f)
                 .background(surface, shape)
-                // TV Material cards have no resting outline; hover keeps a thin one for pointers.
-                .then(if (focused || hovered) Modifier.border(if (focused) 3.dp else 1.dp,
-                    TvControlColors.border(focused, hovered), shape) else Modifier)
-                .padding(start = 12.dp, end = 12.dp, top = 20.dp, bottom = 16.dp),
+                // TV Material cards have no resting outline.
+                .then(if (focused) Modifier.border(3.dp, TvControlColors.BorderFocused, shape) else Modifier)
+                // 16:9 at the usual 192 dp width; a minimum, so enlarged text still fits.
+                .heightIn(min = 108.dp).padding(horizontal = 12.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
         ) {
             val loadedIcon = favicon
             when {
                 builtInYoutube -> Image(
                     painterResource(R.drawable.home_youtube_icon),
                     contentDescription = null,
-                    modifier = Modifier.size(28.dp).testTag("home_youtube_icon"),
+                    modifier = Modifier.size(CARD_ICON).testTag("home_youtube_icon"),
                 )
-                loadedIcon != null -> Image(loadedIcon.asImageBitmap(), contentDescription = null, modifier = Modifier.size(28.dp))
-                else -> TvSymbolIcon(tile.icon, Modifier.size(28.dp))
+                loadedIcon != null -> Image(loadedIcon.asImageBitmap(), contentDescription = null, modifier = Modifier.size(CARD_ICON))
+                tile.url != null -> Monogram(tile.title)
+                else -> TvSymbolIcon(tile.icon, Modifier.size(CARD_ICON).padding(4.dp))
             }
-            Text(tile.title, color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(tile.title, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+
+    /** The initial of a site without a stored icon, so its card is told apart from the others at a glance. */
+    @Composable
+    private fun Monogram(title: String) {
+        Box(Modifier.size(CARD_ICON).background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+            contentAlignment = Alignment.Center) {
+            Text(title.removePrefix("www.").firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "•",
+                color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.titleLarge)
         }
     }
 
     private companion object {
+        val CARD_ICON = 40.dp
         /** The capsule's own opening time, so Home moves with it. */
         const val CAPSULE_MS = 220L
         /** Longer than a normal read on slow TV chips, so a slow answer is not discarded; 20 s in all. */

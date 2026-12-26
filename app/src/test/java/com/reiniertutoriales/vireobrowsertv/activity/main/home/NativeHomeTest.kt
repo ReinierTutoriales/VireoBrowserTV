@@ -171,7 +171,7 @@ class NativeHomeTest {
         assertEquals("No outline at rest", TvControlColors.Card, edge())
         shortcut.requestFocus()
         compose.waitForIdle()
-        assertEquals("The focused card grows past its bounds", TvControlColors.Focused, edge())
+        assertEquals("The focused card grows past its bounds and stays dark", TvControlColors.CardFocused, edge())
         val output = File("build/reports/ui/home-focused-card.png")
         output.parentFile!!.mkdirs()
         val image = createBitmap(f.vb.root.width, f.vb.root.height)

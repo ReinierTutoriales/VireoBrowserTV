@@ -176,10 +176,17 @@ class BrowserUiSnapshotTest {
                 activity.resources.getResourceEntryName(surface),
                 ColorUtils.calculateContrast(color(content), color(surface)) >= 4.5)
         }
-        for (surface in surfaces) {
-            assertTrue("Secondary text contrast on ${surface.toUInt().toString(16)}",
-                ColorUtils.calculateContrast(color(R.color.on_surface_variant), surface) >= 4.5)
+        // Focus and press are light surfaces with dark contents; the other states keep light contents.
+        for ((index, surface) in surfaces.withIndex()) {
+            val inverted = index == 1 || index == 2
+            val secondary = if (inverted) TvControlColors.FocusedSecondaryContent else TvControlColors.SecondaryContent
+            for (content in listOf(TvControlColors.content(inverted), secondary)) {
+                assertTrue("Text contrast on ${surface.toUInt().toString(16)}",
+                    ColorUtils.calculateContrast(content.toArgb(), surface) >= 4.5)
+            }
         }
+        assertTrue("The focused fill stands out from the resting one",
+            ColorUtils.calculateContrast(surfaces[1], surfaces[0]) >= 3.0)
         assertTrue("Focus is visible against the controls' surroundings", ColorUtils.calculateContrast(
             TvControlColors.BorderFocused.toArgb(), color(R.color.surface_variant)) >= 3.0)
         File("build/reports/ui/browser-states-$name.png").outputStream().use {

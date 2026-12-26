@@ -50,7 +50,7 @@ enum class TvSymbol(@DrawableRes internal val drawable: Int) {
 fun TvSymbolIcon(
     symbol: TvSymbol,
     modifier: Modifier = Modifier,
-    tint: Color = Color.White,
+    tint: Color = tvContentColor(),
     contentDescription: String? = null,
 ) {
     Icon(

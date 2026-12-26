@@ -116,12 +116,27 @@ en otra pestaña no cambian la selección del mando. Las acciones y el orden de 
 
 **Escala de foco y tarjetas de Inicio (2026-12-26):** la migración a Compose (#236) borró los animadores de foco y
 los controles dejaron de crecer. `tvFocusScale` recupera la escala del rediseño TV: 1,1 en botones, 1,05 en
-pestañas y botones de texto y 1,025 en filas, en 120 ms. Al pulsar vuelven a su tamaño, como TV Material. El foco
-mantiene superficie oscura y borde blanco (paleta AMOLED, #227); no invierte los colores. Las tarjetas de Inicio
+pestañas y botones de texto y 1,025 en filas, en 120 ms. Al pulsar vuelven a su tamaño, como TV Material. Los colores
+son los del estilo Google TV descrito abajo. Las tarjetas de Inicio
 siguen los valores de `CardDefaults` de TV Material 1.1.0: contenedor `surfaceVariant` sin borde en reposo, borde
 de 3 dp y escala 1,1 con foco, con 20 dp entre columnas. No usan el componente `Card` porque no responde a clics
 de puntero. La escala solo afecta al dibujo: foco, clics y accesibilidad conservan los límites sin escalar, salvo
 el título y la X, que crecen dentro de su pestaña, y la pista de los deslizadores, que responde donde se dibuja. Pendiente de validación física en Android TV.
+
+**Estilo Google TV de los controles (petición del propietario, 2026-12-26):** sustituye la paleta de contornos de #227
+y la regla del mismo día de no invertir los colores. En la auditoría sobre emulador, el foco se distinguía de sus vecinos
+solo por un borde de 2 dp entre muchos otros bordes. Desde ahora:
+- En reposo los controles son superficies tonales sin contorno. Con foco, el relleno es claro y el contenido oscuro,
+  para que se vea a distancia. El puntero solo aclara el tono. Las tarjetas no se invierten: siguen oscuras, con borde
+  de 3 dp, como `CardDefaults`. El campo donde se está escribiendo conserva fondo oscuro y borde, para ver el cursor.
+- Botones, pestañas, dirección y búsqueda son píldoras o círculos; filas de 12 dp, tarjetas de 16 dp y paneles y
+  diálogos con `corner_panel`. Los paneles usan `surface_container`; el fondo de pantalla sigue negro.
+- Las filas en reposo son transparentes. Lo que se dibuje dentro de una fila toma su color de `LocalTvInverted`
+  (`tvContentColor`, `tvSecondaryColor`); un color fijo claro desaparece sobre la fila con foco.
+- El color cambia de una vez y solo se anima la escala, en su capa: `animateColorAsState` recomponía el control en cada
+  fotograma. Cada pestaña es un composable propio para que mover el foco no recomponga toda la tira.
+- Inicio usa tarjetas 16:9 (108 dp de alto mínimo) y la inicial del sitio si no hay icono guardado. Historial y
+  Descargas muestran su título, porque nada en pantalla decía cuál de las dos estaba abierta.
 
 **Identidad de VireoBrowserTV (2026-12-23):** el nombre visible de la aplicación es **VireoBrowserTV** y sustituye a VireoLumaTV (2026-11-11). Por decisión del propietario, el `applicationId` (`com.reiniertutoriales.vireobrowsertv`), el repositorio, la dirección de actualización, las clases y los archivos `VireoBrowserTV-<versión>-<abi>.apk` usan también ese nombre; las claves de firma no cambian. Para Android es una aplicación nueva: una instalación de VireoLumaTV no se actualiza a esta y sus datos se quedan en la antigua. La prueba de arranque comprueba que la base de datos de la 2.0.16 se sigue migrando. El logotipo aprobado el 2026-12-23 (anillo con la V plegada y el play, que hace de inicial, las letras ireoBrowser y debajo TV en cuatro colores, dibujadas con trazo redondo) se genera con `scripts/generate-brand-assets.py`. El banner de TV es un vector opaco de 160 × 90 dp con fondo negro hasta los bordes para que el lanzador aplique una sola máscara; Acerca de conserva las esquinas transparentes. El icono adaptativo y el favicon usan el anillo con la V. El escudo conserva verde/rojo y las superficies AMOLED siguen negras.
 
