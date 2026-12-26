@@ -65,6 +65,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.dimensionResource
@@ -531,7 +532,9 @@ internal class NativeHome(private val browser: MainActivity, private val host: F
         val focused by interaction.collectIsFocusedAsState()
         val hovered by interaction.collectIsHoveredAsState()
         val pressed by interaction.collectIsPressedAsState()
-        val inverted = !typing && (focused || pressed)
+        // Behind a panel the field keeps Compose's focus but not the remote: only the front window shows it.
+        val highlighted = focused && !typing && LocalWindowInfo.current.isWindowFocused
+        val inverted = highlighted || pressed && !typing
         val hint = stringResource(R.string.home_search)
         val keys = Modifier.onPreviewKeyEvent { event ->
             when (event.key) {
@@ -550,7 +553,7 @@ internal class NativeHome(private val browser: MainActivity, private val host: F
             }
         }
         val frame = modifier.testTag("home_page_search").heightIn(min = 56.dp)
-            .background(TvControlColors.surface(focused && !typing, hovered, pressed && !typing), CircleShape)
+            .background(TvControlColors.surface(highlighted, hovered, pressed && !typing), CircleShape)
             .then(if (typing) Modifier.border(2.dp, TvControlColors.BorderFocused, CircleShape) else Modifier)
         if (typing) {
             var hadFocus by remember { mutableStateOf(false) }
