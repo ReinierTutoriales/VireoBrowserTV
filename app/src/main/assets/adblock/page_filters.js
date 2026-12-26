@@ -5,11 +5,13 @@
 // resource templates, so nothing here uses eval() and page CSP cannot block it. The scriptlets
 // below are written for VireoBrowserTV from the behaviour documented in the uBlock Origin wiki
 // ("Resources Library"); they accept the same names and arguments as the filter lists.
-(function applyPageFilters(attempt, bridge) {
+(function applyPageFilters(attempt, bridge, json) {
     'use strict';
     // Capture the browser's bridge and remove it from the page's global scope, so page scripts can
     // neither detect the browser by it nor query the filter engine. Retries reuse the capture.
     bridge = bridge || window.VireoBrowserTVApp;
+    // Native JSON functions, before the page or a scriptlet can wrap them. Retries reuse them too.
+    json = json || { parse: JSON.parse, stringify: JSON.stringify };
     try { delete window.VireoBrowserTVApp; } catch (_) {}
     if (window.__vireoPageFilters || window.__vireoPageFiltersWaiting) return;
     if (window.VireoDownload) mark('VireoDownload', window.VireoDownload);
@@ -49,14 +51,13 @@
             mark('__vireoPageFiltersWaiting', true);
             setTimeout(function () {
                 mark('__vireoPageFiltersWaiting', false);
-                applyPageFilters(attempt + 1, bridge);
+                applyPageFilters(attempt + 1, bridge, json);
             }, Math.min(100 * Math.pow(2, attempt), 5000));
         }
         return;
     }
     mark('__vireoPageFilters', true);
-    // Native JSON functions, before the page or a scriptlet can wrap them.
-    var parseJson = JSON.parse, stringifyJson = JSON.stringify;
+    var parseJson = json.parse, stringifyJson = json.stringify;
     var Reflect_ = window.Reflect, Proxy_ = window.Proxy;
     var defineProperty = Object.defineProperty, getOwnPropertyDescriptor = Object.getOwnPropertyDescriptor;
     var magic = 'vireo' + Math.floor(Math.random() * 1e9).toString(36);
@@ -834,8 +835,8 @@
             var out;
             if (typeof raw === 'string') out = rewrite(xhrRewriters, details, raw);
             else if (raw !== null && typeof raw === 'object' && xhr.responseType === 'json') {
-                var text = rewrite(xhrRewriters, details, JSON.stringify(raw));
-                try { out = text === null ? null : JSON.parse(text); } catch (_) { out = null; }
+                var text = rewrite(xhrRewriters, details, stringifyJson(raw));
+                try { out = text === null ? null : parseJson(text); } catch (_) { out = null; }
             } else out = null;
             if (out === null) out = raw;
             results.set(xhr, { raw: raw, out: out });
@@ -858,9 +859,11 @@
         var prune = pruner(prunePaths, requiredPaths);
         return function (text) {
             var value;
-            try { value = JSON.parse(text); } catch (_) { return text; }
-            var before = JSON.stringify(value);
-            var after = JSON.stringify(prune(value));
+            // Not the page's JSON.parse: json-prune may have wrapped it, and an already pruned
+            // value would look unchanged and return the original text.
+            try { value = parseJson(text); } catch (_) { return text; }
+            var before = stringifyJson(value);
+            var after = stringifyJson(prune(value));
             return after === before ? text : after;
         };
     }

@@ -246,6 +246,26 @@ function page(filters, host = 'stream.example', setup = '') {
         assert.equal(JSON.stringify(JSON.parse('{"title":"x","guard":[{}]}')), '{"title":"x","guard":[{}]}');
     `, c);
 
+    // json-prune wraps JSON.parse; the response text must still lose the ads (other readers get it raw).
+    // The rules may also arrive on a retry, after another script wrapped JSON.parse.
+    for (const cold of [false, true]) {
+        c = page({ script: call('json-prune', 'adSlots') +
+            call('json-prune-fetch-response', 'adSlots', '', 'propsToMatch', '/player') }, 'stream.example', `
+            Response = class { constructor(body) { this.body = body; this.headers = { get() { return null; } }; }
+                clone() { return this; } text() { return Promise.resolve(this.body); } json() { return this.text().then(JSON.parse); } };
+            window.fetch = function () { return Promise.resolve(new Response('{"adSlots":[1],"video":1}')); };
+            if (${cold}) {
+                var rules = VireoBrowserTVApp.pageFilters, reads = 0;
+                VireoBrowserTVApp.pageFilters = function (url) { return reads++ ? rules(url) : '{"pending":true}'; };
+            }
+        `);
+        if (cold) {
+            vm.runInContext(`var native = JSON.parse; JSON.parse = function (t) { var v = native(t); if (v) delete v.adSlots; return v; };`, c);
+            c.flush();
+        }
+        assert.equal(await vm.runInContext(`fetch('https://x.example/player').then(function (r) { return r.text(); })`, c), '{"video":1}');
+    }
+
     // remove-node-text acts on scripts added later and honours excludes; addEventListener-defuser honours elements.
     c = page({ script: call('remove-node-text', 'script', 'adsbygoogle', 'excludes', 'self.__next') +
         call('addEventListener-defuser', 'click', '', 'elements', '#get-link-button') +
