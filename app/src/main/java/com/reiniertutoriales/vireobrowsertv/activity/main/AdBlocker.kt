@@ -10,7 +10,6 @@ import com.reiniertutoriales.vireobrowsertv.AppContext
 import com.reiniertutoriales.vireobrowsertv.Config
 import com.reiniertutoriales.vireobrowsertv.VireoBrowserTVApp
 import com.reiniertutoriales.vireobrowsertv.adblock.BundledFilterLists
-import com.reiniertutoriales.vireobrowsertv.adblock.FilterListPreprocessor
 import com.reiniertutoriales.vireobrowsertv.adblock.AdblockCache
 import com.reiniertutoriales.vireobrowsertv.adblock.AdblockFilterListValidator
 import com.reiniertutoriales.vireobrowsertv.adblock.AdblockListDownloader
@@ -79,9 +78,7 @@ class AdBlocker @JvmOverloads constructor(
         /** Required "! Title:" prefix: an error page or a captive portal must not replace the list. */
         val title: String? = uboTitle,
         /** Not bundled: rules work without it, and its absence never holds back the other lists. */
-        val optional: Boolean = false,
-        /** Leaves out element hiding rules, see [FilterListPreprocessor.withoutHidingRules]. */
-        val withoutHiding: Boolean = false
+        val optional: Boolean = false
     ) {
         /** uBlock Origin's own lists may use `trusted-*` scriptlets; other lists, as in uBO, may not. */
         val isTrusted: Boolean get() = uboTitle != null
@@ -462,20 +459,19 @@ class AdBlocker @JvmOverloads constructor(
             uboList("uBlock Unbreak", "unbreak.txt"),
             uboList("uBlock Badware risks", "badware.txt"),
             // Last, so the size limit never costs a rule of the lists above.
-            adguardList("AdGuard Base", "2_without_easylist.txt", "AdGuard Base filter", withoutHiding = true),
+            adguardList("AdGuard Base", "2_without_easylist.txt", "AdGuard Base filter"),
             adguardList("AdGuard Spanish/Portuguese", "9.txt", "AdGuard Spanish/Portuguese filter")
         )
     }
 
-    private fun adguardList(name: String, file: String, title: String, withoutHiding: Boolean = false) = FilterList(
+    private fun adguardList(name: String, file: String, title: String) = FilterList(
         name,
         ADGUARD_PRIMARY + file,
         "adblock_list_adguard_$file",
         requiresAdblockHeader = false,
         mirrors = listOf(ADGUARD_MIRROR + file),
         title = title,
-        optional = true,
-        withoutHiding = withoutHiding
+        optional = true
     )
 
     private fun uboList(name: String, file: String) = FilterList(
@@ -581,7 +577,6 @@ class AdBlocker @JvmOverloads constructor(
     /** uBO lists get their `!#include` sub-lists, each revalidated; other lists have none. */
     private fun composeSubLists(filterList: FilterList, cacheFile: File, mainText: String, sourceUrl: String, budget: Int): String {
         if (mainText.length > budget) throw java.io.IOException("Filter list exceeds the remaining budget")
-        if (filterList.withoutHiding) return FilterListPreprocessor.withoutHidingRules(mainText)
         if (filterList.uboTitle == null) return mainText
         val base = sourceUrl.substringBeforeLast('/') + "/"
         val candidateBases = (listOf(sourceUrl, filterList.url) + filterList.mirrors)

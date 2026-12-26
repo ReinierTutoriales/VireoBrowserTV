@@ -208,8 +208,11 @@ class AdblockUpdateTest {
                     current.copyOfRange(5, mainEnd) + current.copyOfRange(scopedStart, current.size))
             } else if (useV9) {
                 val dat = requireNotNull(javaClass.getResourceAsStream("/adblock/0.13.9.dat")).use { it.readBytes() }
-                val container = java.nio.ByteBuffer.allocate(5 + 24 + dat.size).order(java.nio.ByteOrder.LITTLE_ENDIAN)
-                container.put("VIRO3".toByteArray(Charsets.US_ASCII)).putLong(dat.size.toLong()).put(dat).putLong(0L).putLong(0L)
+                val container = java.nio.ByteBuffer.allocate(5 + 48 + dat.size).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+                container.put("VIRO4".toByteArray(Charsets.US_ASCII)).putLong(dat.size.toLong()).put(dat)
+                    .putLong(0L).putLong(0L)
+                // Two empty hostname tables: only the engine payload is out of date.
+                container.putLong(16L).putLong(0L).putLong(0L)
                 cache.writeBytes(container.array())
             } else {
                 cache.writeBytes(requireNotNull(javaClass.getResourceAsStream("/adblock/0.13.3.dat")).use { it.readBytes() })
@@ -224,9 +227,9 @@ class AdblockUpdateTest {
             assertFalse(model.listLoading.value)
             assertEquals(AdBlocker.UpdateResult.CACHED, model.updateResult.value)
             assertEquals("||old-cache.test^", savedText.readText())
-            // The VIRO3 container retains the engine payload at the same offset as VIRO1.
+            // The VIRO4 container retains the engine payload at the same offset as VIRO1.
             val written = cache.readBytes()
-            assertEquals("The replacement cache uses the current container", "VIRO3", String(written, 0, 5, Charsets.US_ASCII))
+            assertEquals("The replacement cache uses the current container", "VIRO4", String(written, 0, 5, Charsets.US_ASCII))
             assertEquals("The replacement cache uses the current engine format", 11, written[5 + 8 + 4].toInt())
             val restored = requireNotNull(native.deserialize(cache))
             try {
@@ -656,7 +659,7 @@ class AdblockUpdateTest {
         }
     }
 
-    @Test fun aMissingOptionalListDoesNotHoldBackTheOthersAndHidingRulesAreLeftOut() {
+    @Test fun aMissingOptionalListDoesNotHoldBackTheOthers() {
         var compiled = emptyList<String>()
         val engine = object : ContentBlockerEngine {
             override val cacheFileName = "optional-list-test.dat"
@@ -708,9 +711,7 @@ class AdblockUpdateTest {
             finish(model.loadBlockList(true))
             assertEquals(9, compiled.size)
             assertEquals(AdBlocker.UpdateResult.UPDATED, model.updateResult.value)
-            assertFalse("Hiding rules of the large list are left out", compiled[7].contains("##.hidden"))
-            assertTrue(compiled[7].contains("||round1-1.test^"))
-            assertTrue(compiled[8].contains("##.hidden"))
+            assertTrue("The complete list is used", compiled[7].contains("##.hidden"))
         } finally {
             model.clear()
             cleanup()

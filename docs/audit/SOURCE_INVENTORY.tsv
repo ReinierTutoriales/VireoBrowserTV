@@ -552,6 +552,7 @@ native/adblock-jni/Cargo.lock	PROPIO
 native/adblock-jni/Cargo.toml	PROPIO
 native/adblock-jni/examples/export_cache_fixture.rs	PROPIO
 native/adblock-jni/src/lib.rs	PROPIO
+native/adblock-jni/src/hosts.rs	PROPIO
 native/adblock-jni/src/scoped.rs	PROPIO
 native/adblock-jni/tests/hostname_boundary.rs	PROPIO
 NOTICE.md	PROPIO

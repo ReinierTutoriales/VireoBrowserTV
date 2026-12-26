@@ -402,23 +402,25 @@ nativo en x86, no de una TV; en TV quedan pendientes memoria, arranque y sitios 
 | Cambio | Motivo | Comprobación |
 |---|---|---|
 | Listas AdGuard Base (sin EasyList) y AdGuard español/portugués | Cubren hosts publicitarios que las siete listas no bloquean: 95,9 % frente a 46,4 % en 4.914 hosts. La muestra es del propio catálogo de AdGuard; en la de otra lista (HaGeZi Pro) la mejora es de 35,6 % a 36,1 % | Medición con las listas de ese día |
-| AdGuard Base se guarda sin comentarios ni reglas de ocultación (`FilterListPreprocessor.withoutHidingRules`) | Esas reglas no bloquean peticiones y son más de la mitad de sus reglas en tamaño. El texto baja de 4,4 a 1,6 millones de caracteres, con los mismos hosts bloqueados. Límite: un anuncio servido por la propia página que solo AdGuard oculta se sigue viendo, igual que antes de añadir la lista | `FilterListPreprocessorTest` |
+| Las reglas que bloquean un servidor entero (`||host^`) se guardan en una tabla de números (`native/adblock-jni/src/hosts.rs`) | Son casi la mitad de las reglas y el motor guardaba un registro completo por cada una. Ahorra memoria sin quitar ninguna regla. Las excepciones y los reemplazos los sigue decidiendo el motor | 215.248 peticiones con las nueve listas reales: cero diferencias con el motor anterior. Prueba Rust `hostname_rules_decide_as_the_engine_does_and_survive_the_cache` |
 | Las dos listas son opcionales y no van en el APK | Si su servidor falla, las otras siete deben actualizarse igual. Se piden de nuevo a las seis horas. Sin la primera descarga, la cobertura es la anterior | `AdblockUpdateTest` |
 | No tienen permiso para scriptlets `trusted-*` | Solo lo tienen las listas de uBlock Origin, como en uBlock Origin | `RustAdBlockEngineTest` |
 | `set-cookie-reload`, `prevent-refresh` y `close-window` | Las listas de AdGuard los nombran y sin ellos esas reglas no hacen nada. `set-cookie-reload` recarga una vez y solo admite valores inofensivos | `scripts/test-page-filters.cjs` |
 | Nombres internos aleatorios en cada arranque (`InjectedScript`) | Una página podía buscar `__vireo…` o `vireoBrowserTV…` en `window` aunque no fueran enumerables, y leer el nombre del navegador en los scripts sustitutos | `InjectedScriptTest`, `YouTubeAdblockControllerTest` |
 | El sustituto de Google Publisher Tag responde «sin anuncio» | Antes no avisaba nunca: las páginas que esperan `slotRenderEnded` se quedaban esperando, y faltaban valores (`enums`, `_loaded_`) que delatan al sustituto | `scripts/test-adblock-surrogates.cjs` |
 
-Coste en el motor al añadir las dos listas:
+Coste en el motor:
 
-| | Siete listas | Con AdGuard completo | Con AdGuard recortado |
+| | Siete listas, antes | Nueve listas, sin la tabla | Nueve listas, con la tabla |
 |---|---|---|---|
-| Motor serializado | 9.335 KB | 13.808 KB | 11.737 KB |
-| Pico de memoria al compilar | +40 MB | +64 MB | +54 MB |
+| Motor serializado | 9.335 KB | 13.808 KB | 10.073 KB |
+| Pico de memoria al compilar | +40 MB | +65 MB | +56 MB |
+| Tiempo de compilación | 296 ms | 367 ms | 250 ms |
 
-Se descartó quitar además duplicados y reglas de tipos que WebView no intercepta: solo ahorraba
-otro 3 % del motor completo (13.808 a 13.431 KB). El tiempo por petición varía entre ejecuciones más
-que entre configuraciones, así que no se afirma mejora ni pérdida de velocidad.
+Se descartó recortar las reglas de ocultación de AdGuard Base (decisión del propietario, 2026-12-26):
+ahorraba 2 MB, pero dejaba a la vista anuncios que sirve la propia página. El tiempo por petición
+varía entre ejecuciones más que entre configuraciones, así que no se afirma mejora ni pérdida de
+velocidad al navegar.
 
 Lo que una página todavía puede detectar: las reglas de ocultación en `document.adoptedStyleSheets`
 y las funciones sustituidas si las compara con las de un iframe limpio. WebView no ofrece un modo

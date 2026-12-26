@@ -32,8 +32,7 @@ and shares a combined budget across subscriptions.
 The two AdGuard lists are the builds uBlock Origin subscribes to in its
 [assets.json](https://github.com/gorhill/uBlock/blob/master/assets/assets.json), with
 their source repository as mirror. They are optional: not bundled, last in the shared
-budget, and their absence never holds back the other seven. AdGuard Base is composed
-without its element hiding rules. Reasons and measurements are in the 2026-12-26
+budget, and their absence never holds back the other seven. Reasons and measurements are in the 2026-12-26
 section of `REGRESSION_POLICY.md`.
 
 The default lists are refreshed daily; Quick fixes alone can be revalidated
@@ -41,7 +40,11 @@ after eight hours. No fetch is scheduled in the background. Changing blocking
 globally applies to new requests immediately; reloading to clear an existing
 document's styles and scriptlets is an explicit choice.
 
-The VIRO3 container adds the generic exceptions; its engine payload is DAT v11.
+The VIRO4 container holds the generic exceptions and the hostname tables; its engine
+payload is DAT v11. Rules that block a whole hostname (`||host^`, optionally
+`$third-party`) are almost half of the default rules. `hosts.rs` keeps each one as a
+64-bit number and reports a match to the engine as an already matched rule, so
+exceptions, `$important` and redirects are still decided there.
 The bridge reads the main section into an owned buffer and transfers it
 to the engine, which can use aligned data directly. Earlier DAT versions
 require rebuilding from saved rules.

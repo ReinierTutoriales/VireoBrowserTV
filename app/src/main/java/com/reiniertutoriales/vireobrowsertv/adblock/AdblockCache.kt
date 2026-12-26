@@ -12,8 +12,9 @@ internal object AdblockCache {
      * resources no longer count as redirect targets. v7: mixed document/popup rules keep the document portion.
      * v8: `$popup` rules are matched by the main engine (adblock-rust 0.14 popup type).
      * v9: generic `#@#` exceptions, ignored options and unmatched scriptlet quotes are applied.
+     * v10: whole-hostname rules live in their own table of the native container.
      */
-    const val REVISION = "v9"
+    const val REVISION = "v10"
 
     const val MAX_LIST_CHARS = 8 * 1024 * 1024
     const val MAX_GENERATION_CHARS = 16 * 1024 * 1024

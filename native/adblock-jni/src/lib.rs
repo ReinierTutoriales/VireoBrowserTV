@@ -6,6 +6,7 @@
 //! mutex (adblock-rust `Blocker::borrow_regex_manager`): checks are thread-safe, not parallel.
 //! Handles are raw pointers to boxed [Blocker]s owned by `com.reiniertutoriales.vireobrowsertv.adblock.RustAdblock`.
 
+mod hosts;
 mod scoped;
 
 use adblock::blocker::BlockerResult;
@@ -14,6 +15,7 @@ use adblock::lists::{FilterSet, ParseOptions};
 use adblock::request::Request;
 use adblock::resources::{InMemoryResourceStorage, PermissionMask, Resource, ResourceImpl, ResourceStorageBackend};
 use adblock::Engine;
+use hosts::{Hosts, HostsBuilder};
 use scoped::Scoped;
 use jni::errors::ThrowRuntimeExAndDefault;
 use jni::objects::{JBooleanArray, JClass, JObjectArray, JString};
@@ -60,6 +62,7 @@ impl ResourceStorageBackend for SharedResources {
 /// The list engine and the rules it cannot apply itself (see [scoped]).
 struct Blocker {
     engine: Engine,
+    hosts: Hosts,
     scoped: Option<Scoped>,
     main_priorities: MainPriorities,
     /// Selectors of generic `#@#selector` exceptions, which adblock-rust rejects: never hidden anywhere.
@@ -147,12 +150,12 @@ struct PageHiding {
 const PAGES: usize = 16;
 
 /// Serialized [Blocker]: magic, then main engine, main priority source and generic exceptions
-/// (each as length + bytes), then the scoped source.
-const MAGIC: &[u8; 5] = b"VIRO3";
+/// and hostname tables (each as length + bytes), then the scoped source.
+const MAGIC: &[u8; 5] = b"VIRO4";
 
 impl Blocker {
-    fn new(engine: Engine, scoped: Option<Scoped>, main_priorities: MainPriorities, unhide: HashSet<String>) -> Self {
-        Blocker { engine, scoped, main_priorities, unhide, pages: Mutex::new(VecDeque::with_capacity(PAGES)) }
+    fn new(engine: Engine, hosts: Hosts, scoped: Option<Scoped>, main_priorities: MainPriorities, unhide: HashSet<String>) -> Self {
+        Blocker { engine, hosts, scoped, main_priorities, unhide, pages: Mutex::new(VecDeque::with_capacity(PAGES)) }
     }
 
     /// Keeps the generic-hiding inputs of `resources`, computed for `url` (without `#fragment`).
@@ -202,6 +205,9 @@ impl Blocker {
         let unhide = self.unhide.iter().map(String::as_str).collect::<Vec<_>>().join("\n");
         out.write_all(&(unhide.len() as u64).to_le_bytes())?;
         out.write_all(unhide.as_bytes())?;
+        let hosts = self.hosts.to_bytes();
+        out.write_all(&(hosts.len() as u64).to_le_bytes())?;
+        out.write_all(&hosts)?;
         out.write_all(self.scoped.as_ref().map(Scoped::source).unwrap_or("").as_bytes())?;
         out.flush()
     }
@@ -239,8 +245,12 @@ impl Blocker {
         let prio_source = String::from_utf8(section(&mut input, priority)?).ok()?;
         input.read_exact(&mut field).ok()?;
         let unhidden = u64::from_le_bytes(field);
-        let scoped = tail.checked_sub(unhidden)?;
+        let tail = tail.checked_sub(unhidden)?.checked_sub(field.len() as u64)?;
         let unhide = String::from_utf8(section(&mut input, unhidden)?).ok()?.lines().map(str::to_owned).collect();
+        input.read_exact(&mut field).ok()?;
+        let length = u64::from_le_bytes(field);
+        let scoped = tail.checked_sub(length)?;
+        let hosts = Hosts::from_bytes(&section(&mut input, length)?)?;
         let source = String::from_utf8(section(&mut input, scoped)?).ok()?;
         let mut engine = Engine::default();
         // SAFETY: ownership of the private Vec moves into Engine. Its slice is stable
@@ -249,14 +259,14 @@ impl Blocker {
         let storage = SharedResources::new(parse_resources(resources));
         let main_priorities = MainPriorities::build(prio_source, &storage);
         engine.use_resource_storage(storage.clone());
-        Some(Blocker::new(engine, Scoped::build(source, options, storage), main_priorities, unhide))
+        Some(Blocker::new(engine, hosts, Scoped::build(source, options, storage), main_priorities, unhide))
     }
 
     /// Main blocks win; exceptions lift scoped rules unless a matching rule is important.
     /// A `$redirect-rule=` in either engine supplies a replacement when the other blocks,
     /// and competing redirects are resolved by `$important` first and numeric `:priority` second.
     fn check(&self, request: &Request, source: &str) -> BlockerResult {
-        let mut result = self.engine.check_network_request(request);
+        let mut result = self.engine.check_network_request_subset(request, self.hosts.matches(request), false);
         let Some((scoped, scoped_imp, scoped_prio)) = self.scoped.as_ref().and_then(|s| s.check(request, hostname(source))) else {
             return result;
         };
@@ -304,6 +314,7 @@ fn page_key(url: &str) -> &str {
 /// Compiles lists one at a time into a [Blocker].
 struct Builder {
     set: FilterSet,
+    hosts: HostsBuilder,
     scoped: String,
     main_redirects: String,
     unhide: HashSet<String>,
@@ -320,7 +331,7 @@ impl Builder {
             .flat_map(|r| std::iter::once(&r.name).chain(&r.aliases))
             .cloned()
             .collect();
-        Builder { set: FilterSet::new(false), scoped: String::new(), main_redirects: String::new(), unhide: HashSet::new(), resources, known }
+        Builder { set: FilterSet::new(false), hosts: HostsBuilder::default(), scoped: String::new(), main_redirects: String::new(), unhide: HashSet::new(), resources, known }
     }
 
     fn add(&mut self, list: String, trusted: bool) {
@@ -334,6 +345,7 @@ impl Builder {
                 self.unhide.insert(selector.to_owned());
             }
             let drop = !has_shipped_redirect(&line, &self.known) ||
+                self.hosts.take(&line) ||
                 scoped::take_rule(&line, flag, &mut self.scoped);
             if drop {
                 main.get_or_insert_with(|| list[..offset].to_owned());
@@ -362,7 +374,7 @@ impl Builder {
         let main_priorities = MainPriorities::build(self.main_redirects, &storage);
         let mut engine = Engine::new_with_filter_set(self.set);
         engine.use_resource_storage(storage);
-        Blocker::new(engine, scoped, main_priorities, self.unhide)
+        Blocker::new(engine, self.hosts.finish(), scoped, main_priorities, self.unhide)
     }
 }
 
@@ -742,6 +754,43 @@ mod tests {
         let redirect = verdict(&engine, "https://cdn.test/ads/loader.js", page, "script", "GET");
         assert!(redirect.starts_with("data:application/javascript;base64,"), "{redirect}");
         assert_eq!(verdict(&engine, "not a url", page, "script", "GET"), "");
+    }
+
+    #[test]
+    fn hostname_rules_decide_as_the_engine_does_and_survive_the_cache() {
+        let rules = "||ads.test^\n||tracker.test^$third-party\n||3p.test^$3p\n||off.test^\n||kept.test^$third-party\n\
+            ||off.test^$badfilter\n||kept.test^$badfilter\n@@||ads.test/ok^\n@@||free.ads.test^\n||ads.test/vip^$important\n\
+            ||under_score.test^\n||127.0.0.1^\n||sub.deep.test^\n||ads.test^$script,redirect-rule=noopjs";
+        let engine = engine_for(rules);
+        // The same rules inside the engine alone.
+        let mut set = FilterSet::new(false);
+        set.add_filter_list(rules.to_owned(), options(false));
+        let mut plain = Engine::new_with_filter_set(set);
+        load_resources(&mut plain, NOOPJS);
+        assert_ne!(engine.hosts, Hosts::default());
+        let restored = Blocker::deserialize(&engine.serialize(), NOOPJS).unwrap();
+        let kinds = ["script", "image", "main_frame", "sub_frame", "popup", "xhr", "ping", "media", "font", "stylesheet",
+            "websocket", "object", "other", "csp_report"];
+        let mut blocked = 0;
+        for host in ["ads.test", "a.b.ads.test", "free.ads.test", "noads.test", "ads.test.evil", "tracker.test", "x.tracker.test",
+            "3p.test", "off.test", "kept.test", "under_score.test", "127.0.0.1", "deep.test", "sub.deep.test", "test"] {
+            for path in ["", "ok", "vip", "a.js?u=ads.test"] {
+                for (page, kind) in ["https://page.test/", "https://www.tracker.test/"].iter().flat_map(|p| kinds.map(|k| (p, k))) {
+                    for scheme in ["https", "http", "wss"] {
+                        let url = format!("{scheme}://{host}/{path}");
+                        let Some(request) = request(&url, page, kind, "GET") else { continue };
+                        let wanted = plain.check_network_request(&request);
+                        blocked += usize::from(wanted.should_block());
+                        for engine in [&engine, &restored] {
+                            let got = engine.check(&request, page);
+                            assert_eq!((got.should_block(), got.important, got.redirect),
+                                (wanted.should_block(), wanted.important, wanted.redirect.clone()), "{url} {kind} on {page}");
+                        }
+                    }
+                }
+            }
+        }
+        assert!(blocked > 0);
     }
 
     #[test]
