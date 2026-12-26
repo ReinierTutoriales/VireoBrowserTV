@@ -60,7 +60,7 @@
     var parseJson = json.parse, stringifyJson = json.stringify;
     var Reflect_ = window.Reflect, Proxy_ = window.Proxy;
     var defineProperty = Object.defineProperty, getOwnPropertyDescriptor = Object.getOwnPropertyDescriptor;
-    var magic = 'vireo' + Math.floor(Math.random() * 1e9).toString(36);
+    var magic = 'e' + Math.floor(Math.random() * 1e9).toString(36);
     var noopFunc = function () {};
 
     // ---- helpers -------------------------------------------------------------------------

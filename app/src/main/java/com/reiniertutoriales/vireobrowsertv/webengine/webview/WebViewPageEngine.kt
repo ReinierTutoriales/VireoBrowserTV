@@ -1,5 +1,6 @@
 package com.reiniertutoriales.vireobrowsertv.webengine.webview
 
+import com.reiniertutoriales.vireobrowsertv.adblock.InjectedScript
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -145,7 +146,7 @@ class WebViewPageEngine(val tab: BrowserTab) : PageEngine {
             MediaCommand.REWIND -> "vireoBrowserTVRewind()"
             MediaCommand.FAST_FORWARD -> "vireoBrowserTVFastForward()"
         }
-        webView?.evaluateJavascript(call, null)
+        webView?.evaluateJavascript(InjectedScript.prepare(call), null)
     }
 
     override fun attach(window: PageWindow, parent: ViewGroup) {
@@ -228,7 +229,7 @@ class WebViewPageEngine(val tab: BrowserTab) : PageEngine {
         // hidden page when it closes.
         if (fullscreenView != null) return
         val view = webView ?: return
-        view.evaluateJavascript(PageScripts.HOLD_SCRIPT) { json ->
+        view.evaluateJavascript(InjectedScript.prepare(PageScripts.HOLD_SCRIPT)) { json ->
             if (webView !== view || container == null) return@evaluateJavascript
             // The answer is JSON, not a raw address.
             val link = runCatching { JSONTokener(json).nextValue() as? String }.getOrNull()

@@ -135,6 +135,7 @@ app/src/main/java/com/reiniertutoriales/vireobrowsertv/adblock/AdblockListDownlo
 app/src/main/java/com/reiniertutoriales/vireobrowsertv/adblock/AdblockRequestClassifier.kt	PROPIO
 app/src/main/java/com/reiniertutoriales/vireobrowsertv/adblock/AdblockResources.kt	PROPIO
 app/src/main/java/com/reiniertutoriales/vireobrowsertv/adblock/AdblockSurrogates.kt	PROPIO
+app/src/main/java/com/reiniertutoriales/vireobrowsertv/adblock/InjectedScript.kt	PROPIO
 app/src/main/java/com/reiniertutoriales/vireobrowsertv/adblock/BundledFilterLists.kt	PROPIO
 app/src/main/java/com/reiniertutoriales/vireobrowsertv/adblock/ContentBlocker.kt	PROPIO
 app/src/main/java/com/reiniertutoriales/vireobrowsertv/adblock/FilterListPreprocessor.kt	PROPIO
@@ -412,6 +413,7 @@ app/src/test/java/com/reiniertutoriales/vireobrowsertv/adblock/AdblockFilterList
 app/src/test/java/com/reiniertutoriales/vireobrowsertv/adblock/AdblockListDownloaderTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireobrowsertv/adblock/AdblockRequestClassifierTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireobrowsertv/adblock/AdblockSurrogatesTest.kt	PROPIO
+app/src/test/java/com/reiniertutoriales/vireobrowsertv/adblock/InjectedScriptTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireobrowsertv/adblock/BundledFilterListsTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireobrowsertv/adblock/FilterListPreprocessorTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireobrowsertv/adblock/PopupGuardTest.kt	PROPIO

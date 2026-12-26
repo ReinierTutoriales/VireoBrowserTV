@@ -1,5 +1,6 @@
 package com.reiniertutoriales.vireobrowsertv.webengine.webview
 
+import com.reiniertutoriales.vireobrowsertv.adblock.InjectedScript
 import android.net.Uri
 import android.webkit.WebView
 import androidx.webkit.ScriptHandler
@@ -12,7 +13,7 @@ internal class YouTubeAdblockController(private val view: WebView) {
     private var enabled = false
     private var registration: ScriptHandler? = null
     private fun script(): String = source ?: synchronized(Companion) {
-        source ?: AdblockPageController.compact(
+        source ?: InjectedScript.prepare(
             view.context.assets.open("youtube_adblock.js").bufferedReader().use { it.readText() }
         ).also { source = it }
     }
@@ -24,7 +25,8 @@ internal class YouTubeAdblockController(private val view: WebView) {
             registration?.remove()
             registration = null
             if (isYouTube(view.url)) {
-                view.evaluateJavascript("window.__vireoYouTubeAdblock && window.__vireoYouTubeAdblock.setEnabled(false)", null)
+                view.evaluateJavascript(InjectedScript.prepare(
+                    "window.__vireoYouTubeAdblock && window.__vireoYouTubeAdblock.setEnabled(false)"), null)
             }
             return
         }

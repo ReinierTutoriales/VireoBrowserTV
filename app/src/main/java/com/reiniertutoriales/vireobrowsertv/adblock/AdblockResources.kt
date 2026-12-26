@@ -112,7 +112,7 @@ object AdblockResources {
         fun binary(name: String, mime: String, base64Body: String, vararg aliases: String) =
             list.put(resource(name, aliases.toList(), JSONObject().put("mime", mime), base64Body))
         fun asset(name: String, path: String, vararg aliases: String) = text(name, "application/javascript",
-            context.assets.open(path).bufferedReader().use { it.readText() }, *aliases)
+            InjectedScript.prepare(context.assets.open(path).bufferedReader().use { it.readText() }), *aliases)
         fun media(name: String, mime: String, path: String, vararg aliases: String) =
             binary(name, mime, base64(context.assets.open(path).use { it.readBytes() }), *aliases)
 

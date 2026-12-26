@@ -1,5 +1,6 @@
 package com.reiniertutoriales.vireobrowsertv.webengine.webview
 
+import com.reiniertutoriales.vireobrowsertv.adblock.InjectedScript
 import android.net.http.SslError
 import com.reiniertutoriales.vireobrowsertv.R
 import com.reiniertutoriales.vireobrowsertv.VireoBrowserTVApp
@@ -102,6 +103,6 @@ class CertificateWarningPageTest {
 
     private companion object {
         /** Defined only by generic_injects.js. */
-        const val MEDIA_SCRIPT = "vireoBrowserTVTogglePlayback"
+        val MEDIA_SCRIPT = InjectedScript.nameOf("vireoBrowserTVTogglePlayback")
     }
 }
