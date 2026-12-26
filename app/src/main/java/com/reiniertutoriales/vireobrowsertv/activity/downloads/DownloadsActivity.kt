@@ -63,6 +63,7 @@ import com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvDialog
 import com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvEmptyState
 import com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvListRow
 import com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvScreenTitle
+import com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvSymbol
 import com.reiniertutoriales.vireobrowsertv.activity.main.compose.VireoTvTheme
 import com.reiniertutoriales.vireobrowsertv.activity.main.compose.tvSecondaryColor
 import com.reiniertutoriales.vireobrowsertv.model.Download
