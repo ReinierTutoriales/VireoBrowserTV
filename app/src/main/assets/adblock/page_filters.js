@@ -449,6 +449,20 @@
         });
     };
 
+    // Pages that enforce Trusted Types (YouTube) reject a plain string as a script's text.
+    var scriptPolicy = null;
+    function setNodeText(node, text) {
+        var types = window.trustedTypes;
+        if (String(node.nodeName).toLowerCase() === 'script' && types && typeof types.getPropertyType === 'function' &&
+            types.getPropertyType('script', 'textContent') === 'TrustedScript') {
+            try {
+                scriptPolicy = scriptPolicy || types.createPolicy(magic, { createScript: function (s) { return s; } });
+                text = scriptPolicy.createScript(text);
+            } catch (_) {} // The page's CSP names its allowed policies: the plain text may still be accepted.
+        }
+        try { node.textContent = text; } catch (_) {}
+    }
+
     function nodeTextRewriter(nodeName, pattern, replacement, extra) {
         var name = String(nodeName || '').toLowerCase();
         if (!name) return;
@@ -461,7 +475,7 @@
             if (String(node.nodeName || '').toLowerCase() === name) {
                 var text = node.textContent;
                 if (text && (!includes || includes.test(text)) && !(excludes && excludes.test(text)) && re.test(text)) {
-                    node.textContent = replacement === null ? '' : text.replace(global, replacement);
+                    setNodeText(node, replacement === null ? '' : text.replace(global, replacement));
                 }
             }
             if (typeof node.querySelectorAll === 'function') {
@@ -1978,14 +1992,13 @@
         }
     }
 
-    // YouTube has its own dedicated filter (youtube_adblock.js); list scriptlets for it rely on
-    // trusted resources we do not ship and could fight with it.
-    var host = String(location.hostname).toLowerCase();
-    if (/(^|\.)youtube(-nocookie)?\.com$/.test(host)) return;
+    // YouTube also has a dedicated filter (youtube_adblock.js) that hides its ad containers: only the
+    // generic survey is skipped there. List scriptlets run, so its fixes arrive with the lists.
+    var youtube = /(^|\.)youtube(-nocookie)?\.com$/.test(String(location.hostname).toLowerCase());
 
     // Generic hiding (EasyList "##.ad-banner", "###sponsor"): like uBO, only the classes and ids
     // that really occur in the page are sent to the engine, in batches, each name once.
-    if (!data.generichide && typeof bridge.hiddenSelectors === 'function') {
+    if (!youtube && !data.generichide && typeof bridge.hiddenSelectors === 'function') {
         var seenClasses = new Set(), seenIds = new Set(), budget = 4000;
         var newClasses = [], newIds = [], queue = new Set(), scheduled = false, genericSheet = null, genericStyle = null;
         var genericWork = [], genericCursor = 0;

@@ -58,7 +58,9 @@ require rebuilding from saved rules.
 - Chrome WebView does not expose the response-rewriting surface of an extension.
   The bridge returns allow/block/local replacement, not rewritten URLs, modified
   CSP or response headers. It does not apply HTML filters or every uBO scriptlet.
-  The dedicated YouTube script is separate; no blanket blocking or speed claim
+  The dedicated YouTube script also covers `get_watch`, which the lists clean with
+  `$replace`. List scriptlets run on YouTube beside it and can be turned off in
+  Settings; no blanket blocking or speed claim
   follows from a passing build.
 
 - Subresource rules use the requesting frame's site, taken from the `Referer` that

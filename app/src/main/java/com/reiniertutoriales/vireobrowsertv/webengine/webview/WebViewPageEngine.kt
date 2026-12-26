@@ -244,7 +244,11 @@ class WebViewPageEngine(val tab: BrowserTab) : PageEngine {
     // The page's side, called by BrowserWebView and its clients.
 
     /** Element hiding and scriptlets for a document of this tab, any frame (JavaBridge thread). */
-    fun pageFilters(url: String): String = if (adblockEnabled) pageFiltersProvider?.invoke(url).orEmpty() else ""
+    fun pageFilters(url: String): String {
+        val filters = if (adblockEnabled) pageFiltersProvider?.invoke(url).orEmpty() else ""
+        return if (AppContext.config.youtubeListRules || !YouTubeAdblockController.isYouTube(url)) filters
+        else YouTubeAdblockController.withoutScriptlets(filters)
+    }
 
     fun hiddenSelectors(url: String, classes: String, ids: String): String =
         if (adblockEnabled) hiddenSelectorsProvider?.invoke(url, classes, ids) ?: "[]" else "[]"

@@ -211,6 +211,20 @@ function page(filters, host = 'stream.example', setup = '') {
         assert.equal(window.open('https://allowed.example/path', '_self'), null);
     `, c);
 
+    // Trusted Types (YouTube): a script's text is only accepted from a policy.
+    c = page({ script: call('replace-node-text', 'script', 'showAds', 'skipAds') }, 'www.youtube.com', `
+        class TrustedScript { constructor(text) { this.text = text; } }
+        window.trustedTypes = { getPropertyType() { return 'TrustedScript'; },
+            createPolicy(name, rules) { return { createScript(text) { return new TrustedScript(rules.createScript(text)); } }; } };
+    `);
+    vm.runInContext(`
+        var written = 'showAds()';
+        var strict = { nodeName: 'SCRIPT', get textContent() { return written; }, set textContent(v) {
+            if (!(v instanceof TrustedScript)) throw new TypeError('requires TrustedScript'); written = v.text; } };
+        observers[0].fn([{ addedNodes: [strict] }]);
+        assert.equal(written, 'skipAds()');
+    `, c);
+
     // Network stubs and JSON pruning.
     c = page({ script: call('no-fetch-if', 'url:/ads/ method:POST mode:no-cors', 'length:10') +
         call('no-fetch-if', 'url:/vast/', 'war:noop-vast3.xml') +
@@ -293,11 +307,14 @@ function page(filters, host = 'stream.example', setup = '') {
         assert.equal(localStorage.items.adblock_seen, 'true');
     `, c);
 
-    // Unknown scriptlets are ignored; YouTube keeps only element hiding (own dedicated filter).
-    c = page({ hide: ['ytd-ad-slot-renderer'], script: call('trusted-replace-xhr-response', 'a', 'b') + call('set-constant', 'ytAds', 'false') }, 'www.youtube.com');
+    // YouTube runs the list scriptlets too, but not the generic class and id survey.
+    c = page({ hide: ['ytd-ad-slot-renderer'], script: call('trusted-replace-xhr-response', 'a', 'b') + call('set-constant', 'ytAds', 'false') }, 'www.youtube.com',
+        'var surveyed = 0; VireoBrowserTVApp.hiddenSelectors = function () { surveyed++; return "[]"; };');
     vm.runInContext(`
         assert.equal(document.adoptedStyleSheets.length, 1);
-        assert.equal(typeof window.ytAds, 'undefined');
+        assert.equal(window.ytAds, false);
+        assert.equal(surveyed, 0);
+        assert.equal(typeof window.__ready, 'undefined');
     `, c);
 
     // A mutation burst must scan a queued subtree once, including nested attribute changes.
@@ -726,5 +743,5 @@ function page(filters, host = 'stream.example', setup = '') {
     vm.runInContext(source, c);
     vm.runInContext(`assert.equal(document.adoptedStyleSheets.length, 1);`, c);
 
-    console.log('Page filters passed: trusted values/storage/arguments, constructed stylesheet, procedural/action filters, media report, DOM bypass, toString masking, json-edit queries/responses/JSONL, inbound/setter edits, outbound text, navigation, clipboard, multiup, hidden markers, set-constant, aopr/acs/aopw, timers, listeners, nowoif, noeval-if, no-fetch-if, json-prune, rmnt, cookies/storage, YouTube exclusion');
+    console.log('Page filters passed: trusted values/storage/arguments, constructed stylesheet, procedural/action filters, media report, DOM bypass, toString masking, json-edit queries/responses/JSONL, inbound/setter edits, outbound text, navigation, clipboard, multiup, hidden markers, set-constant, aopr/acs/aopw, timers, listeners, nowoif, noeval-if, no-fetch-if, json-prune, rmnt, cookies/storage, YouTube list scriptlets');
 })().catch((error) => { console.error(error); process.exit(1); });

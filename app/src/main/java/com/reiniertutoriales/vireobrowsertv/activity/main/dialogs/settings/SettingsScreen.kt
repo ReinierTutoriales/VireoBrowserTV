@@ -101,6 +101,7 @@ class SettingsScreen internal constructor(
     )
 
     private val blockerAtOpen = model.config.adBlockEnabled
+    private val youtubeRulesAtOpen = model.config.youtubeListRules
     private val activity = context.activity()
     private val scope = CoroutineScope(SupervisorJob(
         (activity as LifecycleOwner).lifecycleScope.coroutineContext[Job]) + Dispatchers.Main.immediate)
@@ -115,7 +116,8 @@ class SettingsScreen internal constructor(
         })
         setOnDismissListener {
             general.save()
-            if (model.config.adBlockEnabled != blockerAtOpen) onBlockerReloadRequested()
+            if (model.config.adBlockEnabled != blockerAtOpen ||
+                model.config.youtubeListRules != youtubeRulesAtOpen) onBlockerReloadRequested()
         }
     }
 
