@@ -138,6 +138,15 @@ solo por un borde de 2 dp entre muchos otros bordes. Desde ahora:
 - Inicio usa tarjetas 16:9 (108 dp de alto mínimo) y la inicial del sitio si no hay icono guardado. Historial y
   Descargas muestran su título, porque nada en pantalla decía cuál de las dos estaba abierta.
 
+**Coste de dibujo (2026-12-26):** comparadas en el mismo emulador y alternando versiones, el trabajo de interfaz por fotograma
+bajó de 1,0 a 0,6 ms con el estilo nuevo; casi todo el tiempo restante es dibujar píxeles. Por eso Inicio no pinta un
+fondo propio (la vista de la página está oculta y la ventana ya es negra) y el degradado de la cápsula se omite sobre
+Inicio, donde solo oscurecía el título. Sobre páginas y vistas previas se mantiene.
+
+**Pestaña recién abierta (2026-12-26):** se guarda cuando su página carga por primera vez. Antes solo se guardaba al cambiar
+de pestaña o al pausar, y si el proceso moría en primer plano se perdía. Las pestañas privadas y los popups en
+evaluación quedan fuera.
+
 **Atrás en Android 16 (2026-12-26):** el sistema entrega la pulsación como DOWN, su propio callback y un UP cancelado.
 `BackPresses` descartaba ese callback por duplicado si llegaba a menos de 150 ms del DOWN, y las pulsaciones cortas no
 hacían nada: en el emulador de Google TV con API 36, 0, 60 y 120 ms no abrían la cápsula y 200 ms sí. El callback

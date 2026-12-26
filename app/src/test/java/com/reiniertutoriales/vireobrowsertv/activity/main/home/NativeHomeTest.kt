@@ -161,6 +161,19 @@ class NativeHomeTest {
 
     /** Also draws Home with a focused card into the CI preview artifact. */
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun theCapsuleScrimIsDrawnOnlyOverPages() = Fixture().use { f ->
+        fun scrim() = f.vb.controlsOverlay.background.alpha
+        assertEquals(255, scrim())
+        f.home.update(f.tab)
+        assertEquals("Home is black already", 0, scrim())
+        f.home.setPageVisible(false)
+        assertEquals("Another tab's preview needs it", 255, scrim())
+        f.home.setPageVisible(true)
+        assertEquals(0, scrim())
+        f.home.hide()
+        assertEquals(255, scrim())
+    }
+
     @Test fun cardsKeepTheTvGapAndRestOnTheCardSurface() = Fixture().use { f ->
         f.home.update(f.tab)
         f.finishRead("{\"raw\":\"[\\\"https://saved.test/\\\"]\",\"hidden\":false}")

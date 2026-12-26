@@ -176,6 +176,7 @@ internal class NativeHome(private val browser: MainActivity, private val host: F
         root = content
         host.addView(content)
         host.visibility = browser.vb.pageContainer.visibility
+        updateScrim()
         followCapsule(animate = false)
         render()
         // Favorites are shared in both modes, as before; the observer ends when Home is hidden.
@@ -218,6 +219,7 @@ internal class NativeHome(private val browser: MainActivity, private val host: F
         host.removeAllViews()
         host.isVisible = false
         root = null
+        updateScrim()
         tab = null
         web = null
         favorites = emptyList()
@@ -262,6 +264,15 @@ internal class NativeHome(private val browser: MainActivity, private val host: F
 
     fun setPageVisible(visible: Boolean) {
         if (root != null) host.visibility = if (visible) View.VISIBLE else View.INVISIBLE
+        updateScrim()
+    }
+
+    /**
+     * The capsule's scrim darkens a web page. Over Home, which is black and moves below the capsule, it only
+     * dimmed the title and blended a full-width layer in every frame.
+     */
+    private fun updateScrim() {
+        browser.vb.controlsOverlay.background?.mutate()?.alpha = if (root != null && host.isVisible) 0 else 255
     }
 
     private fun closeCapsuleIfVisible() {
@@ -292,6 +303,7 @@ internal class NativeHome(private val browser: MainActivity, private val host: F
         val bitmap = reuse?.takeIf { !it.isRecycled && it.width == width && it.height == height }
             ?: try { createBitmap(width, height, Bitmap.Config.RGB_565) } catch (_: OutOfMemoryError) { return null }
         synchronized(bitmap) {
+            bitmap.eraseColor(android.graphics.Color.BLACK)
             view.draw(Canvas(bitmap).apply { scale(scale, scale) })
         }
         return bitmap
@@ -493,8 +505,8 @@ internal class NativeHome(private val browser: MainActivity, private val host: F
     private fun HomeContent() {
         // The background closes the capsule on a click but is never a keyboard focus target.
         Column(
+            // No background: the page's view is hidden under Home, so the window's own black shows.
             Modifier.semantics { testTagsAsResourceId = true }.fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
                 .pointerInput(Unit) { detectTapGestures { closeCapsuleIfVisible() } }
                 .padding(horizontal = dimensionResource(R.dimen.safe_horizontal), vertical = dimensionResource(R.dimen.safe_vertical)),
         ) {
