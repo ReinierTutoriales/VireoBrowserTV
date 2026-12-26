@@ -76,14 +76,46 @@ class BackNavigationEventsAdapterTest {
         }
     }
 
-    @Test fun systemCallbackDuplicatesAnActiveKeyPressOnlyOnce() {
+    @Test fun systemCallbackCompletesAnActiveKeyPressOnlyOnce() {
         var navigations = 0
         val adapter = BackPresses({ navigations++ })
         val time = SystemClock.uptimeMillis()
         adapter.dispatchKeyEvent(key(time, KeyEvent.ACTION_DOWN))
-        assertFalse(adapter.sendSystemBack())
+        assertTrue(adapter.sendSystemBack())
         adapter.dispatchKeyEvent(key(time + 10, KeyEvent.ACTION_UP))
         assertEquals(1, navigations)
+    }
+
+    /** Android 16: DOWN, the system callback, then a canceled UP, however short the press is. */
+    @Test fun quickPressesOnAndroid16EachNavigateOnce() {
+        var navigations = 0
+        val adapter = BackPresses({ navigations++ })
+        val time = SystemClock.uptimeMillis()
+        for (press in 0..1) {
+            val down = time + press * 60
+            adapter.dispatchKeyEvent(key(down, KeyEvent.ACTION_DOWN))
+            assertTrue(adapter.sendSystemBack())
+            adapter.dispatchKeyEvent(key(down + 10, KeyEvent.ACTION_UP, flags = KeyEvent.FLAG_CANCELED))
+        }
+        assertEquals(2, navigations)
+    }
+
+    @Test fun systemCallbackAfterAFinishedKeyPressIsADuplicate() {
+        var navigations = 0
+        val adapter = BackPresses({ navigations++ })
+        val time = SystemClock.uptimeMillis()
+        adapter.dispatchKeyEvent(key(time, KeyEvent.ACTION_DOWN))
+        adapter.dispatchKeyEvent(key(time, KeyEvent.ACTION_UP))
+        assertFalse(adapter.sendSystemBack())
+        assertEquals(1, navigations)
+    }
+
+    @Test fun systemCallbackDoesNotReplaceTheHoldOfAController() {
+        var navigations = 0
+        val adapter = BackPresses({ navigations++ }, holdBGoesBack = true)
+        adapter.dispatchKeyEvent(key(SystemClock.uptimeMillis(), KeyEvent.ACTION_DOWN, source = InputDevice.SOURCE_GAMEPAD))
+        assertFalse(adapter.sendSystemBack())
+        assertEquals(0, navigations)
     }
 
     @Test fun motionLongPressAndCancellationNeverFireOnRelease() {

@@ -78,7 +78,8 @@ class TvFocusScaleTest {
         TvTextButton("OK", onClick = {}, modifier = Modifier.width(200.dp).testTag("control"))
     }
 
+    // Selected: a resting row has no fill of its own to measure.
     @Test fun rowsGrowByAFortieth() = check(320.dp, 328) {
-        Box(Modifier.width(320.dp)) { TvListRow("Row", onClick = {}, modifier = Modifier.testTag("control")) }
+        Box(Modifier.width(320.dp)) { TvListRow("Row", onClick = {}, modifier = Modifier.testTag("control"), selected = true) }
     }
 }

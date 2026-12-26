@@ -5,7 +5,6 @@ import android.view.Gravity
 import android.view.ViewGroup
 import androidx.activity.ComponentDialog
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -34,7 +33,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -43,11 +41,11 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.reiniertutoriales.vireobrowsertv.R
 import com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvControlColors
+import com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvEmptyState
 import com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvFavicon
 import com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvFocusScale
 import com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvListRow
@@ -167,7 +165,7 @@ internal fun FavoritesContent(
             .padding(start = 24.dp, end = dimensionResource(R.dimen.safe_horizontal),
                 top = dimensionResource(R.dimen.safe_vertical), bottom = dimensionResource(R.dimen.safe_vertical)),
     ) {
-        Text(stringResource(R.string.menu_favorites), color = MaterialTheme.colorScheme.onSurface, fontSize = 22.sp,
+        Text(stringResource(R.string.menu_favorites), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.padding(start = 16.dp).semantics { heading() })
         Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TvTextButton(stringResource(R.string.favorites_add), onAdd, Modifier.testTag("favorites_add").focusRequester(first))
@@ -176,8 +174,8 @@ internal fun FavoritesContent(
         }
         Box(Modifier.fillMaxWidth().weight(1f).padding(top = 16.dp)) {
             if (items != null && items.isEmpty() && !busy) {
-                Text(stringResource(R.string.favorites_empty), color = colorResource(R.color.on_surface_variant), fontSize = 16.sp,
-                    modifier = Modifier.align(Alignment.Center).padding(24.dp).testTag("favorites_empty"))
+                TvEmptyState(TvSymbol.Bookmark, stringResource(R.string.favorites_empty), "favorites_empty",
+                    Modifier.align(Alignment.Center).padding(24.dp))
             }
             LazyColumn(Modifier.fillMaxSize().testTag("favorites_list")) {
                 items(items.orEmpty(), key = { it.id }, contentType = { "favorite" }) { item ->
@@ -226,8 +224,7 @@ private fun DeleteButton(modifier: Modifier, onClick: () -> Unit) {
             .semantics { contentDescription = label }
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
             .tvFocusScale(focused, pressed, TvFocusScale.CONTROL)
-            .background(TvControlColors.surface(focused, hovered, pressed), CircleShape)
-            .border(if (focused) 2.dp else 1.dp, TvControlColors.border(focused, hovered), CircleShape),
+            .background(TvControlColors.surface(focused, hovered, pressed), CircleShape),
         contentAlignment = Alignment.Center,
-    ) { TvSymbolIcon(TvSymbol.Delete, Modifier.size(24.dp)) }
+    ) { TvSymbolIcon(TvSymbol.Delete, Modifier.size(24.dp), tint = TvControlColors.content(focused || pressed)) }
 }

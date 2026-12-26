@@ -46,17 +46,18 @@ class DarkInterfaceTest {
                 } finally { attributes.recycle() }
             }
             fun color(id: Int) = ContextCompat.getColor(activity, id)
-            for (surface in listOf(R.color.background, R.color.surface,
+            for (surface in listOf(R.color.background, R.color.surface, R.color.surface_container,
                 R.color.surface_variant, R.color.surface_high)) {
                 for (content in listOf(R.color.on_surface, R.color.on_surface_variant)) {
                     assertTrue("Readable normal/secondary text on $surface", ColorUtils.calculateContrast(
                         color(content), color(surface)) >= 4.5)
                 }
             }
-            // Compose controls: text stays readable on the focused surface and the focus border stands out.
+            // Compose controls: text stays readable on the light focused surface and the card border stands out.
             val focused = TvControlColors.Focused.toArgb()
-            assertTrue("Readable focused text", ColorUtils.calculateContrast(text, focused) >= 4.5)
-            assertTrue("Readable focused secondary text", ColorUtils.calculateContrast(color(R.color.on_surface_variant), focused) >= 4.5)
+            assertTrue("Readable focused text", ColorUtils.calculateContrast(TvControlColors.FocusedContent.toArgb(), focused) >= 4.5)
+            assertTrue("Readable focused secondary text", ColorUtils.calculateContrast(
+                TvControlColors.FocusedSecondaryContent.toArgb(), focused) >= 4.5)
             assertTrue("Visible focus outline", ColorUtils.calculateContrast(
                 TvControlColors.BorderFocused.toArgb(), color(R.color.surface_high)) >= 3.0)
             assertTrue("Readable text: ${ColorUtils.calculateContrast(text, background)}",

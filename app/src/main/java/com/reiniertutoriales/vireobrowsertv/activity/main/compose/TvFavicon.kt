@@ -22,7 +22,7 @@ import com.reiniertutoriales.vireobrowsertv.singleton.Favicons
  * The home page shows the app icon.
  */
 @Composable
-fun TvFavicon(url: String?, modifier: Modifier = Modifier, tint: Color = Color.White) {
+fun TvFavicon(url: String?, modifier: Modifier = Modifier, tint: Color = tvContentColor()) {
     val home = url == Config.HOME_PAGE_URL || url == Config.HOME_URL_ALIAS
     val initial = remember(url) {
         if (home || url == null) null else runCatching { url.toUri().host }.getOrNull()?.let(Favicons::cached)

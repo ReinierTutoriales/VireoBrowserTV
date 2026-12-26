@@ -6,7 +6,6 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.RelativeLayout
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -49,7 +48,6 @@ class ToastBar private constructor(context: Context, val symbol: TvSymbol, val m
                     Row(
                         Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                             .background(colorResource(R.color.surface_high), shape)
-                            .border(1.dp, colorResource(R.color.outline), shape)
                             .padding(horizontal = dimensionResource(R.dimen.notification_padding_horizontal),
                                 vertical = dimensionResource(R.dimen.notification_padding_vertical)),
                         verticalAlignment = Alignment.CenterVertically,

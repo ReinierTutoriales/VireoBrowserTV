@@ -31,7 +31,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -39,16 +38,18 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
-import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.reiniertutoriales.vireobrowsertv.R
 import com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvDayHeader
 import com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvDialog
+import com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvEmptyState
 import com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvListRow
+import com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvScreenTitle
 import com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvSymbol
 import com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvSymbolIcon
 import com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvTextButton
 import com.reiniertutoriales.vireobrowsertv.activity.main.compose.VireoTvTheme
+import com.reiniertutoriales.vireobrowsertv.activity.main.compose.tvSecondaryColor
 import com.reiniertutoriales.vireobrowsertv.model.HistoryItem
 import com.reiniertutoriales.vireobrowsertv.singleton.AppDatabase
 import com.reiniertutoriales.vireobrowsertv.utils.AppLanguages
@@ -151,7 +152,9 @@ class HistoryActivity : ComponentActivity() {
                 .padding(start = dimensionResource(R.dimen.safe_horizontal), end = dimensionResource(R.dimen.safe_horizontal),
                     top = dimensionResource(R.dimen.safe_vertical), bottom = dimensionResource(R.dimen.safe_vertical)),
         ) {
-            Row(Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+            Row(Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically) {
+                TvScreenTitle(stringResource(R.string.menu_history), Modifier.weight(1f))
                 list.revision.let {
                     if (list.selectedItems.isNotEmpty()) {
                         TvTextButton(stringResource(R.string.action_delete), { confirmDelete(all = false) },
@@ -164,8 +167,8 @@ class HistoryActivity : ComponentActivity() {
             val firstVisit = remember(rows) { rows.firstOrNull { !it.isDayHeader } }
             Box(Modifier.fillMaxWidth().weight(1f).padding(top = 8.dp)) {
                 if (loaded && rows.isEmpty()) {
-                    Text(stringResource(R.string.history_empty), color = colorResource(R.color.on_surface_variant), fontSize = 22.sp,
-                        modifier = Modifier.align(Alignment.Center).testTag("history_empty"))
+                    TvEmptyState(TvSymbol.History, stringResource(R.string.history_empty), "history_empty",
+                        Modifier.align(Alignment.Center))
                 }
                 LazyColumn(
                     state = state,
@@ -218,7 +221,7 @@ class HistoryActivity : ComponentActivity() {
                         if (selected) TvSymbolIcon(TvSymbol.Done, Modifier.size(22.dp))
                     }
                 }
-                Text(timeLabel, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp, modifier = Modifier.width(48.dp))
+                Text(timeLabel, color = tvSecondaryColor(), fontSize = 14.sp, modifier = Modifier.width(48.dp))
             },
         )
     }

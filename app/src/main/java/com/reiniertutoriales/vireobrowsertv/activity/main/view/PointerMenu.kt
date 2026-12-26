@@ -7,7 +7,6 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -26,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.colorResource
@@ -214,12 +214,11 @@ class PointerMenu @JvmOverloads constructor(context: Context, attrs: AttributeSe
         val description = stringResource(label)
         Box(
             modifier.align(alignment).testTag(tag).size(48.dp)
-                .background(TvControlColors.surface(focused, hovered, pressed), CircleShape)
-                .then(if (focused) Modifier.border(2.dp, TvControlColors.border(focused, hovered), CircleShape) else Modifier)
+                .background(TvControlColors.surface(focused, hovered, pressed, Color.Transparent), CircleShape)
                 .semantics { contentDescription = description }
                 .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center,
-        ) { TvSymbolIcon(symbol, Modifier.size(26.dp)) }
+        ) { TvSymbolIcon(symbol, Modifier.size(26.dp), tint = TvControlColors.content(focused || pressed)) }
     }
 
     private companion object {
