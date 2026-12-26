@@ -1,3 +1,12 @@
+# VireoBrowserTV 3.1.14
+
+- Interfaz: los botones, las pestañas, las filas y las tarjetas crecen al recibir el foco y vuelven a su tamaño al pulsarlos.
+- Inicio: las tarjetas siguen el estilo de Android TV, con más separación y borde solo en la que tiene el foco.
+- Bloqueador: los reproductores incrustados usan las reglas de su propio sitio. Antes se aplicaban las de la página que los contiene y algunos anuncios pasaban.
+- Bloqueador: se aplican excepciones y reglas de uBlock Origin que antes se descartaban, y se sustituyen cuatro cargadores de anuncios que algunas webs usan para detectar un bloqueador. Tras actualizar, la caché de reglas se reconstruye una vez.
+
+Compatible con Android 7.0 o superior. El modo incógnito requiere Android 9 o superior.
+
 # VireoBrowserTV 3.1.13
 
 **Primera versión con el identificador nuevo.** Android la instala como una aplicación distinta. La versión 3.1.12 y las anteriores (VireoLumaTV) no se actualizan solas a esta, y sus favoritos, historial, pestañas y sesiones no pasan a la nueva. Instala este APK y, cuando ya no necesites los datos de la anterior, desinstálala.
