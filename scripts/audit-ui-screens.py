@@ -87,8 +87,13 @@ def state(label):
           sh('dumpsys window | grep -iE "imeInputTarget|imeLayeringTarget"').split(), flush=True)
 
 state('page'); sh('logcat', '-c')
-for i in (1, 2):
-    key('BACK', 1.5); shot(f'09-pagina-atras{i}'); state(f'back{i}')
+for i, hold in enumerate((0, 60, 120, 200, 300, 0, 300)):
+    seen = 'menu_button' in ids()
+    sh('input', 'keyevent', '--duration', str(hold), 'KEYCODE_BACK') if hold else sh('input', 'keyevent', 'KEYCODE_BACK')
+    time.sleep(1.5); now = 'menu_button' in ids()
+    print(f'BACK {i} hold={hold}ms capsule {seen} -> {now}', flush=True)
+    if now and not seen: shot('09-pagina-capsula')
+    if now: key('DPAD_DOWN'); key('DPAD_DOWN'); time.sleep(1)
 print('LOGCAT', sh('logcat -d -v brief | grep -iE "BackPresses|AndroidRuntime|OnBackInvoked|WindowOnBack|BackNav|CoreBack" | tail -60'), flush=True)
 
 def restart():
