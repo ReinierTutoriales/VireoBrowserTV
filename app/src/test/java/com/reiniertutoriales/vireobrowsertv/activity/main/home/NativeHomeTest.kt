@@ -159,8 +159,6 @@ class NativeHomeTest {
         preview.recycle()
     }
 
-    /** Also draws Home with a focused card into the CI preview artifact. */
-    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test fun theCapsuleScrimIsDrawnOnlyOverPages() = Fixture().use { f ->
         fun scrim() = f.vb.controlsOverlay.background.alpha
         assertEquals(255, scrim())
@@ -174,6 +172,8 @@ class NativeHomeTest {
         assertEquals(255, scrim())
     }
 
+    /** Also draws Home with a focused card into the CI preview artifact. */
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test fun cardsKeepTheTvGapAndRestOnTheCardSurface() = Fixture().use { f ->
         f.home.update(f.tab)
         f.finishRead("{\"raw\":\"[\\\"https://saved.test/\\\"]\",\"hidden\":false}")
