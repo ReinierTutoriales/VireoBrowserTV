@@ -34,7 +34,7 @@ after eight hours. No fetch is scheduled in the background. Changing blocking
 globally applies to new requests immediately; reloading to clear an existing
 document's styles and scriptlets is an explicit choice.
 
-The VIRO2 container keeps the same layout. DAT v11 replaces v10.
+The VIRO3 container adds the generic exceptions; its engine payload is DAT v11.
 The bridge reads the main section into an owned buffer and transfers it
 to the engine, which can use aligned data directly. Earlier DAT versions
 require rebuilding from saved rules.
