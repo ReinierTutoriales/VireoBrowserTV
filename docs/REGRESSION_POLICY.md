@@ -138,6 +138,11 @@ solo por un borde de 2 dp entre muchos otros bordes. Desde ahora:
 - Inicio usa tarjetas 16:9 (108 dp de alto mínimo) y la inicial del sitio si no hay icono guardado. Historial y
   Descargas muestran su título, porque nada en pantalla decía cuál de las dos estaba abierta.
 
+**Atrás en Android 16 (2026-12-26):** el sistema entrega la pulsación como DOWN, su propio callback y un UP cancelado.
+`BackPresses` descartaba ese callback por duplicado si llegaba a menos de 150 ms del DOWN, y las pulsaciones cortas no
+hacían nada: en el emulador de Google TV con API 36, 0, 60 y 120 ms no abrían la cápsula y 200 ms sí. El callback
+completa ahora la pulsación en curso, una sola vez. CI no lo detectaba porque el recorrido con Atrás solo corre en API 34.
+
 **Identidad de VireoBrowserTV (2026-12-23):** el nombre visible de la aplicación es **VireoBrowserTV** y sustituye a VireoLumaTV (2026-11-11). Por decisión del propietario, el `applicationId` (`com.reiniertutoriales.vireobrowsertv`), el repositorio, la dirección de actualización, las clases y los archivos `VireoBrowserTV-<versión>-<abi>.apk` usan también ese nombre; las claves de firma no cambian. Para Android es una aplicación nueva: una instalación de VireoLumaTV no se actualiza a esta y sus datos se quedan en la antigua. La prueba de arranque comprueba que la base de datos de la 2.0.16 se sigue migrando. El logotipo aprobado el 2026-12-23 (anillo con la V plegada y el play, que hace de inicial, las letras ireoBrowser y debajo TV en cuatro colores, dibujadas con trazo redondo) se genera con `scripts/generate-brand-assets.py`. El banner de TV es un vector opaco de 160 × 90 dp con fondo negro hasta los bordes para que el lanzador aplique una sola máscara; Acerca de conserva las esquinas transparentes. El icono adaptativo y el favicon usan el anillo con la V. El escudo conserva verde/rojo y las superficies AMOLED siguen negras.
 
 **Interfaz en Compose (2026-11-08, plan integral del propietario):** Ajustes, Inicio, Favoritos, Historial,
