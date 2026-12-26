@@ -121,6 +121,7 @@ fun TvTabStrip(
             // two-dimensional focus search would skip it.
             Row(
                 modifier = Modifier.heightIn(min = metrics.control).widthIn(max = metrics.tabMaxWidth)
+                    .tvFocusScale(focused || closeFocused, pressed || closePressed, TvFocusScale.CHIP)
                     .background(
                         when {
                             pressed -> TvControlColors.Pressed
@@ -188,6 +189,10 @@ fun TvTabStrip(
         val addPressed by addInteraction.collectIsPressedAsState()
         Box(
             modifier = Modifier.sizeIn(minWidth = metrics.control, minHeight = metrics.control)
+                .testTag("new_tab_button")
+                .semantics { role = Role.Button; contentDescription = newTab }
+                .combinedClickable(interactionSource = addInteraction, indication = null, onClick = onAdd)
+                .tvFocusScale(addFocused, addPressed, TvFocusScale.CONTROL)
                 .background(
                     when {
                         addPressed -> TvControlColors.Pressed
@@ -196,10 +201,7 @@ fun TvTabStrip(
                     },
                     shape,
                 )
-                .border(if (addFocused) 2.dp else 1.dp, TvControlColors.border(addFocused, addHovered), shape)
-                .testTag("new_tab_button")
-                .semantics { role = Role.Button; contentDescription = newTab }
-                .combinedClickable(interactionSource = addInteraction, indication = null, onClick = onAdd),
+                .border(if (addFocused) 2.dp else 1.dp, TvControlColors.border(addFocused, addHovered), shape),
             contentAlignment = Alignment.Center,
         ) {
             TvSymbolIcon(

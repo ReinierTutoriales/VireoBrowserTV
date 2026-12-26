@@ -114,6 +114,15 @@ ocupa la pantalla detrás de los controles, sin recortar. Cambios de título o U
 en otra pestaña no cambian la selección del mando. Las acciones y el orden de foco
 (N01–N06) conservan las correcciones posteriores de controles deshabilitados y cierre de pestañas. Pendiente de validación en Android TV.
 
+**Escala de foco y tarjetas de Inicio (2026-12-26):** la migración a Compose (#236) borró los animadores de foco y
+los controles dejaron de crecer. `tvFocusScale` recupera la escala del rediseño TV: 1,1 en botones, 1,05 en
+pestañas y botones de texto y 1,025 en filas, en 120 ms. Al pulsar vuelven a su tamaño, como TV Material. El foco
+mantiene superficie oscura y borde blanco (paleta AMOLED, #227); no invierte los colores. Las tarjetas de Inicio
+siguen los valores de `CardDefaults` de TV Material 1.1.0: contenedor `surfaceVariant` sin borde en reposo, borde
+de 3 dp y escala 1,1 con foco, con 20 dp entre columnas. No usan el componente `Card` porque no responde a clics
+de puntero. La escala solo afecta al dibujo: foco, clics y accesibilidad conservan los límites sin escalar, salvo
+el título y la X, que crecen dentro de su pestaña, y la pista de los deslizadores, que responde donde se dibuja. Pendiente de validación física en Android TV.
+
 **Identidad de VireoBrowserTV (2026-12-23):** el nombre visible de la aplicación es **VireoBrowserTV** y sustituye a VireoLumaTV (2026-11-11). Por decisión del propietario, el `applicationId` (`com.reiniertutoriales.vireobrowsertv`), el repositorio, la dirección de actualización, las clases y los archivos `VireoBrowserTV-<versión>-<abi>.apk` usan también ese nombre; las claves de firma no cambian. Para Android es una aplicación nueva: una instalación de VireoLumaTV no se actualiza a esta y sus datos se quedan en la antigua. La prueba de arranque comprueba que la base de datos de la 2.0.16 se sigue migrando. El logotipo aprobado el 2026-12-23 (anillo con la V plegada y el play, que hace de inicial, las letras ireoBrowser y debajo TV en cuatro colores, dibujadas con trazo redondo) se genera con `scripts/generate-brand-assets.py`. El banner de TV es un vector opaco de 160 × 90 dp con fondo negro hasta los bordes para que el lanzador aplique una sola máscara; Acerca de conserva las esquinas transparentes. El icono adaptativo y el favicon usan el anillo con la V. El escudo conserva verde/rojo y las superficies AMOLED siguen negras.
 
 **Interfaz en Compose (2026-11-08, plan integral del propietario):** Ajustes, Inicio, Favoritos, Historial,

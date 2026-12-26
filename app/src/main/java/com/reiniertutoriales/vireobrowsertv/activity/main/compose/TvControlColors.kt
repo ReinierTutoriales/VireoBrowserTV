@@ -13,6 +13,8 @@ internal object TvControlColors {
     val Pressed = Color(0xFF343434)
     /** The current item of a list (selected tab, chosen option) while not focused. */
     val Selected = Color(0xFF171717)
+    /** A Home card at rest: TV Material's card container (surfaceVariant). */
+    val Card = Color(0xFF151515)
     val BorderIdle = Color.DarkGray
     val BorderHovered = Color.Gray
     val BorderFocused = Color.White

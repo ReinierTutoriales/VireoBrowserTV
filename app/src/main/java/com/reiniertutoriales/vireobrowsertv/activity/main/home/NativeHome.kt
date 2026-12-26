@@ -91,9 +91,11 @@ import com.reiniertutoriales.vireobrowsertv.R
 import com.reiniertutoriales.vireobrowsertv.activity.main.MainActivity
 import com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvControlColors
 import com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvDialog
+import com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvFocusScale
 import com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvSymbol
 import com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvSymbolIcon
 import com.reiniertutoriales.vireobrowsertv.activity.main.compose.VireoTvTheme
+import com.reiniertutoriales.vireobrowsertv.activity.main.compose.tvFocusScale
 import com.reiniertutoriales.vireobrowsertv.activity.main.dialogs.favorites.TabFavorites
 import com.reiniertutoriales.vireobrowsertv.model.BrowserTab
 import com.reiniertutoriales.vireobrowsertv.model.Favorite
@@ -606,10 +608,11 @@ internal class NativeHome(private val browser: MainActivity, private val host: F
         val label = stringResource(R.string.home_search)
         Box(
             Modifier.testTag("home_submit").focusRequester(submitFocus).size(56.dp)
-                .background(surface, shape)
-                .border(if (focused) 2.dp else 1.dp, TvControlColors.border(focused, hovered), shape)
                 .semantics { contentDescription = label }
-                .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = ::submitSearch),
+                .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = ::submitSearch)
+                .tvFocusScale(focused, pressed, TvFocusScale.CONTROL)
+                .background(surface, shape)
+                .border(if (focused) 2.dp else 1.dp, TvControlColors.border(focused, hovered), shape),
             contentAlignment = Alignment.Center,
         ) { TvSymbolIcon(TvSymbol.Search, Modifier.size(28.dp)) }
     }
@@ -643,8 +646,8 @@ internal class NativeHome(private val browser: MainActivity, private val host: F
         val hovered by interaction.collectIsHoveredAsState()
         val pressed by interaction.collectIsPressedAsState()
         val surface by animateColorAsState(
-            targetValue = if (tile.selected && !focused && !pressed) TvControlColors.Selected
-                else TvControlColors.surface(focused, hovered, pressed),
+            targetValue = if (focused || pressed) TvControlColors.surface(focused, hovered, pressed)
+                else if (tile.selected) TvControlColors.Selected else TvControlColors.Card,
             label = "home-tile-surface",
         )
         val shape = RoundedCornerShape(16.dp)
@@ -662,13 +665,17 @@ internal class NativeHome(private val browser: MainActivity, private val host: F
             LaunchedEffect(tile.url, refreshedFavicon == tile.url) { favicon = Favicons.stored(tile.url) }
         }
         Column(
-            Modifier.testTag("home_tile_${tile.key}").padding(6.dp).fillMaxWidth()
-                .alpha(if (tile.hidden || !tile.enabled) .5f else 1f)
-                .background(surface, shape)
-                .border(if (focused) 2.dp else 1.dp, TvControlColors.border(focused, hovered), shape)
+            // 20 dp between cards, as the TV card grid; it also leaves room for the focused one to grow.
+            Modifier.testTag("home_tile_${tile.key}").padding(horizontal = 10.dp, vertical = 6.dp).fillMaxWidth()
                 .clickable(interactionSource = interaction, indication = null, role = Role.Button) { click(tile) }
                 // Reported as disabled while waiting for storage, but still focusable (see click).
                 .semantics { contentDescription = description; if (!tile.enabled) disabled() }
+                .tvFocusScale(focused, pressed, TvFocusScale.CARD)
+                .alpha(if (tile.hidden || !tile.enabled) .5f else 1f)
+                .background(surface, shape)
+                // TV Material cards have no resting outline; hover keeps a thin one for pointers.
+                .then(if (focused || hovered) Modifier.border(if (focused) 3.dp else 1.dp,
+                    TvControlColors.border(focused, hovered), shape) else Modifier)
                 .padding(start = 12.dp, end = 12.dp, top = 20.dp, bottom = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),

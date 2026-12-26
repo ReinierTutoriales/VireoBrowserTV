@@ -49,11 +49,13 @@ import androidx.tv.material3.Text
 import com.reiniertutoriales.vireobrowsertv.R
 import com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvControlColors
 import com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvFavicon
+import com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvFocusScale
 import com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvListRow
 import com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvSymbol
 import com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvSymbolIcon
 import com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvTextButton
 import com.reiniertutoriales.vireobrowsertv.activity.main.compose.VireoTvTheme
+import com.reiniertutoriales.vireobrowsertv.activity.main.compose.tvFocusScale
 import com.reiniertutoriales.vireobrowsertv.model.Favorite
 import com.reiniertutoriales.vireobrowsertv.singleton.AppDatabase
 import com.reiniertutoriales.vireobrowsertv.utils.toast
@@ -221,10 +223,11 @@ private fun DeleteButton(modifier: Modifier, onClick: () -> Unit) {
     val label = stringResource(R.string.action_delete)
     Box(
         modifier.size(48.dp)
-            .background(TvControlColors.surface(focused, hovered, pressed), CircleShape)
-            .border(if (focused) 2.dp else 1.dp, TvControlColors.border(focused, hovered), CircleShape)
             .semantics { contentDescription = label }
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick),
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
+            .tvFocusScale(focused, pressed, TvFocusScale.CONTROL)
+            .background(TvControlColors.surface(focused, hovered, pressed), CircleShape)
+            .border(if (focused) 2.dp else 1.dp, TvControlColors.border(focused, hovered), CircleShape),
         contentAlignment = Alignment.Center,
     ) { TvSymbolIcon(TvSymbol.Delete, Modifier.size(24.dp)) }
 }
