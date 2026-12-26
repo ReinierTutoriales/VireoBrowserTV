@@ -18,7 +18,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -59,9 +58,6 @@ fun TvBrowserAction(
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
             .sizeIn(minWidth = metrics.control, minHeight = metrics.control)
             .semantics { contentDescription = label; role = Role.Button }
-            .clip(shape)
-            .background(surface)
-            .border(BorderStroke(if (focused) 2.dp else 1.dp, TvControlColors.border(focused, hovered)), shape)
             .combinedClickable(
                 interactionSource = interaction,
                 indication = null,
@@ -69,7 +65,10 @@ fun TvBrowserAction(
                 onClick = onClick,
                 onLongClick = onLongClick,
                 onLongClickLabel = if (onLongClick != null) stringResource(R.string.control_more_options, label) else null,
-            ),
+            )
+            .tvFocusScale(focused, pressed, TvFocusScale.CONTROL)
+            .background(surface, shape)
+            .border(BorderStroke(if (focused) 2.dp else 1.dp, TvControlColors.border(focused, hovered)), shape),
         contentAlignment = Alignment.Center,
     ) {
         TvSymbolIcon(

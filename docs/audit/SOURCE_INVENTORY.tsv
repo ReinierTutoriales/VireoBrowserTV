@@ -95,6 +95,7 @@ app/src/main/java/com/reiniertutoriales/vireobrowsertv/activity/main/compose/TvC
 app/src/main/java/com/reiniertutoriales/vireobrowsertv/activity/main/compose/TvControlColors.kt	PROPIO
 app/src/main/java/com/reiniertutoriales/vireobrowsertv/activity/main/compose/TvDialog.kt	PROPIO
 app/src/main/java/com/reiniertutoriales/vireobrowsertv/activity/main/compose/TvFavicon.kt	PROPIO
+app/src/main/java/com/reiniertutoriales/vireobrowsertv/activity/main/compose/TvFocusScale.kt	PROPIO
 app/src/main/java/com/reiniertutoriales/vireobrowsertv/activity/main/compose/TvSymbol.kt	PROPIO
 app/src/main/java/com/reiniertutoriales/vireobrowsertv/activity/main/compose/TvTabStrip.kt	PROPIO
 app/src/main/java/com/reiniertutoriales/vireobrowsertv/activity/main/compose/VireoTvTheme.kt	PROPIO
@@ -372,6 +373,7 @@ app/src/test/java/com/reiniertutoriales/vireobrowsertv/activity/main/CommandBarF
 app/src/test/java/com/reiniertutoriales/vireobrowsertv/activity/main/UpdateCheckTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireobrowsertv/activity/main/compose/ChromeMetricsTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireobrowsertv/activity/main/compose/TvDialogTest.kt	PROPIO
+app/src/test/java/com/reiniertutoriales/vireobrowsertv/activity/main/compose/TvFocusScaleTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireobrowsertv/activity/main/compose/TvSymbolTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireobrowsertv/activity/main/DarkInterfaceTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireobrowsertv/activity/main/dialogs/favorites/FavoriteDraftTest.kt	ELIMINADO

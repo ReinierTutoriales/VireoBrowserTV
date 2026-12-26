@@ -65,10 +65,12 @@ import com.reiniertutoriales.vireobrowsertv.activity.main.BrowserSettings
 import com.reiniertutoriales.vireobrowsertv.activity.main.MainActivity
 import com.reiniertutoriales.vireobrowsertv.activity.main.compose.LocalChromeMetrics
 import com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvControlColors
+import com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvFocusScale
 import com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvListRow
 import com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvSymbol
 import com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvSymbolIcon
 import com.reiniertutoriales.vireobrowsertv.activity.main.compose.VireoTvTheme
+import com.reiniertutoriales.vireobrowsertv.activity.main.compose.tvFocusScale
 import com.reiniertutoriales.vireobrowsertv.utils.activemodel.ScreenModels
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -209,6 +211,8 @@ private fun SettingsTabChip(tab: SettingsTab, selected: Boolean, modifier: Modif
     Row(
         modifier.testTag(tab.tag).semantics { this.selected = selected }
             .defaultMinSize(minWidth = metrics.row * 2, minHeight = metrics.row)
+            .clickable(interactionSource = interaction, indication = null, role = Role.Tab, onClick = onClick)
+            .tvFocusScale(focused, pressed, TvFocusScale.CHIP)
             .background(when {
                 pressed -> TvControlColors.Pressed
                 focused -> colors.primary
@@ -217,7 +221,6 @@ private fun SettingsTabChip(tab: SettingsTab, selected: Boolean, modifier: Modif
             }, shape)
             .then(if (focused || hovered) Modifier.border(2.dp,
                 TvControlColors.border(focused, hovered), shape) else Modifier)
-            .clickable(interactionSource = interaction, indication = null, role = Role.Tab, onClick = onClick)
             .padding(horizontal = metrics.gap * 2, vertical = metrics.gap),
         horizontalArrangement = Arrangement.spacedBy(metrics.gap, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,

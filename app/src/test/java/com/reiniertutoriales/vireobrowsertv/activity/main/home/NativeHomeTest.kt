@@ -1,5 +1,7 @@
 package com.reiniertutoriales.vireobrowsertv.activity.main.home
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.os.Handler
 import android.os.Looper
 import android.view.ContextThemeWrapper
@@ -8,6 +10,7 @@ import android.view.View
 import android.webkit.ValueCallback
 import android.webkit.WebView
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -15,6 +18,8 @@ import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.isFocusable
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -26,6 +31,7 @@ import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.text.TextRange
+import androidx.core.graphics.createBitmap
 import androidx.lifecycle.lifecycleScope
 import com.reiniertutoriales.vireobrowsertv.AppContext
 import com.reiniertutoriales.vireobrowsertv.Config
@@ -33,6 +39,7 @@ import com.reiniertutoriales.vireobrowsertv.R
 import com.reiniertutoriales.vireobrowsertv.VireoBrowserTVApp
 import com.reiniertutoriales.vireobrowsertv.activity.main.MainActivity
 import com.reiniertutoriales.vireobrowsertv.activity.main.TabStore
+import com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvControlColors
 import com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvDialog
 import com.reiniertutoriales.vireobrowsertv.databinding.BrowserWindowBinding
 import com.reiniertutoriales.vireobrowsertv.model.BrowserTab
@@ -54,6 +61,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowDialog
+import java.io.File
 import java.lang.reflect.Proxy
 import org.robolectric.annotation.Config as RoboConfig
 import org.robolectric.annotation.GraphicsMode
@@ -149,6 +157,26 @@ class NativeHomeTest {
         assertNull(f.home.preview(preview))
         assertFalse(f.vb.pageContainer.cursorSuppressed)
         preview.recycle()
+    }
+
+    /** Also draws Home with a focused card into the CI preview artifact. */
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun cardsKeepTheTvGapAndRestOnTheCardSurface() = Fixture().use { f ->
+        f.home.update(f.tab)
+        f.finishRead("{\"raw\":\"[\\\"https://saved.test/\\\"]\",\"hidden\":false}")
+        val youtube = compose.onNodeWithTag("home_tile_youtube")
+        val shortcut = compose.onNodeWithTag("home_tile_shortcut:https://saved.test/")
+        assertEquals(20f, (shortcut.getBoundsInRoot().left - youtube.getBoundsInRoot().right).value, 0.5f)
+        fun edge() = shortcut.captureToImage().toPixelMap().let { it[it.width / 2, 0] }
+        assertEquals("No outline at rest", TvControlColors.Card, edge())
+        shortcut.requestFocus()
+        compose.waitForIdle()
+        assertEquals("The focused card grows past its bounds", TvControlColors.Focused, edge())
+        val output = File("build/reports/ui/home-focused-card.png")
+        output.parentFile!!.mkdirs()
+        val image = createBitmap(f.vb.root.width, f.vb.root.height)
+        f.vb.root.draw(Canvas(image))
+        output.outputStream().use { assertTrue(image.compress(Bitmap.CompressFormat.PNG, 100, it)) }
     }
 
     @Test fun editingOffersMoveAndRemoveForShortcutsAndFavoritesAndSavesTheOrder() = Fixture().use { f ->
@@ -269,10 +297,10 @@ class NativeHomeTest {
         val directory = com.reiniertutoriales.vireobrowsertv.singleton.Favicons.directory
         directory.deleteRecursively()
         directory.mkdirs()
-        val storedFile = java.io.File(directory, "stored-favorite.png")
+        val storedFile = File(directory, "stored-favorite.png")
         android.graphics.Bitmap.createBitmap(16, 16, android.graphics.Bitmap.Config.ARGB_8888).also { bmp ->
             bmp.eraseColor(android.graphics.Color.GREEN)
-            storedFile.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+            storedFile.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
             bmp.recycle()
         }
         val networkHits = java.util.concurrent.atomic.AtomicInteger()

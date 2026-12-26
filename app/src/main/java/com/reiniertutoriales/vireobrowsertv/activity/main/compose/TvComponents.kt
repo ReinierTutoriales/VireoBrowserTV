@@ -88,8 +88,6 @@ fun TvListRow(
     val secondary = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant else Color.Gray
     Row(
         modifier = modifier.fillMaxWidth().defaultMinSize(minHeight = metrics.row)
-            .background(surface, RowShape)
-            .then(if (focused) Modifier.border(2.dp, TvControlColors.border(focused, hovered), RowShape) else Modifier)
             .combinedClickable(
                 interactionSource = interaction,
                 indication = null,
@@ -98,6 +96,9 @@ fun TvListRow(
                 onLongClick = onLongClick,
                 onClick = onClick,
             )
+            .tvFocusScale(focused, pressed, TvFocusScale.ROW)
+            .background(surface, RowShape)
+            .then(if (focused) Modifier.border(2.dp, TvControlColors.border(focused, hovered), RowShape) else Modifier)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -130,10 +131,11 @@ fun TvTextButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifie
     val shape = RoundedCornerShape(10.dp)
     Box(
         modifier = modifier.defaultMinSize(minWidth = 96.dp, minHeight = metrics.control)
-            .background(surface, shape)
-            .border(if (focused) 2.dp else 1.dp, TvControlColors.border(focused, hovered), shape)
             .combinedClickable(interactionSource = interaction, indication = null, enabled = enabled,
                 role = Role.Button, onClick = onClick)
+            .tvFocusScale(focused, pressed, TvFocusScale.CHIP)
+            .background(surface, shape)
+            .border(if (focused) 2.dp else 1.dp, TvControlColors.border(focused, hovered), shape)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
