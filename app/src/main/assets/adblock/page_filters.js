@@ -2049,20 +2049,25 @@
     // Generic hiding (EasyList "##.ad-banner", "###sponsor"): like uBO, only the classes and ids
     // that really occur in the page are sent to the engine, in batches, each name once.
     if (!youtube && !data.generichide && typeof bridge.hiddenSelectors === 'function') {
-        var seenClasses = new Set(), seenIds = new Set(), budget = 4000;
+        var seenClasses = new Set(), seenIds = new Set(), seenClassTexts = new Set(), budget = 4000;
+        var attributeOf = Element.prototype.getAttribute;
         var newClasses = [], newIds = [], queue = new Set(), scheduled = false, genericSheet = null, genericRules = 0, genericStyle = null;
         var genericWork = [], genericCursor = 0;
         var genericClock = typeof performance === 'object' && typeof performance.now === 'function' ?
             function () { return performance.now(); } : function () { return Date.now(); };
         var collect = function (el) {
-            var id = el.id;
-            if (typeof id === 'string' && id && !seenIds.has(id) && seenIds.size < budget && !/\s/.test(id)) {
+            var id = attributeOf.call(el, 'id');
+            if (id && !seenIds.has(id) && seenIds.size < budget && !/\s/.test(id)) {
                 seenIds.add(id); newIds.push(id);
             }
-            var list = el.classList;
-            if (!list) return;
+            // Rows and cards repeat the same class text: it is split once, and no classList object
+            // is created for each element of the page.
+            var classes = attributeOf.call(el, 'class');
+            if (!classes || seenClassTexts.has(classes)) return;
+            if (seenClassTexts.size < budget) seenClassTexts.add(classes);
+            var list = classes.split(/\s+/);
             for (var i = 0; i < list.length && seenClasses.size < budget; i++) {
-                if (!seenClasses.has(list[i])) { seenClasses.add(list[i]); newClasses.push(list[i]); }
+                if (list[i] && !seenClasses.has(list[i])) { seenClasses.add(list[i]); newClasses.push(list[i]); }
             }
         };
         var addGeneric = function (selectors) {
@@ -2108,7 +2113,8 @@
                 });
             }
             var deadline = genericClock() + 4, visited = 0;
-            while (genericCursor < genericWork.length && visited < 256 && genericClock() < deadline) {
+            // Reading the clock costs more than reading an element, so it is read every 16 elements.
+            while (genericCursor < genericWork.length && visited < 256 && (visited % 16 || genericClock() < deadline)) {
                 var work = genericWork[genericCursor];
                 if (work.node) { collect(work.node); work.node = null; visited++; }
                 var next = work.iterator ? work.iterator.nextNode() : work.fallback[work.index++];

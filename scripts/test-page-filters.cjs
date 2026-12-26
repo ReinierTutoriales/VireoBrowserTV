@@ -399,6 +399,24 @@ function page(filters, host = 'stream.example', setup = '') {
     churn.flush();
     vm.runInContext(`assert.equal(walks, 1); assert.equal(new Set(names).size, 300);`, churn);
 
+    // Reading the clock and creating classList objects were most of the survey's cost.
+    const cheap = page({}, 'stream.example', `
+        var clock = 0, names = '';
+        performance = {now() { clock++; return 0; }};
+        var nodes = Array.from({length: 200}, (_, i) => ({nodeType: 1, id: '',
+            getAttribute(name) { return name === 'class' ? ' card  row' + (i % 2) + '\\n' : null; },
+            get classList() { throw Error('classList object created'); }}));
+        Element.prototype.getAttribute = function (name) { return this.getAttribute(name); };
+        document.documentElement = nodes[0];
+        document.readyState = 'complete';
+        document.createNodeIterator = function () { var index = 1; return {nextNode() { return nodes[index++]; }}; };
+        VireoBrowserTVApp.hiddenSelectors = function (url, classes) { names += classes; return '[]'; };
+    `);
+    vm.runInContext(`
+        assert.deepEqual(names.split(' ').sort(), ['card', 'row0', 'row1']);
+        assert.ok(clock <= 16, 'clock read ' + clock + ' times');
+    `, cheap);
+
     // The generic sheet is adopted with its first rule and is never visible to the page.
     const generic = page({}, 'stream.example', `
         CSSStyleSheet.prototype.insertRule = function (rule, index) { (this.rules = this.rules || []).splice(index, 0, rule); };
