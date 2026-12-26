@@ -82,13 +82,24 @@ key('BACK', 1.5)
 for url in ('https://example.com/', 'https://www.wikipedia.org/', 'https://developer.android.com/tv'):
     sh('am', 'start', '-a', 'android.intent.action.VIEW', '-d', url, '-n', component); time.sleep(9)
 shot('08-pagina')
-capsule(); shot('09-pagina-capsula')
-go('home_search', 'DPAD_LEFT'); key('DPAD_CENTER', 2); sh('input', 'text', 'e'); time.sleep(2); shot('10-sugerencias')
-key('BACK', 1.2); key('BACK', 1.2)
-capsule()
-menu('history'); shot('11-historial'); key('DPAD_DOWN'); shot('12-historial-fila'); key('BACK', 2)
-capsule()
-menu('favorites'); shot('13-favoritos'); key('BACK', 1.5)
-capsule()
-menu('downloads'); shot('14-descargas'); key('BACK', 2)
+def state(label):
+    print('STATE', label, sorted(x for x in ids() if x), sh('dumpsys input_method | grep -iE "mInputShown|mIsInputViewShown|mImeWindowVis"').split(),
+          sh('dumpsys window | grep -iE "imeInputTarget|imeLayeringTarget"').split(), flush=True)
+
+state('page'); sh('logcat', '-c')
+for i in (1, 2):
+    key('BACK', 1.5); shot(f'09-pagina-atras{i}'); state(f'back{i}')
+print('LOGCAT', sh('logcat -d -v brief | grep -iE "BackPresses|AndroidRuntime|OnBackInvoked|WindowOnBack|BackNav|CoreBack" | tail -60'), flush=True)
+
+def restart():
+    sh('am', 'force-stop', pkg); time.sleep(1); sh('am', 'start', '-n', component); time.sleep(8); state('restart')
+
+restart(); shot('10-pagina-capsula')
+for i in range(3):
+    if 'home_search' in focused(): break
+    go('home_search', 'DPAD_LEFT', 6)
+key('DPAD_CENTER', 2); sh('input', 'text', 'e'); time.sleep(2); shot('10-sugerencias')
+for entry, name in (('history', '11-historial'), ('favorites', '13-favoritos'), ('downloads', '14-descargas')):
+    restart(); menu(entry); shot(name)
+    if entry == 'history': key('DPAD_DOWN'); key('DPAD_DOWN'); shot('12-historial-fila')
 print(sh('dumpsys', 'gfxinfo', pkg)[:1500])
