@@ -21,8 +21,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { variant: antes, run: '51953633133' }
-          - { variant: despues, run: '51982868688' }
+          - { variant: despues, run: '51987372409' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Get the app
