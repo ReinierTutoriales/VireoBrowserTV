@@ -24,6 +24,7 @@ function page(filters, host = 'stream.example', setup = '') {
         var observers = [];
         class MutationObserver { constructor(fn) { this.fn = fn; observers.push(this); } observe() {} disconnect() {} }
         class CSSStyleSheet { replaceSync(css) { this.css = css; } }
+        class Element { getAttribute(name) { return name === 'id' ? this.id : this.classList.join(' '); } }
         var listeners = [];
         function EventTarget() {}
         EventTarget.prototype.addEventListener = function (type, fn) { listeners.push(type); };
@@ -398,6 +399,27 @@ function page(filters, host = 'stream.example', setup = '') {
     churn.flush();
     vm.runInContext(`assert.equal(walks, 1); assert.equal(new Set(names).size, 300);`, churn);
 
+    // The generic sheet is adopted with its first rule and is never visible to the page.
+    const generic = page({}, 'stream.example', `
+        CSSStyleSheet.prototype.insertRule = function (rule, index) { (this.rules = this.rules || []).splice(index, 0, rule); };
+        Document = class { get adoptedStyleSheets() { return this.sheets || []; } set adoptedStyleSheets(v) { this.sheets = Array.from(v); } };
+        delete document.adoptedStyleSheets;
+        Object.setPrototypeOf(document, Document.prototype);
+        document.documentElement = {nodeType: 1, id: '', classList: ['page']};
+        document.readyState = 'complete';
+        VireoBrowserTVApp.hiddenSelectors = function (url, classes) { return classes === 'ad-box' ? '[".ad-box",".ad-box > p"]' : '[]'; };
+    `);
+    vm.runInContext(`
+        assert.equal(document.sheets, undefined, 'No sheet while there is nothing to hide');
+        CSSStyleSheet.prototype.insertRule = function () { throw Error('A page cannot intercept the rules'); };
+        observers[0].fn([{type: 'attributes', target: {nodeType: 1, id: '', classList: ['ad-box']}}]);
+    `, generic);
+    generic.flush();
+    vm.runInContext(`
+        assert.deepEqual(document.sheets[0].rules, ['.ad-box{display:none!important}', '.ad-box > p{display:none!important}']);
+        assert.equal(document.adoptedStyleSheets.length, 0);
+    `, generic);
+
     // The subtree budget counts distinct roots, not repeated notifications at the limit.
     vm.runInContext(`
         nodes.slice(0, 256).forEach(function (node) {
@@ -725,25 +747,40 @@ function page(filters, host = 'stream.example', setup = '') {
         assert.deepEqual(copiedCommands, ['copy', 'copy', 'copy', 'bold']);
     `, controlClipboard);
 
-    // A page that assigns its own sheets keeps the hiding sheet; its value is otherwise untouched.
+    // A page that assigns its own sheets keeps the hiding sheet in the document, and never reads it.
     let sheets = page({ hide: ['.ad'], script: call('remove-cookie', 'tracker') }, 'stream.example', `
         Document = class { get adoptedStyleSheets() { return this.sheets || []; } set adoptedStyleSheets(v) { this.sheets = Array.from(v); } };
         delete document.adoptedStyleSheets;
         Object.setPrototypeOf(document, Document.prototype);
-        var nativeSetter = Function.prototype.toString.call(Object.getOwnPropertyDescriptor(Document.prototype, 'adoptedStyleSheets').set);
+        var nativeSheets = Object.getOwnPropertyDescriptor(Document.prototype, 'adoptedStyleSheets');
+        var nativeText = [nativeSheets.get, nativeSheets.set].map((f) => Function.prototype.toString.call(f));
         cookieJar = ['100%=x', 'tracker=1'];
         location.pathname = '/watch';
     `);
     vm.runInContext(`
-        var hiding = document.adoptedStyleSheets[0], theirs = new CSSStyleSheet(), shadow = new Document();
+        var hiding = document.sheets[0], theirs = new CSSStyleSheet(), other = new CSSStyleSheet(), shadow = new Document();
         assert.match(hiding.css, /\\.ad/);
+        assert.equal(document.adoptedStyleSheets.length, 0, 'A page does not see the hiding sheet');
+        var list = document.adoptedStyleSheets;
         document.adoptedStyleSheets = [theirs];
-        assert.deepEqual(document.adoptedStyleSheets, [theirs, hiding]);
+        assert.deepEqual(document.sheets, [theirs, hiding]);
+        assert.deepEqual(Array.from(document.adoptedStyleSheets), [theirs]);
+        assert.equal(document.adoptedStyleSheets, list, 'The list keeps its identity');
         document.adoptedStyleSheets = document.adoptedStyleSheets.concat([]);
-        assert.equal(document.adoptedStyleSheets.length, 2, 'The hiding sheet is not repeated');
+        assert.deepEqual(document.sheets, [theirs, hiding], 'The hiding sheet is not repeated');
+        // Changes in place reach the document.
+        document.adoptedStyleSheets.push(other);
+        assert.deepEqual(document.sheets, [theirs, other, hiding]);
+        document.adoptedStyleSheets.splice(0, 1);
+        assert.deepEqual(document.sheets, [other, hiding]);
+        assert.deepEqual(Array.from(document.adoptedStyleSheets), [other]);
+        assert.equal(Reflect.set(document.adoptedStyleSheets, 5, theirs), false, 'No gaps, as in the browser');
+        document.adoptedStyleSheets.length = 0;
+        assert.deepEqual(document.sheets, [hiding]);
         shadow.adoptedStyleSheets = [theirs];
         assert.deepEqual(shadow.adoptedStyleSheets, [theirs], 'Other documents are left alone');
-        assert.equal(Function.prototype.toString.call(Object.getOwnPropertyDescriptor(Document.prototype, 'adoptedStyleSheets').set), nativeSetter);
+        var wrapped = Object.getOwnPropertyDescriptor(Document.prototype, 'adoptedStyleSheets');
+        assert.deepEqual([wrapped.get, wrapped.set].map((f) => Function.prototype.toString.call(f)), nativeText);
         assert.ok(cookieJar.includes('tracker=') , 'A cookie named with a stray % does not stop the others');
     `, sheets);
 

@@ -121,18 +121,66 @@
     }
 
     // Constructed sheets are not inline styles: page CSP cannot block them. A page that assigns
-    // document.adoptedStyleSheets replaces the whole list, so the hiding sheets are kept in it.
-    var ownSheets = [];
-    function adopt(sheet) {
-        if (!ownSheets.length) wrapAccessor(window.Document && Document.prototype, 'adoptedStyleSheets', 'set', function (target, self, args) {
-            if (self === document && args[0] && typeof args[0] === 'object') {
-                var sheets = Array.from(args[0]);
-                args[0] = sheets.concat(ownSheets.filter(function (own) { return sheets.indexOf(own) === -1; }));
+    // document.adoptedStyleSheets replaces the whole list, so the hiding sheets are kept in it; and a
+    // page that reads it only finds its own, because the text of ours names every rule in use.
+    // The browser's own accessors are taken before any page script can replace them.
+    var ownSheets = [], pageSheets = [], sheetsView = null;
+    var nativeSheets = window.Document && getOwnPropertyDescriptor(Document.prototype, 'adoptedStyleSheets');
+    var Sheet = typeof CSSStyleSheet === 'function' && 'adoptedStyleSheets' in document ? CSSStyleSheet : null;
+    var insertRule = Sheet && Sheet.prototype.insertRule;
+    function setPageSheets(sheets) {
+        // The native setter checks the values: when it throws, nothing changes here either.
+        nativeSheets.set.call(document, sheets.concat(ownSheets));
+        pageSheets.length = 0;
+        for (var i = 0; i < sheets.length; i++) pageSheets[i] = sheets[i];
+    }
+    function guardSheets() {
+        if (sheetsView || !nativeSheets || !nativeSheets.set || !Proxy_ || !Reflect_) return;
+        pageSheets = Array.from(nativeSheets.get.call(document));
+        // As in the browser's own list: push() and splice() work, there are no gaps, only the last
+        // entry can be deleted and it cannot be frozen.
+        var traps = {
+            set: function (target, key, value) { return traps.defineProperty(target, key, { value: value }); },
+            preventExtensions: function () { return false; },
+            defineProperty: function (target, key, descriptor) {
+                var next = target.slice();
+                if (key === 'length') {
+                    if (!(descriptor.value <= target.length)) return false;
+                    if (descriptor.value === target.length) return true;
+                    next.length = descriptor.value;
+                } else if (typeof key === 'string' && /^\d+$/.test(key)) {
+                    if (Number(key) > target.length || !('value' in descriptor)) return false;
+                    next[key] = descriptor.value;
+                } else {
+                    if (getOwnPropertyDescriptor(target, key) || Object.keys(descriptor).length > 1) return Reflect_.defineProperty(target, key, descriptor);
+                    target[key] = descriptor.value;
+                    return true;
+                }
+                setPageSheets(next);
+                return true;
+            },
+            deleteProperty: function (target, key) {
+                if (typeof key !== 'string' || !/^\d+$/.test(key)) return Reflect_.deleteProperty(target, key);
+                if (Number(key) >= target.length) return true;
+                if (Number(key) !== target.length - 1) return false;
+                setPageSheets(target.slice(0, -1));
+                return true;
             }
-            return Reflect_.apply(target, self, args);
+        };
+        sheetsView = new Proxy_(pageSheets, traps);
+        wrapAccessor(Document.prototype, 'adoptedStyleSheets', 'get', function (target, self, args) {
+            return self === document ? sheetsView : Reflect_.apply(target, self, args);
         });
-        document.adoptedStyleSheets = document.adoptedStyleSheets.concat([sheet]);
+        wrapAccessor(Document.prototype, 'adoptedStyleSheets', 'set', function (target, self, args) {
+            if (self !== document || !args[0] || typeof args[0][Symbol.iterator] !== 'function') return Reflect_.apply(target, self, args);
+            setPageSheets(Array.from(args[0]));
+        });
+    }
+    function adopt(sheet) {
+        guardSheets();
         ownSheets.push(sheet);
+        if (sheetsView) setPageSheets(pageSheets.slice());
+        else document.adoptedStyleSheets = document.adoptedStyleSheets.concat([sheet]);
     }
 
     function stringOf(value) {
@@ -1971,8 +2019,8 @@
         for (var x = 0; x < extraCss.length; x++) css += extraCss[x] + '\n';
         var adopted = false;
         try {
-            if (typeof CSSStyleSheet === 'function' && 'adoptedStyleSheets' in document) {
-                var sheet = new CSSStyleSheet();
+            if (Sheet) {
+                var sheet = new Sheet();
                 sheet.replaceSync(css);
                 adopt(sheet);
                 adopted = true;
@@ -2002,7 +2050,7 @@
     // that really occur in the page are sent to the engine, in batches, each name once.
     if (!youtube && !data.generichide && typeof bridge.hiddenSelectors === 'function') {
         var seenClasses = new Set(), seenIds = new Set(), budget = 4000;
-        var newClasses = [], newIds = [], queue = new Set(), scheduled = false, genericSheet = null, genericStyle = null;
+        var newClasses = [], newIds = [], queue = new Set(), scheduled = false, genericSheet = null, genericRules = 0, genericStyle = null;
         var genericWork = [], genericCursor = 0;
         var genericClock = typeof performance === 'object' && typeof performance.now === 'function' ?
             function () { return performance.now(); } : function () { return Date.now(); };
@@ -2018,10 +2066,17 @@
             }
         };
         var addGeneric = function (selectors) {
+            // Created with its first rule: adopting a sheet makes the browser recompute styles, and
+            // most frames never need one.
+            if (!genericSheet && !genericStyle) {
+                try {
+                    if (Sheet) { genericSheet = new Sheet(); adopt(genericSheet); }
+                } catch (_) { genericSheet = null; }
+            }
             for (var i = 0; i < selectors.length; i++) {
                 var rule = selectors[i] + '{display:none!important}';
                 try {
-                    if (genericSheet) { genericSheet.insertRule(rule, genericSheet.cssRules.length); continue; }
+                    if (genericSheet) { insertRule.call(genericSheet, rule, genericRules); genericRules++; continue; }
                 } catch (_) { continue; }
                 if (!genericStyle) {
                     var root = document.head || document.documentElement;
@@ -2090,12 +2145,8 @@
             }
             queue.add(node);
         };
-        try {
-            if (typeof CSSStyleSheet === 'function' && 'adoptedStyleSheets' in document) {
-                genericSheet = new CSSStyleSheet();
-                adopt(genericSheet);
-            }
-        } catch (_) { genericSheet = null; }
+        // The sheet may come much later; the page must not keep an accessor that would show it.
+        guardSheets();
         onReady(function () {
             if (!document.documentElement) return;
             enqueue(document.documentElement);
