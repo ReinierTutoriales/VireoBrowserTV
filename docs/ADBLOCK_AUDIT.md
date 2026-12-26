@@ -29,6 +29,13 @@ meanwhile. If the cache is unusable, saved text rebuilds it without network acce
 Sub-list composition enforces the same per-list limit as recovery
 and shares a combined budget across subscriptions.
 
+The two AdGuard lists are the builds uBlock Origin subscribes to in its
+[assets.json](https://github.com/gorhill/uBlock/blob/master/assets/assets.json), with
+their source repository as mirror. They are optional: not bundled, last in the shared
+budget, and their absence never holds back the other seven. AdGuard Base is composed
+without its element hiding rules. Reasons and measurements are in the 2026-12-26
+section of `REGRESSION_POLICY.md`.
+
 The default lists are refreshed daily; Quick fixes alone can be revalidated
 after eight hours. No fetch is scheduled in the background. Changing blocking
 globally applies to new requests immediately; reloading to clear an existing

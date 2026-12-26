@@ -533,6 +533,14 @@ function page(filters, host = 'stream.example', setup = '') {
         assert.deepEqual(Object.keys(window).filter(function (key) { return key.indexOf('__vireo') === 0; }), []);
     `, bypass);
 
+    // set-cookie-reload reloads once, and only for a value that untrusted lists may set.
+    const cookieReload = page({ script: call('set-cookie-reload', 'ad', '1') + call('set-cookie-reload', 'id', 'x-y-z') }, 'cookie.example', `
+        var jar = '', reloads = 0;
+        Object.defineProperty(document, 'cookie', { configurable: true, get() { return jar; }, set(v) { jar = v.split(';')[0]; } });
+        location.reload = function () { reloads++; };
+    `);
+    vm.runInContext(`assert.equal(reloads, 1); assert.equal(jar, 'ad=1');`, cookieReload);
+
     // Inserting a real DocumentFragment consumes its children before appendChild returns.
     const fragmentBypass = page({script: call('trusted-prevent-dom-bypass', 'Node.prototype.appendChild', 'fetch')},
         'stream.example', `

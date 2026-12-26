@@ -50,6 +50,31 @@ object FilterListPreprocessor {
         return out.toString()
     }
 
+    /**
+     * Drops element hiding rules (`##selector`, `#?#`, `#$#`) and the comments after the header.
+     * Request rules, scriptlets and `#@#` exceptions stay. Hiding rules take more than half of a
+     * large list's memory and only close gaps where an advertisement was already blocked or is part
+     * of the page itself.
+     */
+    fun withoutHidingRules(text: String): String {
+        val out = StringBuilder(text.length / 2)
+        var header = true
+        forEachLine(text) { line ->
+            val comment = line.startsWith("!")
+            if (!comment && line.isNotEmpty()) header = false
+            if (line.isNotEmpty() && (if (comment) header else !isHidingRule(line))) out.append(line).append('\n')
+        }
+        return out.toString()
+    }
+
+    private fun isHidingRule(line: String): Boolean {
+        val start = line.indexOf('#')
+        if (start < 0) return false
+        var end = start + 1
+        while (end < line.length && (line[end] == '?' || line[end] == '$' || line[end] == '%')) end++
+        return end < line.length && line[end] == '#' && !line.startsWith("+js(", end + 1)
+    }
+
     /** Relative file names of `!#include` directives that survive [applyDirectives]. */
     fun includes(text: String): List<String> {
         val result = ArrayList<String>()

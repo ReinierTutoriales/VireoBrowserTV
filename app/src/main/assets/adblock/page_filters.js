@@ -1357,17 +1357,19 @@
         var maxAge = parseInt(offsetSeconds, 10);
         try { writeCookie(name, encodeURIComponent(text), isNaN(maxAge) ? 31536000 : maxAge, path); } catch (_) {}
     };
-    scriptlets['trusted-set-cookie-reload'] = function (name, value, offsetSeconds, path) {
-        if (!name || value === undefined) return;
-        var text = encodeURIComponent(dynamicValue(String(value)));
-        var current = (document.cookie || '').split(/;\s*/).indexOf(encodeURIComponent(name) + '=' + text) !== -1;
-        if (current) return;
-        scriptlets['trusted-set-cookie'](name, value, offsetSeconds, path);
-        // Reload once: only when the cookie really changed, so this can never loop.
-        if ((document.cookie || '').split(/;\s*/).indexOf(encodeURIComponent(name) + '=' + text) !== -1) {
-            try { location.reload(); } catch (_) {}
-        }
-    };
+    function cookieReload(setter) {
+        return function (name, value, offsetSeconds, path) {
+            if (!name || value === undefined) return;
+            var pair = encodeURIComponent(name) + '=' + encodeURIComponent(dynamicValue(String(value)));
+            function present() { return (document.cookie || '').split(/;\s*/).indexOf(pair) !== -1; }
+            if (present()) return;
+            scriptlets[setter](name, value, offsetSeconds, path);
+            // Reload once: only when the cookie really changed, so this can never loop.
+            if (present()) { try { location.reload(); } catch (_) {} }
+        };
+    }
+    scriptlets['trusted-set-cookie-reload'] = cookieReload('trusted-set-cookie');
+    scriptlets['set-cookie-reload'] = cookieReload('set-cookie');
     scriptlets['remove-cookie'] = function (needle) {
         var matches = matcher(needle || '');
         function clear() {
