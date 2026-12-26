@@ -96,6 +96,75 @@ const frames = () => new Promise((ok) => {
     } };
     requestAnimationFrame(step);
 });
+// The checks that anti-adblock scripts make, run on a neutral page. Each entry that is not "ok" gives us away.
+const detect = async () => {
+    const out = {}, wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    const load = (src) => new Promise((ok) => { const s = document.createElement('script'); s.src = src; s.onload = () => ok('ok'); s.onerror = () => ok('error'); document.head.appendChild(s); setTimeout(() => ok('timeout'), 8000); });
+    const baits = ['adsbox', 'ad-banner', 'pub_300x250 pub_728x90 text-ad textAd text_ad text_ads text-ads text-ad-links', 'banner_ad', 'adsbygoogle', 'ad-placement doubleclick', 'publicidad', 'sponsored-ad'];
+    const els = baits.map((c) => { const e = document.createElement('div'); e.className = c; e.innerHTML = '&nbsp;'; e.style.cssText = 'width:300px;height:250px;position:absolute;left:-9999px'; document.body.appendChild(e); return e; });
+    await wait(1500);
+    out.baits = baits.filter((_, i) => !els[i].offsetHeight || getComputedStyle(els[i]).display === 'none').map((b) => b.slice(0, 30));
+    for (const [name, src, ready] of [
+        ['adsbygoogle', 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js', () => window.adsbygoogle && adsbygoogle.loaded],
+        ['gpt', 'https://securepubads.g.doubleclick.net/tag/js/gpt.js', () => window.googletag && googletag.apiReady],
+        ['analytics', 'https://www.google-analytics.com/analytics.js', () => typeof window.ga === 'function'],
+        ['gtag', 'https://www.googletagmanager.com/gtag/js?id=G-XXXX', () => true],
+        ['apstag', 'https://c.amazon-adsystem.com/aax2/apstag.js', () => !!window.apstag],
+        ['ima', 'https://imasdk.googleapis.com/js/sdkloader/ima3.js', () => !!(window.google && google.ima)],
+        ['prebid', 'https://cdn.jsdelivr.net/npm/prebid.js@latest/dist/not-for-prod/prebid.js', () => true],
+        ['ads.js', 'https://example.com/ads.js', () => true], ['fbevents', 'https://connect.facebook.net/en_US/fbevents.js', () => true],
+        ['taboola', 'https://cdn.taboola.com/libtrc/unip/1/tfa.js', () => true], ['criteo', 'https://static.criteo.net/js/ld/ld.js', () => true]
+    ]) { const state = await load(src); await wait(200); let r; try { r = ready(); } catch (e) { r = String(e); } out['script ' + name] = state + (r === true ? '' : ' ready=' + r); }
+    for (const url of ['https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js', 'https://googleads.g.doubleclick.net/pagead/id', 'https://ad.doubleclick.net/favicon.ico', 'https://static.doubleclick.net/instream/ad_status.js']) {
+        try { const r = await fetch(url, { mode: 'no-cors', cache: 'no-store' }); out['fetch ' + url.slice(8, 60)] = 'ok ' + r.type; } catch (e) { out['fetch ' + url.slice(8, 60)] = e.message; }
+        await new Promise((ok) => { const x = new XMLHttpRequest(); x.onloadend = () => { out['xhr ' + url.slice(8, 60)] = x.status + ' ' + x.responseText.length + ' ' + (x.statusText || ''); ok(); }; try { x.open('GET', url); x.send(); } catch (e) { out['xhr ' + url.slice(8, 60)] = e.message; ok(); } });
+    }
+    const frame = document.createElement('iframe'); document.body.appendChild(frame);
+    const clean = frame.contentWindow, seen = (f, w) => w.Function.prototype.toString.call(f), changed = [], globals = [];
+    const base = Object.getOwnPropertyNames(clean);
+    for (const n of Object.getOwnPropertyNames(window)) if (!base.includes(n) && !/^\d+$/.test(n)) globals.push(n);
+    const compare = (path, a, b, wa) => {
+        for (const key of Reflect.ownKeys(b)) {
+            const da = Object.getOwnPropertyDescriptor(a, key), db = Object.getOwnPropertyDescriptor(b, key);
+            if (!da) { changed.push(path + String(key) + ' missing'); continue; }
+            for (const side of ['value', 'get', 'set']) if (typeof db[side] === 'function') {
+                const f = da[side], g = db[side], why = [];
+                if (typeof f !== 'function') why.push('type'); else {
+                    if (String(f) !== String(g)) why.push('toString');
+                    if (seen(f, clean) !== seen(g, clean)) why.push('toString-iframe');
+                    if (f.name !== g.name || f.length !== g.length) why.push('name');
+                    if (Object.getOwnPropertyNames(f).join() !== Object.getOwnPropertyNames(g).join()) why.push('props');
+                }
+                if (da.enumerable !== db.enumerable || da.configurable !== db.configurable || da.writable !== db.writable) why.push('descriptor');
+                if (why.length) changed.push(path + String(key) + (side === 'value' ? '' : ':' + side) + ' ' + why.join('+'));
+            }
+        }
+        for (const key of Reflect.ownKeys(a)) if (!Object.getOwnPropertyDescriptor(b, key) && path) changed.push(path + String(key) + ' extra');
+    };
+    compare('', window, clean);
+    for (const n of ['Function', 'Object', 'Document', 'Element', 'HTMLElement', 'Node', 'EventTarget', 'XMLHttpRequest', 'Response', 'Request', 'Navigator', 'HTMLMediaElement', 'HTMLVideoElement', 'HTMLScriptElement', 'HTMLIFrameElement', 'Storage', 'History', 'MediaSource', 'Performance', 'MouseEvent', 'CSSStyleSheet', 'Array', 'String', 'Promise', 'RegExp', 'Date'])
+        if (window[n] && clean[n]) compare(n + '.prototype.', window[n].prototype, clean[n].prototype);
+    for (const n of ['JSON', 'Object', 'Reflect', 'Math', 'Array', 'Promise', 'MediaSource', 'URL', 'Date']) if (clean[n]) compare(n + '.', window[n], clean[n]);
+    out.globals = globals.slice(0, 40); out.changed = changed.slice(0, 80);
+    out.sheets = document.adoptedStyleSheets.length;
+    out.navigator = navigator.userAgent;
+    for (const [n, src, test] of [
+        ['fuckadblock', 'https://cdnjs.cloudflare.com/ajax/libs/fuckadblock/3.2.1/fuckadblock.min.js', () => new Promise((ok) => { const f = window.fuckAdBlock; if (!f) return ok('missing'); f.onDetected(() => ok('DETECTED')); f.onNotDetected(() => ok('ok')); f.check(); setTimeout(() => ok('no answer'), 4000); })],
+        ['blockadblock', 'https://cdnjs.cloudflare.com/ajax/libs/blockadblock/3.2.1/blockadblock.min.js', () => new Promise((ok) => { const f = window.blockAdBlock; if (!f) return ok('missing'); f.onDetected(() => ok('DETECTED')); f.onNotDetected(() => ok('ok')); f.check(); setTimeout(() => ok('no answer'), 4000); })]
+    ]) { const state = await load(src); out['library ' + n] = state === 'ok' ? await test() : state; }
+    return out;
+};
+async function detectors() {
+    const cdp = await connect();
+    for (const domain of ['Runtime', 'Page']) await cdp.send(domain + '.enable');
+    await cdp.send('Page.navigate', { url: 'https://example.com/' });
+    await sleep(5000);
+    cdp.send('Runtime.evaluate', { expression: `(${detect})().then((r) => { window.__result = r; }, (e) => { window.__result = { error: e.stack }; })` });
+    let result;
+    for (let i = 0; i < 20 && !result; i++) { await sleep(5000); result = (await cdp.send('Runtime.evaluate', { expression: 'window.__result', returnByValue: true })).result?.value; }
+    print({ step: 'detectors', result });
+    cdp.close();
+}
 async function visit(site) {
     const cdp = await connect();
     const requests = new Map(), errors = [];
@@ -135,6 +204,42 @@ async function visit(site) {
     });
     cdp.close();
 }
+// Which part of the blocker makes an anti-bot service (DataDome) refuse the page: the app runs with
+// its blocker off and each variant gets only one part of it, with a clean session every time.
+async function isolate() {
+    const read = (f) => fs.readFileSync('app/src/main/assets/' + f, 'utf8');
+    const data = fs.readFileSync('scripts/audit-data/elpais.json', 'utf8');
+    const bridge = `Object.defineProperty(window, 'VireoBrowserTVApp', {configurable: true, value: {pageFilters() { return ${JSON.stringify(data)}; }, hiddenSelectors() { return '[]'; }, mediaStarted() {}}});`;
+    const noScript = JSON.stringify({ ...JSON.parse(data), script: '', procedural: [] });
+    const onlyCss = bridge.replace(JSON.stringify(data), JSON.stringify(noScript));
+    const variants = {
+        nada: [],
+        ventana: [read('window_open_decoy.js')],
+        filtros: [bridge + read('adblock/page_filters.js')],
+        soloCss: [onlyCss + read('adblock/page_filters.js')],
+        toString: ['(() => { const n = Function.prototype.toString; const m = new WeakMap(); const p = new Proxy(n, { apply: (t, s, a) => m.has(s) ? m.get(s) : Reflect.apply(t, s, a) }); m.set(p, n.call(n)); Function.prototype.toString = p; })();'],
+        abrirSinMascara: ['window.open = new Proxy(window.open, { apply: (t, s, a) => Reflect.apply(t, s, a) });'],
+        red: { block: ['*demdex.net*', '*AppMeasurement*', '*smetrics.*', '*doubleclick*', '*googlesyndication*', '*prisasd.com*', '*fundingchoices*', '*amazon-adsystem*', '*google-analytics*', '*googletagmanager*', '*chartbeat*', '*permutive*', '*scorecardresearch*'] },
+        nada2: []
+    };
+    const names = Object.keys(variants); const turn = Number(process.env.TURN || 0) * 3 % names.length;
+    for (const site of ['https://elpais.com/', 'https://as.com/', 'https://cadenaser.com/', 'https://www.leboncoin.fr/', 'https://www.tripadvisor.com/'])
+        for (const name of [...names.slice(turn), ...names.slice(0, turn)]) {
+            try {
+                const cdp = await connect(), variant = variants[name];
+                for (const domain of ['Network', 'Runtime', 'Page']) await cdp.send(domain + '.enable');
+                await cdp.send('Page.navigate', { url: 'about:blank' }); await sleep(800);
+                await cdp.send('Network.clearBrowserCookies'); await cdp.send('Network.clearBrowserCache');
+                for (const source of Array.isArray(variant) ? variant : []) await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source });
+                if (variant.block) await cdp.send('Network.setBlockedURLs', { urls: variant.block });
+                await cdp.send('Page.navigate', { url: site }); await sleep(9000);
+                const r = await cdp.send('Runtime.evaluate', { returnByValue: true, expression: `({ text: (document.body?.innerText || '').length, dd: [...document.querySelectorAll('iframe')].some((f) => /captcha-delivery/.test(f.src)), title: document.title.slice(0, 40) })` });
+                print({ step: 'isolate', site, part: name, ...(r.result?.value || r) });
+                if (site.includes('elpais')) shot('aislar-' + name);
+                cdp.close(); await sleep(300);
+            } catch (error) { print({ step: 'isolate', site, part: name, failure: String(error).slice(0, 150) }); }
+        }
+}
 (async () => {
     const start = `am start -W -n ${PACKAGE}/.activity.main.MainActivity`;
     print({ step: 'first start', out: shell(start).replace(/\s+/g, ' ') });
@@ -154,8 +259,10 @@ async function visit(site) {
     shell('logcat -c');
     print({ step: 'second start', out: shell(`${start} -d https://example.com/`).replace(/\s+/g, ' ') });
     // Same time for every variant: downloading and compiling the lists happens here.
-    await sleep(100000);
+    await sleep(process.env.MODE === 'isolate' ? 5000 : 100000);
+    if (process.env.MODE === 'isolate') { await isolate(); process.exit(0); }
     print({ step: 'lists', log: shell('logcat -d').split('\n').filter((l) => /adblock|filter list/i.test(l)).slice(0, 15), webview: shell('dumpsys webviewupdate').split('\n').slice(0, 3).join(' ') });
+    try { await detectors(); } catch (error) { print({ step: 'detectors', failure: String(error).slice(0, 200) }); }
     for (const site of fs.readFileSync(sitesFile, 'utf8').split('\n').map((s) => s.trim()).filter((s) => s && !s.startsWith('#'))) {
         try { await visit(site); } catch (error) { print({ site, failure: String(error.message || error).slice(0, 200), pid: pid() }); if (!pid()) { shell(`${start} -d https://example.com/`); await sleep(15000); } }
     }

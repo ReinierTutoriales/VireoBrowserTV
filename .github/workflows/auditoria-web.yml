@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  CANDIDATE_RUN: '51965095067'
+  CANDIDATE_RUN: '51969235062'
 
 jobs:
   web:
@@ -25,12 +25,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - variant: publicada
-            blocking: 'on'
-          - variant: nueva
-            blocking: 'on'
-          - variant: sinbloqueo
-            blocking: 'off'
+          - {variant: publicada, blocking: 'on', mode: sites, turn: 0}
+          - {variant: nueva, blocking: 'on', mode: sites, turn: 0}
+          - {variant: sinbloqueo, blocking: 'off', mode: sites, turn: 0}
+          - {variant: aislar0, blocking: 'off', mode: isolate, turn: 0}
+          - {variant: aislar1, blocking: 'off', mode: isolate, turn: 1}
+          - {variant: aislar2, blocking: 'off', mode: isolate, turn: 2}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Get the app
@@ -54,6 +54,9 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Open real pages
+        env:
+          MODE: ${{ matrix.mode }}
+          TURN: ${{ matrix.turn }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 36
