@@ -232,6 +232,20 @@ function page(filters, host = 'stream.example', setup = '') {
         assert.equal(parsed.video.id, 'x');
     `, c);
 
+    // uBO "[-]" drops whole array items and "{-}" whole properties; other items stay.
+    c = page({ script: call('json-prune', 'entries.[-].command.ad.isAd') + call('json-prune', 'units.{-}.promo.id') +
+        call('json-prune', 'title', 'guard.[-].flag') });
+    vm.runInContext(`
+        var feed = JSON.parse('{"entries":[{"command":{"ad":{"isAd":true}}},{"command":{"id":1}},null,{"command":{"ad":{"isAd":true}}},{"command":{"id":2}}]}');
+        assert.equal(JSON.stringify(feed), '{"entries":[{"command":{"id":1}},null,{"command":{"id":2}}]}');
+        var units = JSON.parse('{"units":{"a":{"promo":{"id":7}},"b":{"story":1}}}');
+        assert.equal(JSON.stringify(units), '{"units":{"b":{"story":1}}}');
+        assert.equal(JSON.stringify(JSON.parse('{"units":[{"promo":{"id":7}}]}')), '{"units":[{"promo":{"id":7}}]}');
+        // A required path only tests; it never removes what it matched.
+        assert.equal(JSON.stringify(JSON.parse('{"title":"x","guard":[{"flag":1}]}')), '{"guard":[{"flag":1}]}');
+        assert.equal(JSON.stringify(JSON.parse('{"title":"x","guard":[{}]}')), '{"title":"x","guard":[{}]}');
+    `, c);
+
     // remove-node-text acts on scripts added later and honours excludes; addEventListener-defuser honours elements.
     c = page({ script: call('remove-node-text', 'script', 'adsbygoogle', 'excludes', 'self.__next') +
         call('addEventListener-defuser', 'click', '', 'elements', '#get-link-button') +

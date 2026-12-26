@@ -615,22 +615,33 @@
     /** Dot paths with "[]" or "*" for any array element / property. */
     function walkPath(root, path, remove) {
         var parts = path.split('.');
-        function walk(node, index) {
+        function walk(node, index, remove) {
             if (node === null || typeof node !== 'object') return false;
             var key = parts[index], last = index === parts.length - 1, found = false;
+            // uBO "[-]" and "{-}": remove each array item or property that contains the rest of the path.
+            if (key === '[-]' || key === '{-}') {
+                if (last || (key === '[-]') !== Array.isArray(node)) return false;
+                Object.keys(node).reverse().forEach(function (name) {
+                    if (!walk(node[name], index + 1, false)) return;
+                    found = true;
+                    if (!remove) return;
+                    if (key === '[-]') node.splice(name, 1); else delete node[name];
+                });
+                return found;
+            }
             if (key === '[]' || key === '*') {
                 var keys = Object.keys(node);
                 for (var i = 0; i < keys.length; i++) {
                     if (last) { found = true; if (remove) delete node[keys[i]]; }
-                    else if (walk(node[keys[i]], index + 1)) found = true;
+                    else if (walk(node[keys[i]], index + 1, remove)) found = true;
                 }
                 return found;
             }
             if (!Object.prototype.hasOwnProperty.call(node, key)) return false;
             if (last) { if (remove) delete node[key]; return true; }
-            return walk(node[key], index + 1);
+            return walk(node[key], index + 1, remove);
         }
-        return walk(root, 0);
+        return walk(root, 0, remove);
     }
 
     function pruner(prunePaths, requiredPaths) {
