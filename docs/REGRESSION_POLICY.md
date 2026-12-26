@@ -437,6 +437,22 @@ ahorraba 2 MB, pero dejaba a la vista anuncios que sirve la propia página. El t
 varía entre ejecuciones más que entre configuraciones, así que no se afirma mejora ni pérdida de
 velocidad al navegar.
 
+Con la app abierta en emuladores de Android 16 (WebView 133), alternando versiones en el mismo
+emulador, nueve cargas de cada web (Infobae, Marca, Daily Mail y Speedtest; suma de medianas):
+
+| | 3.1.13 | Esta rama | Sin bloqueador |
+|---|---|---|---|
+| Peticiones que llegan a la red | 380 | 385 | 1.375 |
+| Datos descargados | 11,2 MB | 11,2 MB | 21,3 MB |
+| JavaScript ejecutado | 4,8 s | 4,9 s | 14,8 s |
+| Trabajo total de la página | 13,1 s | 12,5 s | 34,7 s |
+| Memoria del proceso de la app (mediana) | 115 MB | 122 MB | 144 MB |
+
+La rama no navega más rápido que la 3.1.13: las diferencias entre ambas están dentro de la variación.
+El abaratamiento del recorrido solo se nota en la página de prueba. Las dos listas nuevas cuestan unos
+7 MB en la app. El script de la prueba está en la rama `auditoria/app-en-emulador`. YouTube, Fandom y
+los sitios con DataDome rechazan a los servidores de GitHub también sin bloqueador, y quedan sin probar.
+
 Lo que una página todavía puede detectar: que un elemento con nombre de anuncio está oculto, y las
 funciones sustituidas (también la lectura de `adoptedStyleSheets`) si las compara con las de un
 iframe limpio. WebView no ofrece un modo de evitarlo sin perder esas funciones.
