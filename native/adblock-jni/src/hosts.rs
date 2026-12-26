@@ -1,7 +1,7 @@
-//! Rules that block a whole hostname (`||host^`, optionally `$third-party`), kept as one number
-//! each instead of a rule of the engine.
+//! Rules that block a whole hostname (`||host^`, alone or with one option of [TABLES]), kept as one
+//! number each instead of a rule of the engine.
 //!
-//! They are almost half of the default rules. In the engine each one is a record with its pattern
+//! They are more than half of the default network rules. In the engine each one is a record with its pattern
 //! that is compared with the URL; here a request looks up its hostname and parent domains in a
 //! sorted table. A match is reported to the engine as an already matched rule, so exceptions,
 //! `$important` and redirects are decided by the engine as before.
@@ -9,16 +9,25 @@
 use adblock::request::{Request, RequestType};
 use std::collections::HashSet;
 
-/// One table per option: any request, and `$third-party` requests only.
+/// Spellings of the only option of each table. An option is a table of its own because `$badfilter`
+/// disables the rule written with that same option and no other.
+const TABLES: [&[&str]; 5] = [&[""], &["third-party", "3p"], &["popup"], &["all"], &["document", "doc"]];
+const ANY: usize = 0;
+const THIRD_PARTY: usize = 1;
+const POPUP: usize = 2;
+const ALL: usize = 3;
+const DOCUMENT: usize = 4;
+
+/// One table per entry of [TABLES].
 #[derive(Default, PartialEq, Debug)]
 pub struct Hosts {
-    tables: [Vec<u64>; 2],
+    tables: [Vec<u64>; TABLES.len()],
 }
 
 #[derive(Default)]
 pub struct HostsBuilder {
     hosts: Hosts,
-    disabled: [HashSet<u64>; 2],
+    disabled: [HashSet<u64>; TABLES.len()],
 }
 
 /// Hostname, table and whether the line is a `$badfilter` that disables that same rule.
@@ -29,13 +38,19 @@ fn parse(line: &str) -> Option<(&str, usize, bool)> {
     {
         return None;
     }
-    let (table, disabled) = match options {
-        "" => (0, false),
-        "$third-party" | "$3p" => (1, false),
-        "$badfilter" => (0, true),
-        "$third-party,badfilter" | "$3p,badfilter" | "$badfilter,third-party" | "$badfilter,3p" => (1, true),
-        _ => return None,
+    let (option, disabled) = match options {
+        "" => ("", false),
+        _ => match options.strip_prefix('$')? {
+            "" => return None,
+            "badfilter" => ("", true),
+            other => match other.strip_suffix(",badfilter").or_else(|| other.strip_prefix("badfilter,")) {
+                Some("") => return None,
+                Some(option) => (option, true),
+                None => (other, false),
+            },
+        },
     };
+    let table = TABLES.iter().position(|names| names.contains(&option))?;
     Some((host, table, disabled))
 }
 
@@ -69,16 +84,20 @@ impl HostsBuilder {
 
 impl Hosts {
     /// Without a type, a rule for a whole hostname covers the page itself and everything it loads,
-    /// but not popups.
+    /// but not popups, which need `$popup` or `$all`.
     pub fn matches(&self, request: &Request) -> bool {
-        if matches!(request.request_type, RequestType::Popup | RequestType::Csp) {
-            return false;
-        }
+        let tables: &[usize] = match (&request.request_type, request.is_third_party) {
+            (RequestType::Csp, _) => return false,
+            (RequestType::Popup, _) => &[POPUP, ALL],
+            (RequestType::Document, true) => &[ANY, THIRD_PARTY, ALL, DOCUMENT],
+            (RequestType::Document, false) => &[ANY, ALL, DOCUMENT],
+            (_, true) => &[ANY, THIRD_PARTY, ALL],
+            (_, false) => &[ANY, ALL],
+        };
         let host = request.hostname.as_str();
         std::iter::once(0).chain(host.match_indices('.').map(|(dot, _)| dot + 1)).any(|start| {
             let key = hash(&host[start..]);
-            self.tables[0].binary_search(&key).is_ok() ||
-                (request.is_third_party && self.tables[1].binary_search(&key).is_ok())
+            tables.iter().any(|&table| self.tables[table].binary_search(&key).is_ok())
         })
     }
 
@@ -92,7 +111,7 @@ impl Hosts {
         out
     }
 
-    /// None unless the bytes are exactly two sorted tables.
+    /// None unless the bytes are exactly the sorted tables.
     pub fn from_bytes(mut bytes: &[u8]) -> Option<Self> {
         let mut hosts = Hosts::default();
         for table in &mut hosts.tables {

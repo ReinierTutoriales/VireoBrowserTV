@@ -760,7 +760,9 @@ mod tests {
     fn hostname_rules_decide_as_the_engine_does_and_survive_the_cache() {
         let rules = "||ads.test^\n||tracker.test^$third-party\n||3p.test^$3p\n||off.test^\n||kept.test^$third-party\n\
             ||off.test^$badfilter\n||kept.test^$badfilter\n@@||ads.test/ok^\n@@||free.ads.test^\n||ads.test/vip^$important\n\
-            ||under_score.test^\n||127.0.0.1^\n||sub.deep.test^\n||ads.test^$script,redirect-rule=noopjs";
+            ||under_score.test^\n||127.0.0.1^\n||sub.deep.test^\n||ads.test^$script,redirect-rule=noopjs\n\
+            ||pop.test^$popup\n||page.test.evil^$doc\n||doc.test^$document\n||every.test^$all\n@@||every.test/ok^$popup\n\
+            ||half.test^$popup\n||half.test^$all\n||half.test^$all,badfilter\n||gone.test^$doc\n||gone.test^$badfilter,doc";
         let engine = engine_for(rules);
         // The same rules inside the engine alone.
         let mut set = FilterSet::new(false);
@@ -773,7 +775,8 @@ mod tests {
             "websocket", "object", "other", "csp_report"];
         let mut blocked = 0;
         for host in ["ads.test", "a.b.ads.test", "free.ads.test", "noads.test", "ads.test.evil", "tracker.test", "x.tracker.test",
-            "3p.test", "off.test", "kept.test", "under_score.test", "127.0.0.1", "deep.test", "sub.deep.test", "test"] {
+            "3p.test", "off.test", "kept.test", "under_score.test", "127.0.0.1", "deep.test", "sub.deep.test", "test",
+            "pop.test", "page.test.evil", "doc.test", "every.test", "x.every.test", "half.test", "gone.test"] {
             for path in ["", "ok", "vip", "a.js?u=ads.test"] {
                 for (page, kind) in ["https://page.test/", "https://www.tracker.test/"].iter().flat_map(|p| kinds.map(|k| (p, k))) {
                     for scheme in ["https", "http", "wss"] {
