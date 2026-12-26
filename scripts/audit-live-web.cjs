@@ -154,7 +154,7 @@ const detect = async () => {
     ]) { const state = await load(src); out['library ' + n] = state === 'ok' ? await test() : state; }
     return out;
 };
-async function detectors() {
+async function detectors(name) {
     const cdp = await connect();
     for (const domain of ['Runtime', 'Page']) await cdp.send(domain + '.enable');
     await cdp.send('Page.navigate', { url: 'https://example.com/' });
@@ -162,7 +162,7 @@ async function detectors() {
     cdp.send('Runtime.evaluate', { expression: `(${detect})().then((r) => { window.__result = r; }, (e) => { window.__result = { error: e.stack }; })` });
     let result;
     for (let i = 0; i < 20 && !result; i++) { await sleep(5000); result = (await cdp.send('Runtime.evaluate', { expression: 'window.__result', returnByValue: true })).result?.value; }
-    print({ step: 'detectors', result });
+    print({ step: 'detectors', name, result });
     cdp.close();
 }
 async function visit(site) {
@@ -240,7 +240,36 @@ async function isolate() {
             } catch (error) { print({ step: 'isolate', site, part: name, failure: String(error).slice(0, 150) }); }
         }
 }
+// Same emulator, same pages, alternating the published app, the candidate and the candidate with its
+// blocker off: the only fair way to compare times.
+async function compare() {
+    const start = `am start -W -n ${PACKAGE}/.activity.main.MainActivity`;
+    const sites = fs.readFileSync(sitesFile, 'utf8').split('\n').map((l) => l.trim()).filter(Boolean);
+    const order = [['publicada', 'published.apk', true], ['nueva', 'app.apk', true], ['apagado', 'app.apk', false]];
+    for (let round = 0; round < 3; round++) for (const [name, apk, on] of [...order.slice(round), ...order.slice(0, round)]) {
+        shell(`pm uninstall ${PACKAGE}`); adb('install', '-g', apk);
+        shell(start); await sleep(30000); shell(`am force-stop ${PACKAGE}`);
+        const file = `/data/data/${PACKAGE}/shared_prefs/` + shell(`cd /data/data/${PACKAGE}/shared_prefs && grep -l minimal_home_search_migrated *.xml`).trim().split('\n')[0];
+        const xml = shell(`cat ${file}`).replace('</map>', `<boolean name="web_engine_debug" value="true" /><boolean name="adblock_enabled" value="${on}" /></map>`);
+        fs.writeFileSync('prefs.xml', xml); adb('push', 'prefs.xml', '/data/local/tmp/prefs.xml'); shell(`cat /data/local/tmp/prefs.xml > ${file}`);
+        const cold = [1, 2, 3].map(() => { shell(`am force-stop ${PACKAGE}`); return Number(/TotalTime: (\d+)/.exec(shell(start))?.[1]); });
+        print({ step: 'cold', name, round, cold }); await sleep(12000);
+        if (name !== 'apagado' && round === 0) { try { await detectors(name); } catch (error) { print({ step: 'detectors', name, failure: String(error).slice(0, 200) }); } }
+        for (const site of sites) try {
+            const cdp = await connect(); let requests = 0, bytes = 0;
+            cdp.on(({ method, params }) => { if (method === 'Network.responseReceived' && params.response.remoteIPAddress) requests++; if (method === 'Network.loadingFinished') bytes += params.encodedDataLength; });
+            for (const domain of ['Network', 'Page', 'Performance']) await cdp.send(domain + '.enable');
+            await cdp.send('Network.clearBrowserCache'); await cdp.send('Page.navigate', { url: site }); await sleep(13000);
+            const m = Object.fromEntries(((await cdp.send('Performance.getMetrics')).metrics || []).map((x) => [x.name, x.value]));
+            const r = await cdp.send('Runtime.evaluate', { returnByValue: true, expression: "({ fcp: Math.round(performance.getEntriesByName('first-contentful-paint')[0]?.startTime || 0), load: Math.round(performance.getEntriesByType('navigation')[0]?.loadEventEnd || 0), text: document.body.innerText.length })" });
+            print({ step: 'ab', name, round, site, requests, kb: Math.round(bytes / 1024), script: Math.round(m.ScriptDuration * 1000), style: Math.round(m.RecalcStyleDuration * 1000), task: Math.round(m.TaskDuration * 1000), heap: Math.round(m.JSHeapUsedSize / 1048576), ...r.result?.value });
+            cdp.close();
+        } catch (error) { print({ step: 'ab', name, round, site, failure: String(error).slice(0, 150) }); }
+        print({ step: 'memory', name, round, memory: memory() });
+    }
+}
 (async () => {
+    if (process.env.MODE === 'compare') { await compare(); process.exit(0); }
     const start = `am start -W -n ${PACKAGE}/.activity.main.MainActivity`;
     print({ step: 'first start', out: shell(start).replace(/\s+/g, ' ') });
     await sleep(15000);

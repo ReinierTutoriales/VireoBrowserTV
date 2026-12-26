@@ -25,12 +25,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {variant: publicada, blocking: 'on', mode: sites, turn: 0}
-          - {variant: nueva, blocking: 'on', mode: sites, turn: 0}
-          - {variant: sinbloqueo, blocking: 'off', mode: sites, turn: 0}
-          - {variant: aislar0, blocking: 'off', mode: isolate, turn: 0}
-          - {variant: aislar1, blocking: 'off', mode: isolate, turn: 1}
-          - {variant: aislar2, blocking: 'off', mode: isolate, turn: 2}
+          - {variant: comparar0, blocking: 'on', mode: compare, turn: 0}
+          - {variant: comparar1, blocking: 'on', mode: compare, turn: 1}
+          - {variant: comparar2, blocking: 'on', mode: compare, turn: 2}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Get the app
@@ -45,7 +42,8 @@ jobs:
             signer=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)
             "$signer" sign --ks k.jks --ks-pass pass:android --out app.apk "$(find candidate -name '*x86_64*.apk')"
           fi
-          sha256sum app.apk
+          gh release download v3.1.13 -p '*x86_64.apk' -O published.apk
+          sha256sum app.apk published.apk
           npm install --no-save ws
           pip install --user --break-system-packages pillow
       - name: Enable KVM
