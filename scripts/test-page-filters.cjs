@@ -1,10 +1,9 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-// The app injects the asset compacted (AdblockPageController.compact): test exactly that text.
-const compact = (text) => text.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('//')).join('\n');
-const source = compact(fs.readFileSync('app/src/main/assets/adblock/page_filters.js', 'utf8'));
-new Function(compact(fs.readFileSync('app/src/main/assets/window_open_decoy.js', 'utf8')));
+const { asset, shared } = require('./injected-asset.cjs');
+const source = asset('adblock/page_filters.js');
+new Function(asset('window_open_decoy.js'));
 
 /** Output format of adblock-rust's injected_script for our template resources. */
 function call(name, ...args) {
@@ -56,13 +55,12 @@ function page(filters, host = 'stream.example', setup = '') {
             return JSON.stringify(filterReads === 1 ? { pending: true } : { hide: ['.late-ad'], script: '' });
         };
     `);
-    vm.runInContext(`assert.equal(window.__vireoPageFilters, undefined);`, delayed);
+    assert.equal(shared(delayed).pageFilters, 'waiting');
     vm.runInContext(source, delayed); // Reinjection while waiting must not create another timer.
     delayed.flush();
     vm.runInContext(`
         assert.equal(filterReads, 2);
         assert.equal('VireoBrowserTVApp' in window, false);
-        assert.equal(window.__vireoPageFilters, true);
         assert.match(document.adoptedStyleSheets[0].css, /late-ad/);
     `, delayed);
     let waiting = page({}, 'stream.example', `
@@ -70,7 +68,8 @@ function page(filters, host = 'stream.example', setup = '') {
         VireoBrowserTVApp.pageFilters = function () { filterReads++; return '{"pending":true}'; };
     `);
     waiting.flush();
-    vm.runInContext(`assert.equal(filterReads, 13); assert.equal(window.__vireoPageFilters, undefined);`, waiting);
+    vm.runInContext(`assert.equal(filterReads, 13);`, waiting);
+    assert.notEqual(shared(waiting).pageFilters, 'ready');
     let empty = page({}, 'stream.example', `var filterReads = 0; VireoBrowserTVApp.pageFilters = function () { filterReads++; return '{}'; };`);
     empty.flush();
     vm.runInContext(`assert.equal(filterReads, 1);`, empty);
@@ -568,10 +567,23 @@ function page(filters, host = 'stream.example', setup = '') {
         assert.equal(Function.prototype.toString.call(window.fetch), fetchText);
         assert.equal(Function.prototype.toString.call(Node.prototype.appendChild), 'function appendChild(node) { return node; }');
         assert.equal(Function.prototype.toString.call(Function.prototype.toString), 'function toString() { [native code] }');
-        // Browser markers are readable by the browser but not listed among window keys.
-        assert.equal(window.__vireoPageFilters, true);
-        assert.deepEqual(Object.keys(window).filter(function (key) { return key.indexOf('__vireo') === 0; }), []);
     `, bypass);
+
+    // Nothing of the browser stays in window; its state is reachable even after the page wraps
+    // toString as zone.js does, dropping the arguments.
+    const clean = page({ hide: ['.ad'] }, 'stream.example', `
+        VireoDownload = { postMessage() {} };
+        var before = Reflect.ownKeys(window);
+    `);
+    vm.runInContext(`
+        assert.deepEqual(Reflect.ownKeys(window).filter((key) => !before.includes(key)), []);
+        assert.equal(typeof VireoDownload + typeof VireoBrowserTVApp, 'undefinedundefined');
+        const original = Function.prototype.toString;
+        Function.prototype.toString = function () { return original.call(this); };
+        assert.equal(Function.prototype.toString.call(Array), 'function Array() { [native code] }');
+    `, clean);
+    assert.equal(shared(clean).pageFilters, 'ready');
+    assert.equal(typeof shared(clean).download.postMessage, 'function');
 
     // set-cookie-reload reloads once, and only for a value that untrusted lists may set.
     const cookieReload = page({ script: call('set-cookie-reload', 'ad', '1') + call('set-cookie-reload', 'id', 'x-y-z') }, 'cookie.example', `

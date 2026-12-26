@@ -49,7 +49,7 @@ class YouTubeAdblockControllerTest {
         val controller = YouTubeAdblockController(webView)
         controller.setEnabled(true)
         assertEquals(1, evaluated.size)
-        assertTrue(evaluated[0].contains(InjectedScript.nameOf("__vireoYouTubeAdblock")))
+        assertTrue(evaluated[0].contains(InjectedScript.nameOf("vireoBrowserTVShared")))
 
         controller.setEnabled(true)
         assertEquals("Repeated setEnabled(true) on resume must not re-evaluate", 1, evaluated.size)
@@ -57,8 +57,8 @@ class YouTubeAdblockControllerTest {
         controller.setEnabled(false)
         assertEquals(2, evaluated.size)
         assertTrue(evaluated[1].contains("setEnabled(false)"))
-        assertTrue("Both scripts must use the same handle",
-            evaluated[1].contains(InjectedScript.nameOf("__vireoYouTubeAdblock")))
+        assertTrue("Both scripts must find the same state",
+            evaluated[1].contains(InjectedScript.nameOf("vireoBrowserTVShared")))
 
         controller.setEnabled(false)
         assertEquals("Repeated setEnabled(false) must not re-evaluate", 2, evaluated.size)

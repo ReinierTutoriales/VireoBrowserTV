@@ -563,6 +563,7 @@ scripts/audit-apk-provenance.py	PROPIO
 scripts/capture-webview-memory.py	PROPIO
 scripts/check-release-target.sh	PROPIO
 scripts/check-source-inventory.py	PROPIO
+scripts/injected-asset.cjs	PROPIO
 scripts/integrate-dependencies.sh	PROPIO
 scripts/update-dependencies.py	PROPIO
 scripts/check-startup-avd.sh	PROPIO

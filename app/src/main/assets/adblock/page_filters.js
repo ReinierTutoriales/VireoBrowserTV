@@ -13,13 +13,12 @@
     // Native JSON functions, before the page or a scriptlet can wrap them. Retries reuse them too.
     json = json || { parse: JSON.parse, stringify: JSON.stringify };
     try { delete window.VireoBrowserTVApp; } catch (_) {}
-    if (window.__vireoPageFilters || window.__vireoPageFiltersWaiting) return;
-    if (window.VireoDownload) mark('VireoDownload', window.VireoDownload);
-    // Browser markers are not enumerable, so detectors that list window keys do not see them.
-    function mark(name, value) {
-        try {
-            Object.defineProperty(window, name, { value: value, writable: true, configurable: true, enumerable: false });
-        } catch (_) {}
+    var shared = __VIREO_SHARED__;
+    if (shared.pageFilters) return;
+    // The download channel of generic_injects.js leaves the page's global scope too.
+    if (window.VireoDownload) {
+        shared.download = window.VireoDownload;
+        try { delete window.VireoDownload; } catch (_) {}
     }
     if (!bridge || typeof bridge.pageFilters !== 'function') return;
     var href = String(location.href);
@@ -27,8 +26,8 @@
     // Tell the browser once that the user is watching media here: popups opened from then on must
     // not replace the player. Muted autoplay (ads, previews) and short clips do not count. Media
     // events do not bubble, so listen in the capture phase.
-    if (!window.__vireoMediaTracking && typeof bridge.mediaStarted === 'function' && typeof document.addEventListener === 'function') {
-        mark('__vireoMediaTracking', true);
+    if (!shared.mediaTracking && typeof bridge.mediaStarted === 'function' && typeof document.addEventListener === 'function') {
+        shared.mediaTracking = true;
         var onMedia = function (event) {
             var media = event && event.target;
             if (!media || media.paused || media.muted || media.volume === 0) return;
@@ -48,15 +47,15 @@
         // Only an explicit pending response is retried. One timer per document, bounded
         // to twelve retries (about 36 s); a valid empty result is final.
         if (attempt < 12) {
-            mark('__vireoPageFiltersWaiting', true);
+            shared.pageFilters = 'waiting';
             setTimeout(function () {
-                mark('__vireoPageFiltersWaiting', false);
+                shared.pageFilters = '';
                 applyPageFilters(attempt + 1, bridge, json);
             }, Math.min(100 * Math.pow(2, attempt), 5000));
         }
         return;
     }
-    mark('__vireoPageFilters', true);
+    shared.pageFilters = 'ready';
     var parseJson = json.parse, stringifyJson = json.stringify;
     var Reflect_ = window.Reflect, Proxy_ = window.Proxy;
     var defineProperty = Object.defineProperty, getOwnPropertyDescriptor = Object.getOwnPropertyDescriptor;
@@ -85,23 +84,7 @@
         return function (text) { return re.test(String(text)) !== not; };
     }
 
-    // V8 prints a Proxy as "function () { [native code] }": Function.prototype.toString answers
-    // the wrapped original's text instead, so detectors comparing it see the native method.
-    var masks = typeof WeakMap === 'function' ? new WeakMap() : null, toStringMasked = false;
-    function cloak(proxy, of) {
-        if (!masks) return proxy;
-        try { masks.set(proxy, Function.prototype.toString.call(of)); } catch (_) {}
-        if (!toStringMasked) {
-            toStringMasked = true;
-            var toString = Function.prototype.toString;
-            try {
-                Function.prototype.toString = cloak(new Proxy_(toString, { apply: function (target, self, args) {
-                    return masks.has(self) ? masks.get(self) : Reflect_.apply(target, self, args);
-                } }), toString);
-            } catch (_) {}
-        }
-        return proxy;
-    }
+    var cloak = shared.cloak;
 
     function wrapFunction(owner, name, handler) {
         var original = owner && owner[name];

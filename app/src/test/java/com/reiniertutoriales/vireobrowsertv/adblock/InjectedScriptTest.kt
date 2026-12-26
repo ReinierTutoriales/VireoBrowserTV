@@ -15,5 +15,8 @@ class InjectedScriptTest {
         assertEquals("window.${InjectedScript.nameOf("__vireoPageFilters")};", InjectedScript.prepare("window.__vireoPageFilters;"))
         assertEquals("The native engine's marker and the policy placeholder are not handles",
             "/@VIREO@/ __VIREO_MEDIA_POLICY__", InjectedScript.prepare("/@VIREO@/ __VIREO_MEDIA_POLICY__"))
+        val state = InjectedScript.prepare("__VIREO_SHARED__.play()")
+        assertTrue(state.endsWith(")().play()") && state.contains("function ${InjectedScript.nameOf("vireoBrowserTVShared")}()"))
+        assertFalse("The shared state does not name the browser", state.contains("vireo", ignoreCase = true))
     }
 }

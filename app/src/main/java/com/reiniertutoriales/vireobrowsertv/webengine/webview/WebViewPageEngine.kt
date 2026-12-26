@@ -139,14 +139,14 @@ class WebViewPageEngine(val tab: BrowserTab) : PageEngine {
     /** Calls the function generic_injects.js defines for the page's main video. */
     override fun media(command: MediaCommand) {
         val call = when (command) {
-            MediaCommand.PLAY_PAUSE -> "vireoBrowserTVTogglePlayback()"
-            MediaCommand.PLAY -> "vireoBrowserTVPlay()"
-            MediaCommand.PAUSE -> "vireoBrowserTVPause()"
-            MediaCommand.STOP -> "vireoBrowserTVStopPlayback()"
-            MediaCommand.REWIND -> "vireoBrowserTVRewind()"
-            MediaCommand.FAST_FORWARD -> "vireoBrowserTVFastForward()"
+            MediaCommand.PLAY_PAUSE -> "togglePlayback"
+            MediaCommand.PLAY -> "play"
+            MediaCommand.PAUSE -> "pause"
+            MediaCommand.STOP -> "stopPlayback"
+            MediaCommand.REWIND -> "rewind"
+            MediaCommand.FAST_FORWARD -> "fastForward"
         }
-        webView?.evaluateJavascript(InjectedScript.prepare(call), null)
+        webView?.evaluateJavascript(InjectedScript.prepare("__VIREO_SHARED__.$call()"), null)
     }
 
     override fun attach(window: PageWindow, parent: ViewGroup) {

@@ -26,7 +26,7 @@ internal class YouTubeAdblockController(private val view: WebView) {
             registration = null
             if (isYouTube(view.url)) {
                 view.evaluateJavascript(InjectedScript.prepare(
-                    "window.__vireoYouTubeAdblock && window.__vireoYouTubeAdblock.setEnabled(false)"), null)
+                    "(function (youtube) { youtube && youtube.setEnabled(false); })(__VIREO_SHARED__.youtube)"), null)
             }
             return
         }
