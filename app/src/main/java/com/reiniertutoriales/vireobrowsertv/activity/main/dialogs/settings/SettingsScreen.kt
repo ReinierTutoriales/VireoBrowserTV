@@ -162,9 +162,10 @@ internal fun SettingsContent(general: GeneralPage, about: AboutPage) {
         Modifier.semantics { testTagsAsResourceId = true }.fillMaxSize()
             .padding(start = metrics.edge, end = metrics.edge, top = metrics.top),
     ) {
+        // The padding inside the scroll leaves room for the focused tab to grow without being cut.
         // One focus group: Up from the page returns to the tab focused last, else the shown one.
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-            .focusRestorer(requesters.getValue(page)).focusGroup().padding(vertical = metrics.gap / 2),
+            .focusRestorer(requesters.getValue(page)).focusGroup().padding(metrics.gap / 2),
             horizontalArrangement = Arrangement.spacedBy(metrics.gap)) {
             SettingsTab.entries.forEach { tab ->
                 SettingsTabChip(tab, tab == page, Modifier.focusRequester(requesters.getValue(tab))) { page = tab }
