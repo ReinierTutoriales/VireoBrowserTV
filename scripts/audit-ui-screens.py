@@ -40,11 +40,22 @@ def shot(name):
     for i in range(0, len(data), 3000): print(f'SHOT {variant} {name} {data[i:i+3000]}')
     print(f'SEEN {name} focus={focused()}', flush=True)
 
+def ids():
+    return {(n.get('resource-id') or '').split('/')[-1] for n in nodes()}
+
+def capsule():
+    for i in range(6):
+        if 'menu_button' in ids(): return True
+        print('CAPSULE', i, 'windows', sh('dumpsys window | grep -E "mCurrentFocus"').strip(), flush=True)
+        key('BACK' if 'home_page_search' not in ids() else 'DPAD_UP', 2)
+    return False
+
 def menu(entry):
-    for _ in range(5):
-        if any('menu_button' == (n.get('resource-id') or '').split('/')[-1] for n in nodes()): break
-        key('DPAD_UP')
-    go('menu_button', 'DPAD_RIGHT'); key('DPAD_CENTER', 1.5)
+    capsule()
+    if not any('menu_button' == x for x in focused()):
+        if not any(x.endswith('_button') for x in focused()): key('DPAD_UP')
+        go('menu_button', 'DPAD_RIGHT')
+    key('DPAD_CENTER', 1.5)
     if entry: go('menu_' + entry, 'DPAD_DOWN'); key('DPAD_CENTER', 2.5)
 
 component = sh('cmd', 'package', 'resolve-activity', '--brief', '-c', 'android.intent.category.LEANBACK_LAUNCHER', pkg).split()[-1]
@@ -71,13 +82,13 @@ key('BACK', 1.5)
 for url in ('https://example.com/', 'https://www.wikipedia.org/', 'https://developer.android.com/tv'):
     sh('am', 'start', '-a', 'android.intent.action.VIEW', '-d', url, '-n', component); time.sleep(9)
 shot('08-pagina')
-key('BACK', 1.5); shot('09-pagina-capsula')
+capsule(); shot('09-pagina-capsula')
 go('home_search', 'DPAD_LEFT'); key('DPAD_CENTER', 2); sh('input', 'text', 'e'); time.sleep(2); shot('10-sugerencias')
 key('BACK', 1.2); key('BACK', 1.2)
-if not any((n.get('resource-id') or '').endswith('menu_button') for n in nodes()): key('BACK', 1.5)
+capsule()
 menu('history'); shot('11-historial'); key('DPAD_DOWN'); shot('12-historial-fila'); key('BACK', 2)
-if not any((n.get('resource-id') or '').endswith('menu_button') for n in nodes()): key('BACK', 1.5)
+capsule()
 menu('favorites'); shot('13-favoritos'); key('BACK', 1.5)
-if not any((n.get('resource-id') or '').endswith('menu_button') for n in nodes()): key('BACK', 1.5)
+capsule()
 menu('downloads'); shot('14-descargas'); key('BACK', 2)
 print(sh('dumpsys', 'gfxinfo', pkg)[:1500])

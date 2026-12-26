@@ -13,18 +13,21 @@ concurrency:
   group: auditoria-interfaz
   cancel-in-progress: true
 
-env:
-  CANDIDATE_RUN: '51953633133'
-
 jobs:
   pantallas:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { variant: antes, run: '51953633133' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Get the app
         env:
           GH_TOKEN: ${{ github.token }}
+          CANDIDATE_RUN: ${{ matrix.run }}
         run: |
           gh run download "$CANDIDATE_RUN" -n vireobrowsertv-release -D candidate
           keytool -genkeypair -keystore k.jks -storepass android -keypass android -alias a -dname CN=Test -keyalg RSA -validity 2
@@ -41,10 +44,10 @@ jobs:
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 36
-          target: google_apis
+          target: google-tv
           arch: x86_64
           profile: tv_1080p
           ram-size: 3072M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: false
-          script: adb install -g app.apk && python3 scripts/audit-ui-screens.py actual com.reiniertutoriales.vireobrowsertv
+          script: adb install -g app.apk && python3 scripts/audit-ui-screens.py ${{ matrix.variant }} com.reiniertutoriales.vireobrowsertv
