@@ -24,6 +24,7 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import com.reiniertutoriales.vireobrowsertv.R
 import com.reiniertutoriales.vireobrowsertv.VireoBrowserTVApp
+import com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvFocusScale
 import com.reiniertutoriales.vireobrowsertv.activity.main.compose.VireoTvTheme
 import com.reiniertutoriales.vireobrowsertv.activity.main.dialogs.settings.AboutPage
 import com.reiniertutoriales.vireobrowsertv.activity.main.dialogs.settings.GeneralPage
@@ -197,6 +198,9 @@ class MainSettingsFocusTest {
         assertEquals(listOf(false), debugCalls)
     }
 
+    /** Where a focused row draws the point laid out at [x]: it grows around its centre. */
+    private fun drawnX(x: Float, width: Int) = width / 2f + (x - width / 2f) * TvFocusScale.ROW
+
     @Test fun tappingTrackCanRestoreInitialValueAfterRemoteAdjustment() {
         val min = com.reiniertutoriales.vireobrowsertv.Config.POINTER_PERCENT_MIN
         blocker.config.pointerSpeedPercent = min
@@ -204,13 +208,13 @@ class MainSettingsFocusTest {
         val slider = compose.onNodeWithTag("sbCursorMaxSpeed")
         slider.requestFocus()
         // Start the lazily installed pointer handler before the value changes.
-        slider.performTouchInput { click(Offset(width - 176f + 0.1f, centerY)) }
+        slider.performTouchInput { click(Offset(drawnX(width - 176f, width) + 0.1f, centerY)) }
         compose.waitForIdle()
         assertEquals(min, blocker.config.pointerSpeedPercent)
         slider.performKeyInput { pressKey(Key.DirectionRight) }
         assertEquals(min + 5, blocker.config.pointerSpeedPercent)
         // mdpi fixture: 16 px row padding followed by the 160 px track.
-        slider.performTouchInput { click(Offset(width - 176f + 0.1f, centerY)) }
+        slider.performTouchInput { click(Offset(drawnX(width - 176f, width) + 0.1f, centerY)) }
         compose.waitForIdle()
         assertEquals(min, blocker.config.pointerSpeedPercent)
     }
@@ -224,14 +228,14 @@ class MainSettingsFocusTest {
         val slider = compose.onNodeWithTag("sbCursorMaxSpeed")
         slider.requestFocus()
         // In RTL the trailing 160 px track starts at the left 16 px row padding and fills right-to-left.
-        slider.performTouchInput { click(Offset(176f - 0.1f, centerY)) }
+        slider.performTouchInput { click(Offset(drawnX(176f, width) - 0.1f, centerY)) }
         compose.waitForIdle()
         assertEquals(min, blocker.config.pointerSpeedPercent)
         slider.performKeyInput { pressKey(Key.DirectionLeft) }
         assertEquals(min + 5, blocker.config.pointerSpeedPercent)
         slider.performKeyInput { pressKey(Key.DirectionRight) }
         assertEquals(min, blocker.config.pointerSpeedPercent)
-        slider.performTouchInput { click(Offset(16f + 0.1f, centerY)) }
+        slider.performTouchInput { click(Offset(drawnX(16f, width) + 0.1f, centerY)) }
         compose.waitForIdle()
         assertEquals(max, blocker.config.pointerSpeedPercent)
     }
