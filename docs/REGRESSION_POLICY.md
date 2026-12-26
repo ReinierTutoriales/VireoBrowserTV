@@ -394,6 +394,36 @@ Guías oficiales: https://developer.android.com/topic/architecture/data-layer/of
 (trabajo costoso fuera de Main). Medición física de arranque, app/renderer y sitios
 reales pendiente; no añadir timers, precargas o cambios de límites por intuición.
 
+## Cobertura en toda la web con coste de TV (2026-12-26)
+
+Cada fila indica qué se cambió, por qué y con qué se comprobó. Las medidas son del motor
+nativo en x86, no de una TV; en TV quedan pendientes memoria, arranque y sitios reales.
+
+| Cambio | Motivo | Comprobación |
+|---|---|---|
+| Listas AdGuard Base (sin EasyList) y AdGuard español/portugués | Cubren hosts publicitarios que las siete listas no bloquean: 95,9 % frente a 46,4 % en 4.914 hosts. La muestra es del propio catálogo de AdGuard; en la de otra lista (HaGeZi Pro) la mejora es de 35,6 % a 36,1 % | Medición con las listas de ese día |
+| AdGuard Base se guarda sin comentarios ni reglas de ocultación (`FilterListPreprocessor.withoutHidingRules`) | Esas reglas no bloquean peticiones y son más de la mitad de sus reglas en tamaño. El texto baja de 4,4 a 1,6 millones de caracteres, con los mismos hosts bloqueados. Límite: un anuncio servido por la propia página que solo AdGuard oculta se sigue viendo, igual que antes de añadir la lista | `FilterListPreprocessorTest` |
+| Las dos listas son opcionales y no van en el APK | Si su servidor falla, las otras siete deben actualizarse igual. Se piden de nuevo a las seis horas. Sin la primera descarga, la cobertura es la anterior | `AdblockUpdateTest` |
+| No tienen permiso para scriptlets `trusted-*` | Solo lo tienen las listas de uBlock Origin, como en uBlock Origin | `RustAdBlockEngineTest` |
+| `set-cookie-reload`, `prevent-refresh` y `close-window` | Las listas de AdGuard los nombran y sin ellos esas reglas no hacen nada. `set-cookie-reload` recarga una vez y solo admite valores inofensivos | `scripts/test-page-filters.cjs` |
+| Nombres internos aleatorios en cada arranque (`InjectedScript`) | Una página podía buscar `__vireo…` o `vireoBrowserTV…` en `window` aunque no fueran enumerables, y leer el nombre del navegador en los scripts sustitutos | `InjectedScriptTest`, `YouTubeAdblockControllerTest` |
+| El sustituto de Google Publisher Tag responde «sin anuncio» | Antes no avisaba nunca: las páginas que esperan `slotRenderEnded` se quedaban esperando, y faltaban valores (`enums`, `_loaded_`) que delatan al sustituto | `scripts/test-adblock-surrogates.cjs` |
+
+Coste en el motor al añadir las dos listas:
+
+| | Siete listas | Con AdGuard completo | Con AdGuard recortado |
+|---|---|---|---|
+| Motor serializado | 9.335 KB | 13.808 KB | 11.737 KB |
+| Pico de memoria al compilar | +40 MB | +64 MB | +54 MB |
+
+Se descartó quitar además duplicados y reglas de tipos que WebView no intercepta: solo ahorraba
+otro 3 % del motor completo (13.808 a 13.431 KB). El tiempo por petición varía entre ejecuciones más
+que entre configuraciones, así que no se afirma mejora ni pérdida de velocidad.
+
+Lo que una página todavía puede detectar: las reglas de ocultación en `document.adoptedStyleSheets`
+y las funciones sustituidas si las compara con las de un iframe limpio. WebView no ofrece un modo
+de evitarlo sin perder esas funciones.
+
 ## Segunda auditoría de código (2026-12-23)
 
 - Una página que asigna `document.adoptedStyleSheets` conserva la hoja que oculta anuncios
