@@ -402,29 +402,53 @@ nativo en x86, no de una TV; en TV quedan pendientes memoria, arranque y sitios 
 | Cambio | Motivo | Comprobación |
 |---|---|---|
 | Listas AdGuard Base (sin EasyList) y AdGuard español/portugués | Cubren hosts publicitarios que las siete listas no bloquean: 95,9 % frente a 46,4 % en 4.914 hosts. La muestra es del propio catálogo de AdGuard; en la de otra lista (HaGeZi Pro) la mejora es de 35,6 % a 36,1 % | Medición con las listas de ese día |
-| Las reglas que bloquean un servidor entero (`||host^`) se guardan en una tabla de números (`native/adblock-jni/src/hosts.rs`) | Son casi la mitad de las reglas y el motor guardaba un registro completo por cada una. Ahorra memoria sin quitar ninguna regla. Las excepciones y los reemplazos los sigue decidiendo el motor | 215.248 peticiones con las nueve listas reales: cero diferencias con el motor anterior. Prueba Rust `hostname_rules_decide_as_the_engine_does_and_survive_the_cache` |
+| Las reglas que bloquean un servidor entero (`||host^`, sola o con una de `$third-party`, `$popup`, `$all`, `$document`) se guardan en una tabla de números (`native/adblock-jni/src/hosts.rs`) | Son más de la mitad de las reglas de red y el motor guardaba un registro completo por cada una. Ahorra memoria sin quitar ninguna regla. Las excepciones y los reemplazos los sigue decidiendo el motor | 430.496 peticiones con las nueve listas reales, la mitad solo ventanas emergentes, páginas y scripts: cero diferencias con el motor sin tabla. Prueba Rust `hostname_rules_decide_as_the_engine_does_and_survive_the_cache` |
 | Las dos listas son opcionales y no van en el APK | Si su servidor falla, las otras siete deben actualizarse igual. Se piden de nuevo a las seis horas. Sin la primera descarga, la cobertura es la anterior | `AdblockUpdateTest` |
 | No tienen permiso para scriptlets `trusted-*` | Solo lo tienen las listas de uBlock Origin, como en uBlock Origin | `RustAdBlockEngineTest` |
 | `set-cookie-reload`, `prevent-refresh` y `close-window` | Las listas de AdGuard los nombran y sin ellos esas reglas no hacen nada. `set-cookie-reload` recarga una vez y solo admite valores inofensivos | `scripts/test-page-filters.cjs` |
 | Nombres internos aleatorios en cada arranque (`InjectedScript`) | Una página podía buscar `__vireo…` o `vireoBrowserTV…` en `window` aunque no fueran enumerables, y leer el nombre del navegador en los scripts sustitutos | `InjectedScriptTest`, `YouTubeAdblockControllerTest` |
+| La página no ve la hoja que oculta anuncios al leer `document.adoptedStyleSheets`, y la hoja genérica se crea con su primera regla | El texto de esa hoja nombraba todas las reglas en uso: un detector solo tenía que leerlo. Crear la hoja tarde evita trabajo en los iframes sin nada que ocultar | `scripts/test-page-filters.cjs`. En Chromium, 31 operaciones sobre la lista (añadir, quitar, ordenar, valores erróneos) responden como sin bloqueador, salvo el texto de un `TypeError` |
+| El recorrido de clases e identificadores lee atributos en vez de `classList`, separa una vez cada texto repetido y consulta el reloj cada 16 elementos | Era casi todo el JavaScript que el bloqueador ejecuta en una página. Leer el reloj costaba más que leer el elemento, y `classList` crea un objeto por cada uno | `scripts/test-page-filters.cjs` y la tabla de coste al navegar |
 | El sustituto de Google Publisher Tag responde «sin anuncio» | Antes no avisaba nunca: las páginas que esperan `slotRenderEnded` se quedaban esperando, y faltaban valores (`enums`, `_loaded_`) que delatan al sustituto | `scripts/test-adblock-surrogates.cjs` |
 
 Coste en el motor:
 
 | | Siete listas, antes | Nueve listas, sin la tabla | Nueve listas, con la tabla |
 |---|---|---|---|
-| Motor serializado | 9.335 KB | 13.808 KB | 10.073 KB |
-| Pico de memoria al compilar | +40 MB | +65 MB | +56 MB |
-| Tiempo de compilación | 296 ms | 367 ms | 250 ms |
+| Motor serializado | 9.335 KB | 13.808 KB | 9.857 KB |
+| Pico de memoria al compilar | +40 MB | +65 MB | +57 MB |
+| Tiempo de compilación | 296 ms | 367-497 ms | 250-387 ms |
+
+Coste al navegar, en Chromium con la CPU cuatro veces más lenta, una página de 9.000 elementos y
+ocho iframes, mediana de nueve cargas alternadas:
+
+| | Antes | Ahora |
+|---|---|---|
+| JavaScript durante la carga | 131 ms | 83 ms |
+| De ello, antes del primer script de la página | 34 ms | 29 ms |
+
+El trabajo en cada iframe (unos 11 ms) y el cálculo de estilos no cambian de forma medible. Se probó a agrupar los selectores
+`[class^="…"]` con `:is()`: la diferencia (unos 3 ms de 33) quedaba dentro de la variación entre
+ejecuciones y no se incorporó.
 
 Se descartó recortar las reglas de ocultación de AdGuard Base (decisión del propietario, 2026-12-26):
 ahorraba 2 MB, pero dejaba a la vista anuncios que sirve la propia página. El tiempo por petición
 varía entre ejecuciones más que entre configuraciones, así que no se afirma mejora ni pérdida de
 velocidad al navegar.
 
-Lo que una página todavía puede detectar: las reglas de ocultación en `document.adoptedStyleSheets`
-y las funciones sustituidas si las compara con las de un iframe limpio. WebView no ofrece un modo
-de evitarlo sin perder esas funciones.
+Lo que una página todavía puede detectar: que un elemento con nombre de anuncio está oculto, y las
+funciones sustituidas (también la lectura de `adoptedStyleSheets`) si las compara con las de un
+iframe limpio. WebView no ofrece un modo de evitarlo sin perder esas funciones.
+
+Qué se escapa todavía, contrastado con catálogos ajenos a las listas del navegador:
+
+- De 30 direcciones habituales de anuncios y rastreo se bloquean 27.
+- De los 12.785 hosts de HaGeZi Pro que no se bloquean, los revisados son sobre todo tiendas falsas,
+  suplantaciones, casinos y telemetría de teléfonos, no anuncios incrustados en páginas.
+- El catálogo de Disconnect incluye 499 hosts de Admiral, un proveedor de avisos contra
+  bloqueadores, que no se bloquean por nombre. uBlock Origin los trata con scriptlets por sitio, que
+  ya se aplican; bloquear los hosts puede activar su aviso de reserva y aquí no hay forma de probarlo
+  en sitios reales, así que no se añaden.
 
 ## Segunda auditoría de código (2026-12-23)
 
