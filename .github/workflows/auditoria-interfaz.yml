@@ -3,6 +3,7 @@ name: Auditoría de interfaz
 # Walks the native screens on a disposable emulator; screenshots are printed in the log as base64.
 on:
   push:
+    paths: ['.github/workflows/auditoria-interfaz.yml', 'scripts/audit-ui-screens.py']
     branches: ['auditoria/interfaz']
 
 permissions:
