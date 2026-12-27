@@ -49,7 +49,7 @@ internal object AdblockRequestClassifier {
      * media and fetch()/XHR do not, and a fetch of another origin carries Origin unless it is no-cors.
      */
     private fun typeOfAcceptAll(url: Uri, method: String, origin: String?, range: String?, page: Uri?): String {
-        if (!method.equals("GET", true) && !method.equals("HEAD", true)) return "xhr"
+        if (!method.equals("GET", true)) return "xhr"
         val named = extensionType(url)
         if (named == "script" || named == "font" || named == "media") return named
         if (!origin.isNullOrBlank()) return "xhr"

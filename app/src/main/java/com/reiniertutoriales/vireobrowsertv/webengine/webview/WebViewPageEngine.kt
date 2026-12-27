@@ -11,6 +11,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
+import androidx.core.net.toUri
 import androidx.webkit.WebViewCompat
 import com.reiniertutoriales.vireobrowsertv.AppContext
 import com.reiniertutoriales.vireobrowsertv.adblock.AdVerdict

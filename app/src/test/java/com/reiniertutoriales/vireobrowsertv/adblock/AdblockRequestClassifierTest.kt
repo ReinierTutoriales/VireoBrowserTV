@@ -95,6 +95,7 @@ class AdblockRequestClassifierTest {
         assertEquals("The port is part of the origin", "script", type("https://page.test:8443/tag"))
         assertEquals("xhr", type("https://PAGE.test:443/api/ads"))
         assertEquals("xhr", type("https://ads.test/collect", method = "POST"))
+        assertEquals("Popunder scripts probe their servers with HEAD", "xhr", type("https://ads.test/", method = "HEAD"))
         assertEquals("An <img> says that it accepts images", "xhr", type("https://ads.test/px.gif", origin))
         assertEquals("media", type("https://ads.test/spot", "Range" to "bytes=0-"))
         assertEquals("A player's byte ranges are fetched", "xhr", type("https://ads.test/spot", origin, "Range" to "bytes=0-9"))
