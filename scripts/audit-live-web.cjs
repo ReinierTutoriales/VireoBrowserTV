@@ -31,7 +31,8 @@ function memory() {
         const [id, , name] = line.trim().split(/\s+/);
         if (!name || !(name.startsWith(PACKAGE) || name.includes('sandboxed_process'))) continue;
         const total = /TOTAL PSS:\s+(\d+)|TOTAL\s+(\d+)/.exec(shell(`dumpsys meminfo ${id}`));
-        out[name.startsWith(PACKAGE) ? 'app' : 'page'] = total ? Math.round((total[1] || total[2]) / 1024) : -1;
+        const kind = name.startsWith(PACKAGE) ? 'app' : 'page';
+        out[kind] = (out[kind] || 0) + (total ? Math.round((total[1] || total[2]) / 1024) : 0); // Several sandboxed processes can be alive.
     }
     return out;
 }
@@ -246,7 +247,7 @@ async function compare() {
     const start = `am start -W -n ${PACKAGE}/.activity.main.MainActivity`;
     const sites = fs.readFileSync(sitesFile, 'utf8').split('\n').map((l) => l.trim()).filter(Boolean);
     const order = [['anterior', 'previous.apk', true], ['nueva', 'app.apk', true]];
-    for (let round = 0; round < 2; round++) for (const [name, apk, on] of round ? order.slice().reverse() : order) {
+    for (let round = 0; round < 4; round++) for (const [name, apk, on] of round % 2 ? order.slice().reverse() : order) {
         shell(`pm uninstall ${PACKAGE}`); adb('install', '-g', apk);
         shell(start); await sleep(30000); shell(`am force-stop ${PACKAGE}`);
         const file = `/data/data/${PACKAGE}/shared_prefs/` + shell(`cd /data/data/${PACKAGE}/shared_prefs && grep -l minimal_home_search_migrated *.xml`).trim().split('\n')[0];
@@ -264,7 +265,7 @@ async function compare() {
             const r = await cdp.send('Runtime.evaluate', { returnByValue: true, expression: "({ fcp: Math.round(performance.getEntriesByName('first-contentful-paint')[0]?.startTime || 0), load: Math.round(performance.getEntriesByType('navigation')[0]?.loadEventEnd || 0), text: document.body.innerText.length })" });
             const sent = [...seen.values()]; for (let i = 0; i < sent.length; i += 40) print({ step: 'log', name, round, site, sent: sent.slice(i, i + 40) });
             if (!round) shot(name + '-' + site.replace(/https:..(www.)?/, '').split('/')[0]);
-            print({ step: 'ab', name, round, site, requests, kb: Math.round(bytes / 1024), script: Math.round(m.ScriptDuration * 1000), style: Math.round(m.RecalcStyleDuration * 1000), task: Math.round(m.TaskDuration * 1000), heap: Math.round(m.JSHeapUsedSize / 1048576), ...r.result?.value });
+            print({ step: 'ab', name, round, site, memory: memory(), requests, kb: Math.round(bytes / 1024), script: Math.round(m.ScriptDuration * 1000), style: Math.round(m.RecalcStyleDuration * 1000), task: Math.round(m.TaskDuration * 1000), heap: Math.round(m.JSHeapUsedSize / 1048576), ...r.result?.value });
             cdp.close();
         } catch (error) { print({ step: 'ab', name, round, site, failure: String(error).slice(0, 150) }); }
         print({ step: 'memory', name, round, memory: memory() });
