@@ -458,6 +458,7 @@ class AdBlocker @JvmOverloads constructor(
             uboList("uBlock Quick fixes", "quick-fixes.txt"),
             uboList("uBlock Unbreak", "unbreak.txt"),
             uboList("uBlock Badware risks", "badware.txt"),
+            uboList("uBlock Privacy", "privacy.txt", optional = true),
             // Last, so the size limit never costs a rule of the lists above.
             adguardList("AdGuard Base", "2_without_easylist.txt", "AdGuard Base filter"),
             adguardList("AdGuard Spanish/Portuguese", "9.txt", "AdGuard Spanish/Portuguese filter")
@@ -474,13 +475,14 @@ class AdBlocker @JvmOverloads constructor(
         optional = true
     )
 
-    private fun uboList(name: String, file: String) = FilterList(
+    private fun uboList(name: String, file: String, optional: Boolean = false) = FilterList(
         name,
         UBO_PRIMARY + file,
         "adblock_list_ubo_$file",
         requiresAdblockHeader = false,
         mirrors = UBO_MIRRORS.map { it + file },
-        uboTitle = "uBlock"
+        uboTitle = "uBlock",
+        optional = optional
     )
 
     internal var fetchList: (List<String>, Boolean, AdblockListDownloader.Validators?) -> AdblockListDownloader.Result =
