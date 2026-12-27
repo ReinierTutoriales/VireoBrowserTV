@@ -103,6 +103,24 @@
         } catch (_) {}
     }
 
+    /**
+     * Puts an accessor in [owner] that cannot be told from the browser's own: same text and name,
+     * no prototype, and enumerable when the property it replaces was.
+     */
+    function defineAccessor(owner, prop, get, set) {
+        var before = getOwnPropertyDescriptor(owner, prop);
+        var pair = getOwnPropertyDescriptor({
+            get [prop]() { return get.call(this); },
+            set [prop](value) { set.call(this, value); }
+        }, prop);
+        defineProperty(owner, prop, {
+            configurable: true,
+            enumerable: !!before && before.enumerable,
+            get: cloak(pair.get, 'function get ' + prop + '() { [native code] }'),
+            set: cloak(pair.set, 'function set ' + prop + '() { [native code] }')
+        });
+    }
+
     // Constructed sheets are not inline styles: page CSP cannot block them. A page that assigns
     // document.adoptedStyleSheets replaces the whole list, so the hiding sheets are kept in it; and a
     // page that reads it only finds its own, because the text of ours names every rule in use.
@@ -207,14 +225,12 @@
         var descriptor = getOwnPropertyDescriptor(owner, prop);
         if (descriptor && descriptor.configurable === false) return;
         try {
-            defineProperty(owner, prop, {
-                configurable: true,
-                get: function () { return current; },
-                set: function (value) {
+            defineAccessor(owner, prop,
+                function () { return current; },
+                function (value) {
                     current = value;
                     if (isObjectLike(value)) trapChain(value, rest, leaf);
-                }
-            });
+                });
         } catch (_) {}
     }
 
@@ -294,11 +310,9 @@
             }
             var getter = descriptor && descriptor.get, setter = descriptor && descriptor.set;
             try {
-                defineProperty(owner, prop, {
-                    configurable: true,
-                    get: function () { if (getter) { try { getter.call(this); } catch (_) {} } return value; },
-                    set: function (v) { if (setter) { try { setter.call(this, v); } catch (_) {} } }
-                });
+                defineAccessor(owner, prop,
+                    function () { if (getter) { try { getter.call(this); } catch (_) {} } return value; },
+                    function (v) { if (setter) { try { setter.call(this, v); } catch (_) {} } });
             } catch (_) {}
         });
     };
@@ -307,7 +321,7 @@
         chain = normalizeChain(chain);
         if (!chain) return;
         trapChain(window, chain, function (owner, prop) {
-            try { defineProperty(owner, prop, { configurable: true, get: abort, set: noopFunc }); } catch (_) {}
+            try { defineAccessor(owner, prop, abort, noopFunc); } catch (_) {}
         });
     };
 
@@ -317,11 +331,9 @@
         trapChain(window, chain, function (owner, prop) {
             var value = owner[prop];
             try {
-                defineProperty(owner, prop, {
-                    configurable: true,
-                    get: function () { return value; },
-                    set: function () { abort(); }
-                });
+                defineAccessor(owner, prop,
+                    function () { return value; },
+                    function () { abort(); });
             } catch (_) {}
         });
     };
@@ -344,11 +356,9 @@
             var value = owner[prop];
             var getter = descriptor && descriptor.get, setter = descriptor && descriptor.set;
             try {
-                defineProperty(owner, prop, {
-                    configurable: true,
-                    get: function () { check(); return getter ? getter.call(this) : value; },
-                    set: function (v) { check(); if (setter) setter.call(this, v); else value = v; }
-                });
+                defineAccessor(owner, prop,
+                    function () { check(); return getter ? getter.call(this) : value; },
+                    function (v) { check(); if (setter) setter.call(this, v); else value = v; });
             } catch (_) {}
         });
     };
@@ -363,16 +373,15 @@
         function check() {
             var stack = '';
             try { stack = String(new Error().stack); } catch (_) {}
-            if (re.test(stack.split('\n').slice(2).join('\n'))) abort();
+            // Without the message and the three calls of this script: only the page's are compared.
+            if (re.test(stack.split('\n').slice(4).join('\n'))) abort();
         }
         trapChain(window, chain, function (owner, prop) {
             var value = owner[prop];
             try {
-                defineProperty(owner, prop, {
-                    configurable: true,
-                    get: function () { check(); return value; },
-                    set: function (v) { check(); value = v; }
-                });
+                defineAccessor(owner, prop,
+                    function () { check(); return value; },
+                    function (v) { check(); value = v; });
             } catch (_) {}
         });
     };
@@ -563,16 +572,25 @@
         'noop-vmap1.0.xml': '<?xml version="1.0" encoding="UTF-8"?><vmap:VMAP xmlns:vmap="http://www.iab.net/videosuite/vmap" version="1.0"></vmap:VMAP>'
     };
 
+    /** Text that never repeats between answers: a fixed filler would identify the browser. */
+    function randomText(size) {
+        var text = '';
+        while (text.length < Math.min(size, 4096)) text += Math.random().toString(36).slice(2);
+        while (text.length < size) text += text;
+        return text.slice(0, size);
+    }
+
+    /** Body of a stubbed answer for a uBO directive; null when it names a resource not shipped here. */
     function responseBody(kind, trusted) {
-        if (!kind) return '';
+        if (!kind || kind === 'emptyStr') return '';
         if (kind === 'emptyObj' || kind === '{}') return '{}';
         if (kind === 'emptyArr' || kind === '[]') return '[]';
-        if (kind === 'true' || kind === 'false') return kind;
+        if (kind === 'true') return randomText(10);
+        if (kind === 'false') return kind;
         var lenMatch = /^length:(\d+)(?:-(\d+))?$/.exec(kind);
         if (lenMatch) {
             var min = parseInt(lenMatch[1], 10), max = lenMatch[2] ? parseInt(lenMatch[2], 10) : min;
-            var size = Math.min(131072, Math.max(0, min + Math.floor(Math.random() * (Math.max(min, max) - min + 1))));
-            return new Array(size + 1).join('a');
+            return randomText(Math.min(500000, min + Math.floor(Math.random() * (Math.max(min, max) - min + 1))));
         }
         if (typeof kind === 'string' && kind.indexOf('war:') === 0) {
             var name = kind.slice(4);
@@ -581,9 +599,78 @@
         return trusted ? String(kind) : '';
     }
 
+    function absoluteUrl(url) {
+        try { return new URL(url, document.baseURI || href).href.split('#')[0]; } catch (_) { return String(url); }
+    }
+    function sameOrigin(url) {
+        try { return new URL(url).origin === location.origin; } catch (_) { return false; }
+    }
+    var textTypes = { js: 'text/javascript', mjs: 'text/javascript', json: 'application/json', xml: 'text/xml',
+        css: 'text/css', html: 'text/html', htm: 'text/html', php: 'text/html', m3u8: 'application/vnd.apple.mpegurl' };
+    /** The Content-Type a server would give this body at this address. */
+    function contentType(url, text) {
+        if (/^\s*<\?xml/.test(text)) return 'text/xml';
+        if (text === '{}' || text === '[]') return 'application/json';
+        var extension = /\.(\w+)$/.exec(String(url).split(/[?#]/)[0]);
+        extension = extension ? extension[1].toLowerCase() : '';
+        return (Object.prototype.hasOwnProperty.call(textTypes, extension) ? textTypes[extension] : 'text/plain') + ';charset=UTF-8';
+    }
+
+    // What a Response built by a script cannot say of itself (address, type). The browser's own
+    // getters answer it, so the object carries no property that a real one lacks.
+    var dressed = null;
+    function dressResponse(response, values) {
+        if (!dressed) {
+            dressed = new WeakMap();
+            ['url', 'type', 'redirected', 'status', 'ok', 'statusText'].forEach(function (name) {
+                wrapAccessor(Response.prototype, name, 'get', function (target, self, args) {
+                    var known = dressed.get(self);
+                    return known && known[name] !== undefined ? known[name] : Reflect_.apply(target, self, args);
+                });
+            });
+            wrapFunction(Response.prototype, 'clone', function (target, self, args) {
+                var copy = Reflect_.apply(target, self, args);
+                if (dressed.has(self)) dressed.set(copy, dressed.get(self));
+                return copy;
+            });
+        }
+        dressed.set(response, values);
+        return response;
+    }
+
+    /** uBO's third argument of prevent-fetch: a response type, or JSON with the properties to answer. */
+    function responseProps(arg, trusted) {
+        var out = {}, given = null;
+        if (typeof arg !== 'string' || !arg) return out;
+        if (arg.charAt(0) === '{') { try { given = parseJson(arg); } catch (_) {} } else given = { type: arg };
+        if (!given) return out;
+        if (/^(?:basic|cors|default|error|opaque)$/.test(given.type)) out.type = given.type;
+        if (typeof given.ok === 'boolean') out.ok = given.ok;
+        if (given.statusText === '' || given.statusText === 'Not Found') out.statusText = given.statusText;
+        if (trusted && given.headers && typeof given.headers === 'object') out.headers = given.headers;
+        return out;
+    }
+
+    function stubResponse(details, text, props) {
+        var url = absoluteUrl(details.url), same = sameOrigin(url), values = {};
+        // A cross-origin request without CORS is answered with an opaque response: no status, address or body.
+        var type = props.type || (same ? 'basic' : details.mode === 'no-cors' ? 'opaque' : 'cors');
+        var opaque = type === 'opaque', headers = {};
+        if (!opaque) headers['content-type'] = contentType(url, text);
+        for (var name in props.headers) headers[name] = String(props.headers[name]);
+        var response = new Response(opaque && !text ? null : text, { status: 200, statusText: 'OK', headers: headers });
+        if (opaque) { values = { url: '', status: 0, ok: false, statusText: '' }; } else values.url = url;
+        values.type = type;
+        if (props.ok !== undefined) values.ok = props.ok;
+        if (props.statusText !== undefined) values.statusText = props.statusText;
+        return dressResponse(response, values);
+    }
+
     function fetchStubber(trusted) {
-        return function (props, body) {
-            var matches = requestMatcher(props);
+        return function (props, body, type) {
+            // Without arguments uBO only logs the requests.
+            if (!props && !body) return;
+            var matches = requestMatcher(props), answer = responseProps(type, trusted);
             wrapFunction(window, 'fetch', function (target, self, args) {
                 var input = args[0], init = args[1] || {};
                 var details = { url: '', method: 'GET' };
@@ -605,7 +692,7 @@
                 } catch (_) {}
                 if (matches(details) && typeof Response === 'function') {
                     var text = responseBody(body, trusted);
-                    if (text !== null) return Promise.resolve(new Response(text, { status: 200, statusText: 'OK' }));
+                    if (text !== null) return Promise.resolve(stubResponse(details, text, answer));
                 }
                 return Reflect_.apply(target, self, args);
             });
@@ -614,35 +701,111 @@
     scriptlets['no-fetch-if'] = fetchStubber(false);
     scriptlets['trusted-prevent-fetch'] = fetchStubber(true);
 
+    // Stubbed XMLHttpRequests: the rules, and the answer each object is giving. Like a real one, the
+    // answer follows responseType, arrives in the order of the standard's events and is forgotten
+    // when the page opens the object again.
+    var xhrStubs = [], xhrAnswers = null;
+    function xhrBody(answer, type) {
+        if (type === '' || type === 'text') return answer.text;
+        if (!answer.bodies) answer.bodies = {};
+        if (type in answer.bodies) return answer.bodies[type];
+        var body = null;
+        try {
+            if (type === 'json') body = parseJson(answer.text);
+            else if (type === 'arraybuffer') body = new TextEncoder().encode(answer.text).buffer;
+            else if (type === 'blob') body = new Blob([answer.text], { type: answer.type });
+            else if (type === 'document') body = xmlBody(answer);
+        } catch (_) {}
+        return (answer.bodies[type] = body);
+    }
+    function xmlBody(answer) {
+        var mime = answer.type.split(';')[0];
+        if (!/xml|html/.test(mime)) return null;
+        var parsed = new DOMParser().parseFromString(answer.text, mime);
+        return /xml/.test(mime) && parsed.querySelector('parsererror') ? null : parsed;
+    }
+    function hookXhrStubs(proto) {
+        xhrAnswers = new WeakMap();
+        wrapFunction(proto, 'open', function (target, self, args) {
+            xhrAnswers.delete(self);
+            var details = { method: String(args[0] || 'GET'), url: String(args[1] || '') };
+            // The last rule wins, as when each one wrapped the previous.
+            for (var i = xhrStubs.length - 1; i >= 0; i--) {
+                if (!xhrStubs[i].matches(details)) continue;
+                var text = responseBody(xhrStubs[i].body, xhrStubs[i].trusted);
+                if (text === null) continue;
+                var url = absoluteUrl(details.url);
+                xhrAnswers.set(self, { url: url, text: text, type: contentType(url, text), async: args.length < 3 || !!args[2], state: 0 });
+                break;
+            }
+            return Reflect_.apply(target, self, args);
+        });
+        wrapFunction(proto, 'send', function (target, self, args) {
+            var answer = xhrAnswers.get(self);
+            if (!answer || answer.state || self.readyState !== 1) return Reflect_.apply(target, self, args);
+            answer.state = 1;
+            function fire(type) {
+                var size = type === 'loadstart' ? 0 : answer.text.length;
+                var init = { loaded: size, total: size, lengthComputable: size > 0 };
+                try { self.dispatchEvent(type === 'readystatechange' ? new Event(type) : new ProgressEvent(type, init)); } catch (_) {}
+            }
+            function finish() {
+                // Aborted or opened again meanwhile: this answer is no longer the object's.
+                function current() { return xhrAnswers.get(self) === answer; }
+                for (var state = answer.async ? 2 : 4; state <= 4 && current(); state++) {
+                    // An empty body never reaches the loading state.
+                    if (state === 3 && !answer.text) continue;
+                    answer.state = state;
+                    fire('readystatechange');
+                }
+                if (current()) fire('load');
+                if (current()) fire('loadend');
+            }
+            if (!answer.async) { finish(); return undefined; }
+            fire('loadstart');
+            setTimeout(finish, 1);
+            return undefined;
+        });
+        wrapFunction(proto, 'abort', function (target, self, args) {
+            xhrAnswers.delete(self);
+            return Reflect_.apply(target, self, args);
+        });
+        // The native getter runs first: it throws when responseType does not allow the reading.
+        function answers(name, read) {
+            wrapAccessor(proto, name, 'get', function (target, self, args) {
+                var native_ = Reflect_.apply(target, self, args), answer = xhrAnswers.get(self);
+                return answer && answer.state ? read(answer, self, native_) : native_;
+            });
+        }
+        answers('readyState', function (answer) { return answer.state; });
+        answers('status', function (answer) { return answer.state > 1 ? 200 : 0; });
+        answers('statusText', function (answer) { return answer.state > 1 ? 'OK' : ''; });
+        answers('responseURL', function (answer) { return answer.state > 1 ? answer.url : ''; });
+        answers('responseText', function (answer) { return answer.state > 2 ? answer.text : ''; });
+        answers('response', function (answer, self, native_) {
+            return answer.state === 4 ? xhrBody(answer, self.responseType) : native_;
+        });
+        answers('responseXML', function (answer, self, native_) {
+            return answer.state === 4 && /xml/.test(answer.type) ? xhrBody(answer, 'document') : native_;
+        });
+        wrapFunction(proto, 'getResponseHeader', function (target, self, args) {
+            var answer = xhrAnswers.get(self);
+            if (!answer || answer.state < 2) return Reflect_.apply(target, self, args);
+            var name = String(args[0]).toLowerCase();
+            return name === 'content-type' ? answer.type : name === 'content-length' ? String(answer.text.length) : null;
+        });
+        wrapFunction(proto, 'getAllResponseHeaders', function (target, self, args) {
+            var answer = xhrAnswers.get(self);
+            if (!answer || answer.state < 2) return Reflect_.apply(target, self, args);
+            return 'content-length: ' + answer.text.length + '\r\ncontent-type: ' + answer.type + '\r\n';
+        });
+    }
     function xhrStubber(trusted) {
         return function (props, body) {
-            var matches = requestMatcher(props);
             var proto = window.XMLHttpRequest && XMLHttpRequest.prototype;
-            if (!proto) return;
-            var pending = new WeakMap();
-            wrapFunction(proto, 'open', function (target, self, args) {
-                var details = { method: String(args[0] || 'GET'), url: String(args[1] || '') };
-                if (matches(details)) pending.set(self, true); else pending.delete(self);
-                return Reflect_.apply(target, self, args);
-            });
-            wrapFunction(proto, 'send', function (target, self, args) {
-                if (!pending.has(self)) return Reflect_.apply(target, self, args);
-                var text = responseBody(body, trusted);
-                if (text === null) return Reflect_.apply(target, self, args);
-                try {
-                    defineProperty(self, 'readyState', { value: 4, configurable: true });
-                    defineProperty(self, 'status', { value: 200, configurable: true });
-                    defineProperty(self, 'statusText', { value: 'OK', configurable: true });
-                    defineProperty(self, 'responseText', { value: text, configurable: true });
-                    defineProperty(self, 'response', { value: text, configurable: true });
-                } catch (_) {}
-                setTimeout(function () {
-                    ['readystatechange', 'load', 'loadend'].forEach(function (type) {
-                        try { self.dispatchEvent(new Event(type)); } catch (_) {}
-                    });
-                }, 1);
-                return undefined;
-            });
+            if (!proto || (!props && !body)) return;
+            if (!xhrAnswers) hookXhrStubs(proto);
+            xhrStubs.push({ matches: requestMatcher(props), body: body, trusted: trusted });
         };
     }
     scriptlets['no-xhr-if'] = xhrStubber(false);
@@ -751,7 +914,7 @@
             setRemoteDescription: noopFunc
         };
         ['RTCPeerConnection', 'webkitRTCPeerConnection'].forEach(function (name) {
-            if (window[name]) { try { window[name] = Fake; } catch (_) {} }
+            if (window[name]) { try { window[name] = cloak(Fake, window[name]); } catch (_) {} }
         });
     };
 
@@ -848,10 +1011,7 @@
                     var out = rewrite(fetchRewriters, details, text);
                     if (out === null || out === text) return response;
                     var replaced = new Response(out, { status: response.status, statusText: response.statusText, headers: response.headers });
-                    ['url', 'type', 'redirected'].forEach(function (key) {
-                        try { defineProperty(replaced, key, { value: response[key] }); } catch (_) {}
-                    });
-                    return replaced;
+                    return dressResponse(replaced, { url: response.url, type: response.type, redirected: response.redirected });
                 }, function () { return response; });
             });
         });
@@ -1254,11 +1414,9 @@
             var current = owner[prop];
             if (isObjectLike(current)) query.apply(current);
             try {
-                defineProperty(owner, prop, {
-                    configurable: true,
-                    get: function () { return current; },
-                    set: function (value) { current = value; if (isObjectLike(value)) query.apply(value); }
-                });
+                defineAccessor(owner, prop,
+                    function () { return current; },
+                    function (value) { current = value; if (isObjectLike(value)) query.apply(value); });
             } catch (_) {}
         });
     };
@@ -1347,7 +1505,7 @@
         var value = parsed.value;
         trapChain(window, chain, function (owner, prop) {
             try {
-                defineProperty(owner, prop, { configurable: true, get: function () { return value; }, set: noopFunc });
+                defineAccessor(owner, prop, function () { return value; }, noopFunc);
             } catch (_) { try { owner[prop] = value; } catch (__) {} }
         });
     };
@@ -1777,23 +1935,27 @@
         for (var i = 0; i + 1 < rest.length; i += 2) overrides[rest[i]] = rest[i + 1];
         function camel(name) { return name.replace(/-([a-z])/g, function (_, c) { return c.toUpperCase(); }); }
         Object.keys(overrides).forEach(function (key) { overrides[camel(key)] = overrides[key]; });
+        function overridden(name) { return typeof name === 'string' && Object.prototype.hasOwnProperty.call(overrides, name); }
         wrapFunction(window, 'getComputedStyle', function (target, self, args) {
             var style = Reflect_.apply(target, self, args);
             var el = args[0], selected = false;
             try { selected = el && typeof el.matches === 'function' && el.matches(selector); } catch (_) {}
             if (!selected) return style;
-            return new Proxy_(style, {
+            // Methods only run on the real object. Each keeps its text, and is the same at every reading.
+            var methods = {};
+            var view = new Proxy_(style, {
                 get: function (obj, prop) {
-                    if (prop === 'getPropertyValue') {
-                        return function (name) {
-                            return Object.prototype.hasOwnProperty.call(overrides, name) ? overrides[name] : obj.getPropertyValue(name);
-                        };
-                    }
-                    if (typeof prop === 'string' && Object.prototype.hasOwnProperty.call(overrides, prop)) return overrides[prop];
+                    if (overridden(prop)) return overrides[prop];
                     var value = obj[prop];
-                    return typeof value === 'function' ? value.bind(obj) : value;
+                    if (typeof value !== 'function' || prop === 'constructor') return value;
+                    if (!methods[prop]) methods[prop] = cloak(new Proxy_(value, { apply: function (method, caller, values) {
+                        if (prop === 'getPropertyValue' && overridden(values[0])) return overrides[values[0]];
+                        return Reflect_.apply(method, caller === view ? obj : caller, values);
+                    } }), value);
+                    return methods[prop];
                 }
             });
+            return view;
         });
     };
 
@@ -1989,6 +2151,17 @@
                 pending = true;
                 setTimeout(function () { pending = false; runProcedural(); }, 200);
             }).observe(document.documentElement, { childList: true, subtree: true });
+        });
+    }
+
+    // The browser sees a beacon as one more POST: only here is it known to be a $ping request. A
+    // blocked one is reported as queued, which is all a page ever learns about a beacon.
+    if (window.Navigator && typeof bridge.blocksBeacon === 'function') {
+        wrapFunction(Navigator.prototype, 'sendBeacon', function (target, self, args) {
+            var url = '';
+            try { url = new URL(args[0], document.baseURI).href; } catch (_) {}
+            if (self === navigator && /^https?:/.test(url) && bridge.blocksBeacon(href, url)) return true;
+            return Reflect_.apply(target, self, args);
         });
     }
 

@@ -7,23 +7,54 @@ import java.util.Locale
 internal object AdblockRequestClassifier {
     /**
      * The document a request belongs to. Filter options such as `domain=` and `third-party` refer to
-     * the frame that made it, not to the tab: WebView names that frame only in the Referer. Without
-     * one (`no-referrer`) the tab's page is used.
+     * the frame that made it, not to the tab: WebView names that frame in the Referer or, when the
+     * page hides it (`no-referrer`), in the Origin. Without either the tab's page is used.
      */
     fun pageContext(url: Uri, currentPage: Uri, mainFrame: Boolean, headers: Map<String, String>): Uri =
-        if (mainFrame) url else webReferer(headers) ?: currentPage
+        if (mainFrame) url else requester(headers) ?: currentPage
 
     /**
-     * A service worker's request belongs to no tab: its site is the web Referer (the worker or the
-     * page that started the fetch). Without one the site is unknown (null); guessing would decide
-     * first- or third-party rules wrongly.
+     * A service worker's request belongs to no tab: its site is the web Referer or Origin (the
+     * worker or the page that started the fetch). Without either the site is unknown (null);
+     * guessing would decide first- or third-party rules wrongly.
      */
-    fun serviceWorkerContext(headers: Map<String, String>): Uri? = webReferer(headers)
+    fun serviceWorkerContext(headers: Map<String, String>): Uri? = requester(headers)
 
-    private fun webReferer(headers: Map<String, String>): Uri? {
-        val referer = headers.entries.firstOrNull { it.key.equals("Referer", true) }?.value
-            ?.let(Uri::parse)
-        return referer?.takeIf { (it.scheme == "https" || it.scheme == "http") && !it.host.isNullOrEmpty() }
+    private fun requester(headers: Map<String, String>): Uri? = webAddress(headers, "Referer") ?: webAddress(headers, "Origin")
+
+    private fun webAddress(headers: Map<String, String>, name: String): Uri? =
+        headers.entries.firstOrNull { it.key.equals(name, true) }?.value?.let(Uri::parse)
+            ?.takeIf { (it.scheme == "https" || it.scheme == "http") && !it.host.isNullOrEmpty() }
+
+    private fun Uri.webPort() = if (port != -1) port else if (scheme == "https") 443 else 80
+
+    private fun sameOrigin(a: Uri, b: Uri) =
+        a.scheme == b.scheme && a.host.equals(b.host, true) && a.webPort() == b.webPort()
+
+    private fun extensionType(url: Uri): String? =
+        when (url.lastPathSegment?.substringAfterLast('.', "")?.lowercase(Locale.ROOT)) {
+            "js", "mjs" -> "script"
+            "css" -> "style"
+            "png", "jpg", "jpeg", "webp", "svg", "gif", "bmp", "tiff", "ico", "avif" -> "image"
+            "woff", "woff2", "ttf", "otf", "eot" -> "font"
+            "mp4", "mov", "avi", "webm", "mp3", "m4a", "ogg", "wav", "m3u8", "mpd" -> "media"
+            else -> null
+        }
+
+    fun hasImageName(url: Uri): Boolean = extensionType(url) == "image"
+
+    /**
+     * Type of a request that accepts anything. WebView does not pass on Sec-Fetch-Dest, but the
+     * Fetch standard leaves enough: images and styles always say what they accept, only scripts,
+     * media and fetch()/XHR do not, and a fetch of another origin carries Origin unless it is no-cors.
+     */
+    private fun typeOfAcceptAll(url: Uri, method: String, origin: String?, range: String?, page: Uri?): String {
+        if (!method.equals("GET", true)) return "xhr"
+        val named = extensionType(url)
+        if (named == "script" || named == "font" || named == "media") return named
+        if (!origin.isNullOrBlank()) return "xhr"
+        if (!range.isNullOrBlank()) return "media"
+        return if (page == null) named ?: "unknown" else if (sameOrigin(url, page)) "xhr" else "script"
     }
 
     private fun String.matchesMimeAt(start: Int, mime: String): Boolean {
@@ -65,15 +96,10 @@ internal object AdblockRequestClassifier {
             }
         }
         if (header("X-Requested-With").equals("XMLHttpRequest", true)) return "xhr"
+        if (acceptHeader?.trim() == "*/*")
+            return typeOfAcceptAll(url, method, header("Origin"), header("Range"), webAddress(headers, "Referer"))
         // URL extensions are cheaper to inspect than splitting and normalizing Accept.
-        val extension = url.lastPathSegment?.substringAfterLast('.', "")?.lowercase(Locale.ROOT)
-        when (extension) {
-            "js", "mjs" -> return "script"
-            "css" -> return "style"
-            "png", "jpg", "jpeg", "webp", "svg", "gif", "bmp", "tiff", "ico", "avif" -> return "image"
-            "woff", "woff2", "ttf", "otf", "eot" -> return "font"
-            "mp4", "mov", "avi", "webm", "mp3", "m4a", "ogg", "wav", "m3u8", "mpd" -> return "media"
-        }
+        extensionType(url)?.let { return it }
         // Accept can mix HTML, images and wildcards; parse only on ambiguous requests.
         if (acceptHeader == null) return "unknown"
         var result: String? = null

@@ -14,7 +14,7 @@ import com.reiniertutoriales.vireobrowsertv.adblock.AdblockRequestClassifier
 /**
  * Ad blocking for requests a service worker makes. Once a worker controls a site, the page's own
  * requests go through it and never reach [BrowserWebViewClient]; WebView reports them here, on a
- * background thread and without a tab. Requests whose site is unknown (no web Referer) pass: the
+ * background thread and without a tab. Requests whose site is unknown (no web Referer or Origin) pass: the
  * party of the request cannot be decided. Blocked counts per tab do not include these requests.
  */
 internal class ServiceWorkerFilter(context: Context, private val policy: () -> Policy?) : ServiceWorkerClientCompat() {

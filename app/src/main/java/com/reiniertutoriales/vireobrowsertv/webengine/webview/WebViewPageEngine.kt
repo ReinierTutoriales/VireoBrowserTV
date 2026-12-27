@@ -11,6 +11,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
+import androidx.core.net.toUri
 import androidx.webkit.WebViewCompat
 import com.reiniertutoriales.vireobrowsertv.AppContext
 import com.reiniertutoriales.vireobrowsertv.adblock.AdVerdict
@@ -253,6 +254,14 @@ class WebViewPageEngine(val tab: BrowserTab) : PageEngine {
 
     fun hiddenSelectors(url: String, classes: String, ids: String): String =
         if (adblockEnabled) hiddenSelectorsProvider?.invoke(url, classes, ids) ?: "[]" else "[]"
+
+    /** Asked on the JavaBridge thread, before the beacon leaves the page. */
+    fun blocksBeacon(url: String, page: String): Boolean {
+        val target = blocking?.takeIf { it.blocksAds } ?: return false
+        if (!target.adVerdict(url.toUri(), "ping", page.toUri(), "POST").blocked) return false
+        webView?.countBlockedAd()
+        return true
+    }
 
     internal fun onPageStarted(url: String?) {
         tab.mediaStarted = false
