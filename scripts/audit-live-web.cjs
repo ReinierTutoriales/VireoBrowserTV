@@ -290,6 +290,19 @@ async function compare() {
     // Same time for every variant: downloading and compiling the lists happens here.
     await sleep(process.env.MODE === 'isolate' ? 5000 : 100000);
     if (process.env.MODE === 'isolate') { await isolate(); process.exit(0); }
+    if (process.env.MODE === 'frames') {
+        const cdp = await connect(); for (const d of ['Runtime', 'Page']) await cdp.send(d + '.enable');
+        await cdp.send('Page.navigate', { url: 'https://example.com/' }); await sleep(5000);
+        const probe = async () => {
+            const out = {}, own = (w) => Object.getOwnPropertyNames(w), main = own(window), wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+            const make = (set) => { const f = document.createElement('iframe'); set(f); document.body.append(f); return f; };
+            const frames = { blank: make(() => 0), srcdoc: make((f) => { f.srcdoc = '<p>x'; }), js: make((f) => { f.src = 'javascript:void 0'; }), blob: make((f) => { f.src = URL.createObjectURL(new Blob(['<p>x'], { type: 'text/html' })); }) };
+            const read = (when) => { for (const [n, f] of Object.entries(frames)) { const w = f.contentWindow; try { out[when + ' ' + n] = { url: w.location.href.slice(0, 30), extra: own(w).filter((k) => !main.includes(k)), missing: main.filter((k) => !own(w).includes(k)).length, seesProxy: w.Function.prototype.toString.call(window.open).slice(0, 60), masked: String(w.open).slice(0, 60), sameToString: w.Function.prototype.toString.call(Function.prototype.toString).slice(0, 60) }; } catch (e) { out[when + ' ' + n] = String(e); } } };
+            read('now'); await wait(2000); read('later'); return out;
+        };
+        print({ step: 'frames', r: await cdp.send('Runtime.evaluate', { expression: `(${probe})()`, awaitPromise: true, returnByValue: true }) });
+        process.exit(0);
+    }
     print({ step: 'lists', log: shell('logcat -d').split('\n').filter((l) => /adblock|filter list/i.test(l)).slice(0, 15), webview: shell('dumpsys webviewupdate').split('\n').slice(0, 3).join(' ') });
     try { await detectors(); } catch (error) { print({ step: 'detectors', failure: String(error).slice(0, 200) }); }
     for (const site of fs.readFileSync(sitesFile, 'utf8').split('\n').map((s) => s.trim()).filter((s) => s && !s.startsWith('#'))) {

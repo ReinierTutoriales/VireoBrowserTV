@@ -25,9 +25,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {variant: comparar0, blocking: 'on', mode: compare, turn: 0}
-          - {variant: comparar1, blocking: 'on', mode: compare, turn: 1}
-          - {variant: comparar2, blocking: 'on', mode: compare, turn: 2}
+          - {variant: sonda36, api: 36, target: google_apis, blocking: 'on', mode: probe, turn: 0}
+          - {variant: sonda30, api: 30, target: google_apis, blocking: 'on', mode: probe, turn: 0}
+          - {variant: nueva, api: 36, target: google_apis, blocking: 'on', mode: frames, turn: 0}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Get the app
@@ -45,6 +45,7 @@ jobs:
           gh release download v3.1.13 -p '*x86_64.apk' -O published.apk
           sha256sum app.apk published.apk
           npm install --no-save ws
+          bash scripts/sonda/build.sh
           pip install --user --break-system-packages pillow
       - name: Enable KVM
         run: |
@@ -57,11 +58,11 @@ jobs:
           TURN: ${{ matrix.turn }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
-          api-level: 36
-          target: google_apis
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.target }}
           arch: x86_64
           profile: tv_1080p
           ram-size: 3072M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
-          script: adb root && sleep 5 && adb wait-for-device && adb install -g app.apk && node scripts/audit-live-web.cjs ${{ matrix.variant }} ${{ matrix.blocking }} scripts/audit-sites.txt
+          script: adb root && sleep 5 && adb wait-for-device && bash scripts/sonda/start.sh ${{ matrix.variant }} ${{ matrix.blocking }}
