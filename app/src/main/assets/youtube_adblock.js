@@ -75,14 +75,17 @@
         }
         var value = descriptor ? prune(descriptor.value) : undefined;
         try {
-            Object.defineProperty(window, name, {
-                configurable: true, enumerable: descriptor ? descriptor.enumerable : true,
-                get: function () { return value; },
-                set: function (next) {
+            var pair = Object.getOwnPropertyDescriptor({
+                get [name]() { return value; },
+                set [name](next) {
                     value = prune(next);
                     if (name === 'ytplayer' && value && value.config) prune(value.config);
                 }
-            });
+            }, name);
+            pair.enumerable = descriptor ? descriptor.enumerable : true;
+            shared.cloak(pair.get, 'function get ' + name + '() { [native code] }');
+            shared.cloak(pair.set, 'function set ' + name + '() { [native code] }');
+            Object.defineProperty(window, name, pair);
         } catch (_) {}
     });
     if (typeof Response !== 'undefined') {

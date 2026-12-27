@@ -246,6 +246,27 @@ function page(filters, host = 'stream.example', setup = '') {
         assert.equal(parsed.video.id, 'x');
     `, c);
 
+    // Accessors read as the browser's own, and stay enumerable: a copied object keeps the constant.
+    c = page({ script: call('set-constant', 'canRunAds', 'true') + call('set-constant', 'player.ads', 'false') +
+        call('abort-on-property-read', 'evil') + call('abort-on-property-write', 'locked') + call('abort-current-script', 'wall', 'zzz') +
+        call('abort-on-stack-trace', 'traced', 'zzz') + call('trusted-set-constant', 'level', '7') },
+        'stream.example', `window.player = { ads: true, id: 1 };`);
+    vm.runInContext(`
+        for (const name of ['canRunAds', 'evil', 'locked', 'wall', 'traced', 'level']) {
+            const pair = Object.getOwnPropertyDescriptor(window, name);
+            for (const side of ['get', 'set']) {
+                assert.equal(String(pair[side]), 'function ' + side + ' ' + name + '() { [native code] }');
+                assert.equal(pair[side].name, side + ' ' + name);
+                assert.equal('prototype' in pair[side], false);
+            }
+        }
+        assert.equal(JSON.stringify({ ...player }), '{"ads":false,"id":1}');
+        assert.throws(() => evil, ReferenceError);
+        assert.throws(() => { locked = 1; }, ReferenceError);
+    `, c);
+    c = page({ script: call('abort-on-stack-trace', 'traced', '/page_filters|get traced/') });
+    vm.runInContext(`assert.equal(traced, undefined);`, c); // This script's own calls are not the page's.
+
     // uBO "[-]" drops whole array items and "{-}" whole properties; other items stay.
     c = page({ script: call('json-prune', 'entries.[-].command.ad.isAd') + call('json-prune', 'units.{-}.promo.id') +
         call('json-prune', 'title', 'guard.[-].flag') });

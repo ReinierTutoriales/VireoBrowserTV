@@ -103,6 +103,24 @@
         } catch (_) {}
     }
 
+    /**
+     * Puts an accessor in [owner] that cannot be told from the browser's own: same text and name,
+     * no `prototype`, and enumerable when the property it replaces was.
+     */
+    function defineAccessor(owner, prop, get, set) {
+        var before = getOwnPropertyDescriptor(owner, prop);
+        var pair = getOwnPropertyDescriptor({
+            get [prop]() { return get.call(this); },
+            set [prop](value) { set.call(this, value); }
+        }, prop);
+        defineProperty(owner, prop, {
+            configurable: true,
+            enumerable: !!before && before.enumerable,
+            get: cloak(pair.get, 'function get ' + prop + '() { [native code] }'),
+            set: cloak(pair.set, 'function set ' + prop + '() { [native code] }')
+        });
+    }
+
     // Constructed sheets are not inline styles: page CSP cannot block them. A page that assigns
     // document.adoptedStyleSheets replaces the whole list, so the hiding sheets are kept in it; and a
     // page that reads it only finds its own, because the text of ours names every rule in use.
@@ -207,14 +225,12 @@
         var descriptor = getOwnPropertyDescriptor(owner, prop);
         if (descriptor && descriptor.configurable === false) return;
         try {
-            defineProperty(owner, prop, {
-                configurable: true,
-                get: function () { return current; },
-                set: function (value) {
+            defineAccessor(owner, prop,
+                function () { return current; },
+                function (value) {
                     current = value;
                     if (isObjectLike(value)) trapChain(value, rest, leaf);
-                }
-            });
+                });
         } catch (_) {}
     }
 
@@ -294,11 +310,9 @@
             }
             var getter = descriptor && descriptor.get, setter = descriptor && descriptor.set;
             try {
-                defineProperty(owner, prop, {
-                    configurable: true,
-                    get: function () { if (getter) { try { getter.call(this); } catch (_) {} } return value; },
-                    set: function (v) { if (setter) { try { setter.call(this, v); } catch (_) {} } }
-                });
+                defineAccessor(owner, prop,
+                    function () { if (getter) { try { getter.call(this); } catch (_) {} } return value; },
+                    function (v) { if (setter) { try { setter.call(this, v); } catch (_) {} } });
             } catch (_) {}
         });
     };
@@ -307,7 +321,7 @@
         chain = normalizeChain(chain);
         if (!chain) return;
         trapChain(window, chain, function (owner, prop) {
-            try { defineProperty(owner, prop, { configurable: true, get: abort, set: noopFunc }); } catch (_) {}
+            try { defineAccessor(owner, prop, abort, noopFunc); } catch (_) {}
         });
     };
 
@@ -317,11 +331,9 @@
         trapChain(window, chain, function (owner, prop) {
             var value = owner[prop];
             try {
-                defineProperty(owner, prop, {
-                    configurable: true,
-                    get: function () { return value; },
-                    set: function () { abort(); }
-                });
+                defineAccessor(owner, prop,
+                    function () { return value; },
+                    function () { abort(); });
             } catch (_) {}
         });
     };
@@ -344,11 +356,9 @@
             var value = owner[prop];
             var getter = descriptor && descriptor.get, setter = descriptor && descriptor.set;
             try {
-                defineProperty(owner, prop, {
-                    configurable: true,
-                    get: function () { check(); return getter ? getter.call(this) : value; },
-                    set: function (v) { check(); if (setter) setter.call(this, v); else value = v; }
-                });
+                defineAccessor(owner, prop,
+                    function () { check(); return getter ? getter.call(this) : value; },
+                    function (v) { check(); if (setter) setter.call(this, v); else value = v; });
             } catch (_) {}
         });
     };
@@ -363,16 +373,15 @@
         function check() {
             var stack = '';
             try { stack = String(new Error().stack); } catch (_) {}
-            if (re.test(stack.split('\n').slice(2).join('\n'))) abort();
+            // Without the message and the three calls of this script: only the page's are compared.
+            if (re.test(stack.split('\n').slice(4).join('\n'))) abort();
         }
         trapChain(window, chain, function (owner, prop) {
             var value = owner[prop];
             try {
-                defineProperty(owner, prop, {
-                    configurable: true,
-                    get: function () { check(); return value; },
-                    set: function (v) { check(); value = v; }
-                });
+                defineAccessor(owner, prop,
+                    function () { check(); return value; },
+                    function (v) { check(); value = v; });
             } catch (_) {}
         });
     };
@@ -1254,11 +1263,9 @@
             var current = owner[prop];
             if (isObjectLike(current)) query.apply(current);
             try {
-                defineProperty(owner, prop, {
-                    configurable: true,
-                    get: function () { return current; },
-                    set: function (value) { current = value; if (isObjectLike(value)) query.apply(value); }
-                });
+                defineAccessor(owner, prop,
+                    function () { return current; },
+                    function (value) { current = value; if (isObjectLike(value)) query.apply(value); });
             } catch (_) {}
         });
     };
@@ -1347,7 +1354,7 @@
         var value = parsed.value;
         trapChain(window, chain, function (owner, prop) {
             try {
-                defineProperty(owner, prop, { configurable: true, get: function () { return value; }, set: noopFunc });
+                defineAccessor(owner, prop, function () { return value; }, noopFunc);
             } catch (_) { try { owner[prop] = value; } catch (__) {} }
         });
     };

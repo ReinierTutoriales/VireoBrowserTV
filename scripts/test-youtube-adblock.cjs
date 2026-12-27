@@ -46,6 +46,14 @@ function page(host = 'www.youtube.com', protocol = 'https:') {
 (async () => {
     const context = page();
     Object.defineProperty(context, 'testState', {value: shared(context), enumerable: false});
+    vm.runInContext(`
+        for (const name of ['ytInitialPlayerResponse', 'ytplayer']) {
+            const pair = Object.getOwnPropertyDescriptor(window, name);
+            assert.equal(String(pair.get), 'function get ' + name + '() { [native code] }');
+            assert.equal(String(pair.set), 'function set ' + name + '() { [native code] }');
+            assert.equal('prototype' in pair.get, false);
+        }
+    `, context);
     await vm.runInContext(`
         (async () => {
             var parsed = JSON.parse(JSON.stringify(payload()));

@@ -12,7 +12,7 @@ internal object InjectedScript {
 
     /**
      * `__VIREO_SHARED__` in a script: the object where the browser's scripts of one document keep
-     * their state, plus `cloak`, which makes a replaced function print as the original. Nothing is
+     * their state, plus `cloak`, which makes a function print as the one it replaces, or as a given text. Nothing is
      * left in `window`: the object is the answer of Function.prototype.toString, which has to be
      * replaced anyway, to a function with a random name. Asking through `this` also works on pages
      * that wrap toString themselves (zone.js) and drop the arguments.
@@ -25,7 +25,7 @@ var shared = { cloak: function (proxy) { return proxy; } };
 try {
 var masks = new WeakMap(), text = found;
 shared.cloak = function (proxy, of) {
-masks.set(proxy, masks.has(of) ? masks.get(of) : read.call(of));
+masks.set(proxy, typeof of === 'string' ? of : masks.has(of) ? masks.get(of) : read.call(of));
 return proxy;
 };
 Function.prototype.toString = shared.cloak(new Proxy(read, { apply: function (target, self, args) {
