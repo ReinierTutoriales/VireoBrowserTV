@@ -497,6 +497,13 @@ navegador. De las 2.661 que las listas bloquean, antes salían seis y ahora ning
 Probar varios tipos a la vez se descartó: bloqueaba 20 peticiones de más en WebView 83, entre ellas permisos de
 cookies y el acceso a contenido de un periódico.
 
+Comparación de `c69a63b` con `377d3fa` alternadas en el mismo emulador (API 36, x86_64), dos cargas por versión:
+diez webs (CNN, Daily Mail, Dailymotion, IGN, Independent, La Nación, Marca, Speedtest, The Guardian
+y Twitch) muestran lo mismo en las capturas y un texto de longitud parecida. Los scripts suman 29,3 s frente a 29,1 s y el
+hilo principal 82,5 s frente a 80,6 s, dentro de lo que varía una misma versión. La memoria de la página, con
+una a tres muestras en ocho de ellas, no muestra aumento. No es una medida de fluidez en una TV. El emulador se
+cerró al abrir MSN con la versión anterior, así que esa web no se comparó.
+
 Puntos de la auditoría que no se confirmaron o no compensan:
 
 - El puente no aparece en un iframe `about:blank`, `srcdoc` o `blob:` (comprobado con la aplicación en
