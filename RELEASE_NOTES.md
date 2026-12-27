@@ -1,3 +1,18 @@
+# VireoBrowserTV 3.1.14
+
+- Interfaz: diseño nuevo al estilo de Google TV. El control con foco se ve claro con el texto oscuro, los botones y las pestañas son redondeados y todo crece un poco al enfocarlo.
+- Inicio: tarjetas 16:9 con la inicial del sitio cuando no hay icono guardado. Historial y Descargas muestran su título.
+- Mando: en Android 16, las pulsaciones cortas de Atrás ya funcionan.
+- Pestañas: una pestaña recién abierta se guarda en cuanto carga su página.
+- Bloqueador: se añaden las listas de AdGuard, incluida la de español y portugués, y la de privacidad de uBlock Origin. Se descargan aparte.
+- Bloqueador: cada petición se clasifica mejor y se aplican reglas que antes no actuaban, entre ellas las de ventanas emergentes de webs de vídeo y las de reproductores incrustados.
+- Bloqueador: las webs lo detectan con más dificultad. Las respuestas a lo bloqueado se parecen a las reales y las páginas ya no ven nombres internos del navegador.
+- YouTube: también se aplican las reglas de las listas, que se actualizan sin instalar otra versión. Se pueden desactivar en Ajustes.
+
+Tras actualizar, la caché de reglas del bloqueador se reconstruye una vez.
+
+Compatible con Android 7.0 o superior. El modo incógnito requiere Android 9 o superior.
+
 # VireoBrowserTV 3.1.13
 
 **Primera versión con el identificador nuevo.** Android la instala como una aplicación distinta. La versión 3.1.12 y las anteriores (VireoLumaTV) no se actualizan solas a esta, y sus favoritos, historial, pestañas y sesiones no pasan a la nueva. Instala este APK y, cuando ya no necesites los datos de la anterior, desinstálala.
