@@ -105,7 +105,7 @@
 
     /**
      * Puts an accessor in [owner] that cannot be told from the browser's own: same text and name,
-     * no `prototype`, and enumerable when the property it replaces was.
+     * no prototype, and enumerable when the property it replaces was.
      */
     function defineAccessor(owner, prop, get, set) {
         var before = getOwnPropertyDescriptor(owner, prop);
@@ -2154,7 +2154,7 @@
         });
     }
 
-    // The browser sees a beacon as one more POST: only here is it known to be a `$ping` request. A
+    // The browser sees a beacon as one more POST: only here is it known to be a $ping request. A
     // blocked one is reported as queued, which is all a page ever learns about a beacon.
     if (window.Navigator && typeof bridge.blocksBeacon === 'function') {
         wrapFunction(Navigator.prototype, 'sendBeacon', function (target, self, args) {
