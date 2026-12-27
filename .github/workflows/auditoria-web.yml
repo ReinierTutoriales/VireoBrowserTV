@@ -15,7 +15,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  CANDIDATE_RUN: '51974280899'
+  CANDIDATE_RUN: '52149812035'
+  PREVIOUS_RUN: '51995583541'
 
 jobs:
   web:
@@ -25,9 +26,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {variant: sonda36, api: 36, target: google_apis, blocking: 'on', mode: probe, turn: 0}
-          - {variant: sonda30, api: 30, target: google_apis, blocking: 'on', mode: probe, turn: 0}
-          - {variant: nueva, api: 36, target: google_apis, blocking: 'on', mode: frames, turn: 0}
+          - {variant: comparar0, api: 36, target: google_apis, blocking: 'on', mode: compare, turn: 0}
+          - {variant: comparar1, api: 36, target: google_apis, blocking: 'on', mode: compare, turn: 1}
+          - {variant: comparar2, api: 36, target: google_apis, blocking: 'on', mode: compare, turn: 2}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Get the app
@@ -45,7 +46,9 @@ jobs:
           gh release download v3.1.13 -p '*x86_64.apk' -O published.apk
           sha256sum app.apk published.apk
           npm install --no-save ws
-          bash scripts/sonda/build.sh
+          gh run download "$PREVIOUS_RUN" -n vireobrowsertv-release -D previous
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)
+          "$signer" sign --ks k.jks --ks-pass pass:android --out previous.apk "$(find previous -name '*x86_64*.apk')"
           pip install --user --break-system-packages pillow
       - name: Enable KVM
         run: |
