@@ -13,7 +13,7 @@ function call(name, ...args) {
 
 function page(filters, host = 'stream.example', setup = '') {
     const timers = [];
-    const context = vm.createContext({ assert, console, atob: (s) => Buffer.from(s, 'base64').toString('binary') });
+    const context = vm.createContext({ assert, console, hostURL: URL, hostTextEncoder: TextEncoder, atob: (s) => Buffer.from(s, 'base64').toString('binary') });
     context.setTimeout = (fn) => { timers.push(fn); return timers.length; };
     context.setInterval = (fn, delay) => { context.lastInterval = { fn, delay }; return 1; };
     context.pendingTimers = () => timers.length;
@@ -232,7 +232,6 @@ function page(filters, host = 'stream.example', setup = '') {
         call('trusted-prevent-fetch', 'url:/custom-stub/', '["4117"]') +
         call('json-prune', 'playerAds adPlacements', '') });
     const blocked = await vm.runInContext(`fetch('https://x.example/ads/track', { method: 'POST', mode: 'no-cors' })`, c);
-    assert.equal(blocked.status, 200);
     assert.equal(blocked.body.length, 10);
     const vastStub = await vm.runInContext(`fetch('https://x.example/vast/ad.xml')`, c);
     assert.match(vastStub.body, /<VAST version="3\.0"><\/VAST>/);
@@ -244,6 +243,68 @@ function page(filters, host = 'stream.example', setup = '') {
         var parsed = JSON.parse('{"playerAds":[1],"adPlacements":[2],"video":{"id":"x"}}');
         assert.equal(parsed.playerAds, undefined);
         assert.equal(parsed.video.id, 'x');
+    `, c);
+
+    // A stubbed answer has what the real one would have, and no property of its own that gives it away.
+    c = page({ script: call('no-fetch-if', '/stub') + call('no-fetch-if', '/typed', '', '{"type":"cors","ok":false}') +
+        call('no-fetch-if') + call('no-xhr-if', '/stub', 'emptyObj') + call('no-xhr-if', '/long', 'length:300-300') }, 'stream.example', `
+        window.URL = hostURL; window.TextEncoder = hostTextEncoder;
+        location.origin = 'https://stream.example';
+        Response = class Response {
+            constructor(body, init) { this._ = { body: body, init: init || {} }; }
+            get url() { return ''; } get type() { return 'default'; } get redirected() { return false; }
+            get status() { return this._.init.status; } get ok() { return true; } get statusText() { return 'OK'; }
+            clone() { return new Response(this._.body, this._.init); }
+        };
+        window.Event = class Event { constructor(type) { this.type = type; } };
+        window.ProgressEvent = class ProgressEvent extends Event { constructor(type, init) { super(type); this.loaded = init.loaded; } };
+        class XMLHttpRequest {
+            constructor() { this._ = { state: 0 }; this.log = []; this.responseType = ''; }
+            open(method, url) { this._ = { state: 1, url: url }; }
+            send() { this._.state = 4; this._.sent = true; }
+            abort() { this._.state = 0; }
+            dispatchEvent(event) { this.log.push(event.type + this.readyState); }
+            getResponseHeader() { return null; }
+            getAllResponseHeaders() { return ''; }
+            get readyState() { return this._.state; }
+            get status() { return this._.sent ? 204 : 0; }
+            get statusText() { return ''; }
+            get responseURL() { return this._.url; }
+            get response() { return 'network'; }
+            get responseText() { if (this.responseType) throw new Error('InvalidStateError'); return 'network'; }
+        }
+        window.XMLHttpRequest = XMLHttpRequest;
+    `);
+    const answer = async (code) => vm.runInContext(`fetch(${code}).then((r) => JSON.stringify([r.url, r.type, r.status, r.ok, r.statusText, r.clone().url, (r._.init.headers || {})['content-type'] || '', Object.keys(r).join()]))`, c);
+    assert.equal(await answer(`'/stub.js?a=1#top'`), JSON.stringify(['https://stream.example/stub.js?a=1', 'basic', 200, true, 'OK', 'https://stream.example/stub.js?a=1', 'text/javascript;charset=UTF-8', '_']));
+    assert.equal(await answer(`'https://ads.example/stub'`), JSON.stringify(['https://ads.example/stub', 'cors', 200, true, 'OK', 'https://ads.example/stub', 'text/plain;charset=UTF-8', '_']));
+    assert.equal(await answer(`'https://ads.example/stub', { mode: 'no-cors' }`), JSON.stringify(['', 'opaque', 0, false, '', '', '', '_']));
+    assert.equal(JSON.parse(await answer(`'/typed'`))[3], false);
+    assert.equal(await vm.runInContext(`fetch('/page')`, c), 'network'); // A rule without arguments only logs.
+    vm.runInContext(`
+        var own = Object.getOwnPropertyNames(new XMLHttpRequest()).join(), xhr = new XMLHttpRequest();
+        xhr.open('GET', '/stub.json'); xhr.responseType = 'json'; xhr.send();
+        assert.equal(xhr.readyState, 1);
+        assert.equal(xhr.status, 0);
+        flush();
+        assert.equal(xhr.log.join(), 'loadstart1,readystatechange2,readystatechange3,readystatechange4,load4,loadend4');
+        assert.equal(JSON.stringify(xhr.response), '{}');
+        assert.equal(xhr.response, xhr.response);
+        assert.throws(() => xhr.responseText);
+        assert.equal(xhr.responseURL, 'https://stream.example/stub.json');
+        assert.equal(xhr.getResponseHeader('Content-Type'), 'application/json');
+        assert.equal(Object.getOwnPropertyNames(xhr).join(), own);
+        // The page uses the same object for a real request: nothing of the stub may remain.
+        xhr.responseType = ''; xhr.open('GET', '/real'); xhr.send();
+        assert.equal(xhr.responseText, 'network');
+        assert.equal(xhr.status, 204);
+        var bytes = new XMLHttpRequest(); bytes.open('GET', '/stub'); bytes.responseType = 'arraybuffer'; bytes.send(); flush();
+        assert.equal(bytes.response.byteLength, 2);
+        var aborted = new XMLHttpRequest(); aborted.open('GET', '/stub'); aborted.send(); aborted.abort(); flush();
+        assert.equal(aborted.log.join(), 'loadstart1');
+        var long = new XMLHttpRequest(); long.open('GET', '/long'); long.send(); flush();
+        assert.equal(long.responseText.length, 300);
+        assert.ok(new Set(long.responseText).size > 10, 'a repeated letter identifies the filler');
     `, c);
 
     // Accessors read as the browser's own, and stay enumerable: a copied object keeps the constant.
@@ -266,6 +327,21 @@ function page(filters, host = 'stream.example', setup = '') {
     `, c);
     c = page({ script: call('abort-on-stack-trace', 'traced', '/page_filters|get traced/') });
     vm.runInContext(`assert.equal(traced, undefined);`, c); // This script's own calls are not the page's.
+
+    // Computed styles of a spoofed element keep the browser's methods.
+    c = page({ script: call('spoof-css', '.ad', 'display', 'block') }, 'stream.example', `
+        class Style { getPropertyValue(name) { if (!(this instanceof Style)) throw new TypeError('Illegal invocation'); return 'none'; } }
+        var plain = new Style();
+        window.getComputedStyle = function () { return plain; };
+    `);
+    vm.runInContext(`
+        var style = getComputedStyle({ matches: () => true });
+        assert.equal(style.getPropertyValue('display'), 'block');
+        assert.equal(style.getPropertyValue('height'), 'none');
+        assert.equal(style.display, 'block');
+        assert.equal(style.getPropertyValue, style.getPropertyValue);
+        assert.equal(String(style.getPropertyValue), String(plain.getPropertyValue));
+    `, c);
 
     // uBO "[-]" drops whole array items and "{-}" whole properties; other items stay.
     c = page({ script: call('json-prune', 'entries.[-].command.ad.isAd') + call('json-prune', 'units.{-}.promo.id') +
