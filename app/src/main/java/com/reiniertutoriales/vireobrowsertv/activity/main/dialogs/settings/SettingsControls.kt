@@ -41,6 +41,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.reiniertutoriales.vireobrowsertv.R
 import com.reiniertutoriales.vireobrowsertv.activity.main.compose.LocalChromeMetrics
+import com.reiniertutoriales.vireobrowsertv.activity.main.compose.LocalTvInverted
 import com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvDialog
 import com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvListRow
 
@@ -119,12 +120,19 @@ internal fun SettingsToggle(@StringRes title: Int, tag: String, checked: Boolean
     )
 }
 
+/** The accent of a row's control: dark on the light focused row, where the light brand color would fade. */
+@Composable
+private fun accentOnRow() =
+    if (LocalTvInverted.current) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.primary
+
 @Composable
 private fun SwitchMark(checked: Boolean) {
-    val track = if (checked) MaterialTheme.colorScheme.primary else Color.DarkGray
+    val inverted = LocalTvInverted.current
+    val track = if (checked) accentOnRow() else if (inverted) Color.Gray else Color(0xFF5C5C5C)
+    val thumb = if (inverted) Color.White else if (checked) MaterialTheme.colorScheme.onPrimary else Color.LightGray
     Box(Modifier.width(44.dp).height(24.dp).background(track, CircleShape).padding(3.dp),
         contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart) {
-        Box(Modifier.size(18.dp).background(if (checked) MaterialTheme.colorScheme.onPrimary else Color.LightGray, CircleShape))
+        Box(Modifier.size(18.dp).background(thumb, CircleShape))
     }
 }
 
@@ -170,8 +178,8 @@ internal fun SettingsSlider(@StringRes title: Int, tag: String, min: Int, max: I
                 }
             }, contentAlignment = Alignment.CenterStart) {
                 val shape = RoundedCornerShape(3.dp)
-                Box(Modifier.fillMaxWidth().height(6.dp).background(Color.DarkGray, shape))
-                Box(Modifier.fillMaxWidth(fraction).height(6.dp).background(MaterialTheme.colorScheme.primary, shape))
+                Box(Modifier.fillMaxWidth().height(6.dp).background(if (LocalTvInverted.current) Color(0xFFB0B0B0) else Color(0xFF5C5C5C), shape))
+                Box(Modifier.fillMaxWidth(fraction).height(6.dp).background(accentOnRow(), shape))
             }
         },
     )

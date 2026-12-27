@@ -5,7 +5,6 @@ import android.view.KeyEvent
 import android.widget.Toast
 import androidx.activity.ComponentDialog
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,9 +20,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -107,14 +107,14 @@ class ShortcutKeyDialog(context: Context, private val shortcut: RemoteShortcut) 
     @Composable
     private fun Panel() {
         val first = remember { FocusRequester() }
-        val shape = RoundedCornerShape(16.dp)
+        val shape = RoundedCornerShape(dimensionResource(R.dimen.corner_panel))
         Column(
             Modifier.semantics { testTagsAsResourceId = true }.widthIn(min = 360.dp, max = 640.dp)
-                .background(MaterialTheme.colorScheme.surface, shape).border(1.dp, Color.DarkGray, shape).padding(24.dp),
+                .background(colorResource(R.color.surface_container), shape).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(stringResource(shortcut.titleResId), color = MaterialTheme.colorScheme.onSurface, fontSize = 22.sp)
-            Text(stringResource(R.string.shortcut_current_key), color = Color.LightGray, fontSize = 15.sp)
+            Text(stringResource(shortcut.titleResId), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.shortcut_current_key), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
             Text(key, color = MaterialTheme.colorScheme.onSurface, fontSize = 18.sp, modifier = Modifier.testTag("shortcut_key"))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 TvTextButton(stringResource(if (recording) R.string.shortcut_waiting else R.string.shortcut_assign),

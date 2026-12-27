@@ -83,6 +83,26 @@ class AdblockRequestClassifierTest {
         assertEquals("unknown", classify("/api", mapOf("Accept" to "application/json,text/html")))
     }
 
+    /** Headers as WebView 83 and later hand them to the application: no Sec-Fetch-Dest in any of them. */
+    @Test fun requestsThatAcceptAnythingAreToldApartByMethodOriginAndRange() {
+        fun type(address: String, vararg extra: Pair<String, String>, method: String = "GET") = AdblockRequestClassifier.classify(
+            Uri.parse(address), mapOf("Accept" to "*/*", "Referer" to "https://page.test/news") + extra, false, method)
+        val origin = "Origin" to "https://page.test"
+        assertEquals("A script of another site sends no Origin", "script", type("https://ads.test/tag"))
+        assertEquals("script", type("https://ads.test/tag.js?x=.png"))
+        assertEquals("A fetch of another site does", "xhr", type("https://ads.test/bid", origin))
+        assertEquals("xhr", type("https://page.test/api/ads"))
+        assertEquals("The port is part of the origin", "script", type("https://page.test:8443/tag"))
+        assertEquals("xhr", type("https://PAGE.test:443/api/ads"))
+        assertEquals("xhr", type("https://ads.test/collect", method = "POST"))
+        assertEquals("Popunder scripts probe their servers with HEAD", "xhr", type("https://ads.test/", method = "HEAD"))
+        assertEquals("An <img> says that it accepts images", "xhr", type("https://ads.test/px.gif", origin))
+        assertEquals("media", type("https://ads.test/spot", "Range" to "bytes=0-"))
+        assertEquals("A player's byte ranges are fetched", "xhr", type("https://ads.test/spot", origin, "Range" to "bytes=0-9"))
+        assertEquals("font", type("https://cdn.test/f.woff2", origin))
+        assertEquals("Without a page nothing is guessed", "unknown", type("https://ads.test/tag", "Referer" to ""))
+    }
+
     @Test fun ambiguousAcceptPreservesHomogeneousTypesAndRejectsMixedTypes() {
         val cases = mapOf(
             "*/*;q=0.8, IMAGE/PNG, image/webp" to "image",
@@ -108,7 +128,9 @@ class AdblockRequestClassifierTest {
         // An embedded player's requests carry the player's origin, whatever page embeds it.
         assertEquals(Uri.parse("https://player.test/"),
             AdblockRequestClassifier.pageContext(destination, previousPage, false, mapOf("referer" to "https://player.test/")))
-        for (headers in listOf(emptyMap(), mapOf("Referer" to ""), mapOf("Referer" to "about:blank"), mapOf("Referer" to "android-app://tv")))
+        assertEquals("A page that hides its Referer still sends its Origin", Uri.parse("https://player.test"),
+            AdblockRequestClassifier.pageContext(destination, previousPage, false, mapOf("Origin" to "https://player.test")))
+        for (headers in listOf(emptyMap(), mapOf("Origin" to "null"), mapOf("Referer" to ""), mapOf("Referer" to "about:blank"), mapOf("Referer" to "android-app://tv")))
             assertEquals(previousPage, AdblockRequestClassifier.pageContext(destination, previousPage, false, headers))
     }
 }

@@ -159,6 +159,19 @@ class NativeHomeTest {
         preview.recycle()
     }
 
+    @Test fun theCapsuleScrimIsDrawnOnlyOverPages() = Fixture().use { f ->
+        fun scrim() = f.vb.controlsOverlay.background.alpha
+        assertEquals(255, scrim())
+        f.home.update(f.tab)
+        assertEquals("Home is black already", 0, scrim())
+        f.home.setPageVisible(false)
+        assertEquals("Another tab's preview needs it", 255, scrim())
+        f.home.setPageVisible(true)
+        assertEquals(0, scrim())
+        f.home.hide()
+        assertEquals(255, scrim())
+    }
+
     /** Also draws Home with a focused card into the CI preview artifact. */
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test fun cardsKeepTheTvGapAndRestOnTheCardSurface() = Fixture().use { f ->
@@ -171,7 +184,7 @@ class NativeHomeTest {
         assertEquals("No outline at rest", TvControlColors.Card, edge())
         shortcut.requestFocus()
         compose.waitForIdle()
-        assertEquals("The focused card grows past its bounds", TvControlColors.Focused, edge())
+        assertEquals("The focused card grows past its bounds and stays dark", TvControlColors.CardFocused, edge())
         val output = File("build/reports/ui/home-focused-card.png")
         output.parentFile!!.mkdirs()
         val image = createBitmap(f.vb.root.width, f.vb.root.height)

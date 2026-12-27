@@ -61,4 +61,24 @@ class ExitPersistenceTest {
         AppDatabase.db.tabDao().delete(previous)
         previous.removeFiles()
     }
+
+    @Test fun aPageLoadedForTheFirstTimeIsStoredWithoutLeavingTheTab() = runBlocking {
+        val model = TabStore()
+        val opened = BrowserTab(url = "https://opened.test", selected = true)
+        val private = BrowserTab(url = "https://private.test", incognito = true)
+        model.openTabs.add(opened)
+        model.openTabs.add(private)
+        model.saveOpenedTab(private)
+        model.saveOpenedTab(opened)
+        withTimeout(10_000) {
+            while (opened.id == 0L) {
+                shadowOf(Looper.getMainLooper()).idle()
+                delay(5)
+            }
+        }
+        assertEquals(listOf(opened.id), AppDatabase.db.tabDao().getAll(false).filter { it.url == opened.url }.map { it.id })
+        assertEquals("A private tab is only stored when the window goes away", 0L, private.id)
+        AppDatabase.db.tabDao().delete(opened)
+        model.clear()
+    }
 }

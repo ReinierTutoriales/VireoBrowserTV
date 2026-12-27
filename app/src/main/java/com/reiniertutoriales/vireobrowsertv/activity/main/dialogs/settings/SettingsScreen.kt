@@ -9,7 +9,6 @@ import android.view.ViewGroup
 import androidx.activity.ComponentDialog
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.horizontalScroll
@@ -42,6 +41,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -54,7 +54,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.tv.material3.MaterialTheme
@@ -103,6 +102,7 @@ class SettingsScreen internal constructor(
     )
 
     private val blockerAtOpen = model.config.adBlockEnabled
+    private val youtubeRulesAtOpen = model.config.youtubeListRules
     private val activity = context.activity()
     private val scope = CoroutineScope(SupervisorJob(
         (activity as LifecycleOwner).lifecycleScope.coroutineContext[Job]) + Dispatchers.Main.immediate)
@@ -117,7 +117,8 @@ class SettingsScreen internal constructor(
         })
         setOnDismissListener {
             general.save()
-            if (model.config.adBlockEnabled != blockerAtOpen) onBlockerReloadRequested()
+            if (model.config.adBlockEnabled != blockerAtOpen ||
+                model.config.youtubeListRules != youtubeRulesAtOpen) onBlockerReloadRequested()
         }
     }
 
@@ -163,9 +164,10 @@ internal fun SettingsContent(general: GeneralPage, about: AboutPage) {
         Modifier.semantics { testTagsAsResourceId = true }.fillMaxSize()
             .padding(start = metrics.edge, end = metrics.edge, top = metrics.top),
     ) {
+        // The padding inside the scroll leaves room for the focused tab to grow without being cut.
         // One focus group: Up from the page returns to the tab focused last, else the shown one.
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-            .focusRestorer(requesters.getValue(page)).focusGroup().padding(vertical = metrics.gap / 2),
+            .focusRestorer(requesters.getValue(page)).focusGroup().padding(metrics.gap / 2),
             horizontalArrangement = Arrangement.spacedBy(metrics.gap)) {
             SettingsTab.entries.forEach { tab ->
                 SettingsTabChip(tab, tab == page, Modifier.focusRequester(requesters.getValue(tab))) { page = tab }
@@ -204,8 +206,8 @@ private fun SettingsTabChip(tab: SettingsTab, selected: Boolean, modifier: Modif
     val shape = RoundedCornerShape(metrics.row / 2)
     val colors = MaterialTheme.colorScheme
     val foreground = when {
-        focused && !pressed -> colors.onPrimary
-        selected && !pressed -> colors.onPrimaryContainer
+        focused || pressed -> TvControlColors.FocusedContent
+        selected -> colors.onPrimaryContainer
         else -> colors.onSurface
     }
     Row(
@@ -213,20 +215,14 @@ private fun SettingsTabChip(tab: SettingsTab, selected: Boolean, modifier: Modif
             .defaultMinSize(minWidth = metrics.row * 2, minHeight = metrics.row)
             .clickable(interactionSource = interaction, indication = null, role = Role.Tab, onClick = onClick)
             .tvFocusScale(focused, pressed, TvFocusScale.CHIP)
-            .background(when {
-                pressed -> TvControlColors.Pressed
-                focused -> colors.primary
-                selected -> colors.primaryContainer
-                else -> TvControlColors.surface(false, hovered)
-            }, shape)
-            .then(if (focused || hovered) Modifier.border(2.dp,
-                TvControlColors.border(focused, hovered), shape) else Modifier)
+            .background(TvControlColors.surface(focused, hovered, pressed,
+                rest = if (selected) colors.primaryContainer else Color.Transparent), shape)
             .padding(horizontal = metrics.gap * 2, vertical = metrics.gap),
         horizontalArrangement = Arrangement.spacedBy(metrics.gap, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         TvSymbolIcon(tab.icon, Modifier.size(metrics.icon), tint = foreground)
-        Text(stringResource(tab.label), fontSize = metrics.body, color = foreground)
+        Text(stringResource(tab.label), style = MaterialTheme.typography.titleMedium, fontSize = metrics.body, color = foreground)
     }
 }
 

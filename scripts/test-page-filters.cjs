@@ -1,10 +1,9 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-// The app injects the asset compacted (AdblockPageController.compact): test exactly that text.
-const compact = (text) => text.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('//')).join('\n');
-const source = compact(fs.readFileSync('app/src/main/assets/adblock/page_filters.js', 'utf8'));
-new Function(compact(fs.readFileSync('app/src/main/assets/window_open_decoy.js', 'utf8')));
+const { asset, shared } = require('./injected-asset.cjs');
+const source = asset('adblock/page_filters.js');
+new Function(asset('window_open_decoy.js'));
 
 /** Output format of adblock-rust's injected_script for our template resources. */
 function call(name, ...args) {
@@ -14,7 +13,7 @@ function call(name, ...args) {
 
 function page(filters, host = 'stream.example', setup = '') {
     const timers = [];
-    const context = vm.createContext({ assert, console, atob: (s) => Buffer.from(s, 'base64').toString('binary') });
+    const context = vm.createContext({ assert, console, hostURL: URL, hostTextEncoder: TextEncoder, atob: (s) => Buffer.from(s, 'base64').toString('binary') });
     context.setTimeout = (fn) => { timers.push(fn); return timers.length; };
     context.setInterval = (fn, delay) => { context.lastInterval = { fn, delay }; return 1; };
     context.pendingTimers = () => timers.length;
@@ -24,6 +23,7 @@ function page(filters, host = 'stream.example', setup = '') {
         var observers = [];
         class MutationObserver { constructor(fn) { this.fn = fn; observers.push(this); } observe() {} disconnect() {} }
         class CSSStyleSheet { replaceSync(css) { this.css = css; } }
+        class Element { getAttribute(name) { return name === 'id' ? this.id : this.classList.join(' '); } }
         var listeners = [];
         function EventTarget() {}
         EventTarget.prototype.addEventListener = function (type, fn) { listeners.push(type); };
@@ -55,13 +55,12 @@ function page(filters, host = 'stream.example', setup = '') {
             return JSON.stringify(filterReads === 1 ? { pending: true } : { hide: ['.late-ad'], script: '' });
         };
     `);
-    vm.runInContext(`assert.equal(window.__vireoPageFilters, undefined);`, delayed);
+    assert.equal(shared(delayed).pageFilters, 'waiting');
     vm.runInContext(source, delayed); // Reinjection while waiting must not create another timer.
     delayed.flush();
     vm.runInContext(`
         assert.equal(filterReads, 2);
         assert.equal('VireoBrowserTVApp' in window, false);
-        assert.equal(window.__vireoPageFilters, true);
         assert.match(document.adoptedStyleSheets[0].css, /late-ad/);
     `, delayed);
     let waiting = page({}, 'stream.example', `
@@ -69,7 +68,8 @@ function page(filters, host = 'stream.example', setup = '') {
         VireoBrowserTVApp.pageFilters = function () { filterReads++; return '{"pending":true}'; };
     `);
     waiting.flush();
-    vm.runInContext(`assert.equal(filterReads, 13); assert.equal(window.__vireoPageFilters, undefined);`, waiting);
+    vm.runInContext(`assert.equal(filterReads, 13);`, waiting);
+    assert.notEqual(shared(waiting).pageFilters, 'ready');
     let empty = page({}, 'stream.example', `var filterReads = 0; VireoBrowserTVApp.pageFilters = function () { filterReads++; return '{}'; };`);
     empty.flush();
     vm.runInContext(`assert.equal(filterReads, 1);`, empty);
@@ -211,6 +211,20 @@ function page(filters, host = 'stream.example', setup = '') {
         assert.equal(window.open('https://allowed.example/path', '_self'), null);
     `, c);
 
+    // Trusted Types (YouTube): a script's text is only accepted from a policy.
+    c = page({ script: call('replace-node-text', 'script', 'showAds', 'skipAds') }, 'www.youtube.com', `
+        class TrustedScript { constructor(text) { this.text = text; } }
+        window.trustedTypes = { getPropertyType() { return 'TrustedScript'; },
+            createPolicy(name, rules) { return { createScript(text) { return new TrustedScript(rules.createScript(text)); } }; } };
+    `);
+    vm.runInContext(`
+        var written = 'showAds()';
+        var strict = { nodeName: 'SCRIPT', get textContent() { return written; }, set textContent(v) {
+            if (!(v instanceof TrustedScript)) throw new TypeError('requires TrustedScript'); written = v.text; } };
+        observers[0].fn([{ addedNodes: [strict] }]);
+        assert.equal(written, 'skipAds()');
+    `, c);
+
     // Network stubs and JSON pruning.
     c = page({ script: call('no-fetch-if', 'url:/ads/ method:POST mode:no-cors', 'length:10') +
         call('no-fetch-if', 'url:/vast/', 'war:noop-vast3.xml') +
@@ -218,7 +232,6 @@ function page(filters, host = 'stream.example', setup = '') {
         call('trusted-prevent-fetch', 'url:/custom-stub/', '["4117"]') +
         call('json-prune', 'playerAds adPlacements', '') });
     const blocked = await vm.runInContext(`fetch('https://x.example/ads/track', { method: 'POST', mode: 'no-cors' })`, c);
-    assert.equal(blocked.status, 200);
     assert.equal(blocked.body.length, 10);
     const vastStub = await vm.runInContext(`fetch('https://x.example/vast/ad.xml')`, c);
     assert.match(vastStub.body, /<VAST version="3\.0"><\/VAST>/);
@@ -231,6 +244,156 @@ function page(filters, host = 'stream.example', setup = '') {
         assert.equal(parsed.playerAds, undefined);
         assert.equal(parsed.video.id, 'x');
     `, c);
+
+    // A stubbed answer has what the real one would have, and no property of its own that gives it away.
+    c = page({ script: call('no-fetch-if', '/stub') + call('no-fetch-if', '/typed', '', '{"type":"cors","ok":false}') +
+        call('no-fetch-if') + call('no-xhr-if', '/stub', 'emptyObj') + call('no-xhr-if', '/long', 'length:300-300') }, 'stream.example', `
+        window.URL = hostURL; window.TextEncoder = hostTextEncoder;
+        location.origin = 'https://stream.example';
+        Response = class Response {
+            constructor(body, init) { this._ = { body: body, init: init || {} }; }
+            get url() { return ''; } get type() { return 'default'; } get redirected() { return false; }
+            get status() { return this._.init.status; } get ok() { return true; } get statusText() { return 'OK'; }
+            clone() { return new Response(this._.body, this._.init); }
+        };
+        window.Event = class Event { constructor(type) { this.type = type; } };
+        window.ProgressEvent = class ProgressEvent extends Event { constructor(type, init) { super(type); this.loaded = init.loaded; } };
+        class XMLHttpRequest {
+            constructor() { this._ = { state: 0 }; this.log = []; this.responseType = ''; }
+            open(method, url) { this._ = { state: 1, url: url }; }
+            send() { this._.state = 4; this._.sent = true; }
+            abort() { this._.state = 0; }
+            dispatchEvent(event) { this.log.push(event.type + this.readyState); }
+            getResponseHeader() { return null; }
+            getAllResponseHeaders() { return ''; }
+            get readyState() { return this._.state; }
+            get status() { return this._.sent ? 204 : 0; }
+            get statusText() { return ''; }
+            get responseURL() { return this._.url; }
+            get response() { return 'network'; }
+            get responseText() { if (this.responseType) throw new Error('InvalidStateError'); return 'network'; }
+        }
+        window.XMLHttpRequest = XMLHttpRequest;
+    `);
+    const answer = async (code) => vm.runInContext(`fetch(${code}).then((r) => JSON.stringify([r.url, r.type, r.status, r.ok, r.statusText, r.clone().url, (r._.init.headers || {})['content-type'] || '', Object.keys(r).join()]))`, c);
+    assert.equal(await answer(`'/stub.js?a=1#top'`), JSON.stringify(['https://stream.example/stub.js?a=1', 'basic', 200, true, 'OK', 'https://stream.example/stub.js?a=1', 'text/javascript;charset=UTF-8', '_']));
+    assert.equal(await answer(`'https://ads.example/stub'`), JSON.stringify(['https://ads.example/stub', 'cors', 200, true, 'OK', 'https://ads.example/stub', 'text/plain;charset=UTF-8', '_']));
+    assert.equal(await answer(`'https://ads.example/stub', { mode: 'no-cors' }`), JSON.stringify(['', 'opaque', 0, false, '', '', '', '_']));
+    assert.equal(JSON.parse(await answer(`'/typed'`))[3], false);
+    assert.equal(await vm.runInContext(`fetch('/page')`, c), 'network'); // A rule without arguments only logs.
+    vm.runInContext(`
+        var own = Object.getOwnPropertyNames(new XMLHttpRequest()).join(), xhr = new XMLHttpRequest();
+        xhr.open('GET', '/stub.json'); xhr.responseType = 'json'; xhr.send();
+        assert.equal(xhr.readyState, 1);
+        assert.equal(xhr.status, 0);
+        flush();
+        assert.equal(xhr.log.join(), 'loadstart1,readystatechange2,readystatechange3,readystatechange4,load4,loadend4');
+        assert.equal(JSON.stringify(xhr.response), '{}');
+        assert.equal(xhr.response, xhr.response);
+        assert.throws(() => xhr.responseText);
+        assert.equal(xhr.responseURL, 'https://stream.example/stub.json');
+        assert.equal(xhr.getResponseHeader('Content-Type'), 'application/json');
+        assert.equal(Object.getOwnPropertyNames(xhr).join(), own);
+        // The page uses the same object for a real request: nothing of the stub may remain.
+        xhr.responseType = ''; xhr.open('GET', '/real'); xhr.send();
+        assert.equal(xhr.responseText, 'network');
+        assert.equal(xhr.status, 204);
+        var bytes = new XMLHttpRequest(); bytes.open('GET', '/stub'); bytes.responseType = 'arraybuffer'; bytes.send(); flush();
+        assert.equal(bytes.response.byteLength, 2);
+        var aborted = new XMLHttpRequest(); aborted.open('GET', '/stub'); aborted.send(); aborted.abort(); flush();
+        assert.equal(aborted.log.join(), 'loadstart1');
+        var long = new XMLHttpRequest(); long.open('GET', '/long'); long.send(); flush();
+        assert.equal(long.responseText.length, 300);
+        assert.ok(new Set(long.responseText).size > 10, 'a repeated letter identifies the filler');
+    `, c);
+
+    // Accessors read as the browser's own, and stay enumerable: a copied object keeps the constant.
+    c = page({ script: call('set-constant', 'canRunAds', 'true') + call('set-constant', 'player.ads', 'false') +
+        call('abort-on-property-read', 'evil') + call('abort-on-property-write', 'locked') + call('abort-current-script', 'wall', 'zzz') +
+        call('abort-on-stack-trace', 'traced', 'zzz') + call('trusted-set-constant', 'level', '7') },
+        'stream.example', `window.player = { ads: true, id: 1 };`);
+    vm.runInContext(`
+        for (const name of ['canRunAds', 'evil', 'locked', 'wall', 'traced', 'level']) {
+            const pair = Object.getOwnPropertyDescriptor(window, name);
+            for (const side of ['get', 'set']) {
+                assert.equal(String(pair[side]), 'function ' + side + ' ' + name + '() { [native code] }');
+                assert.equal(pair[side].name, side + ' ' + name);
+                assert.equal('prototype' in pair[side], false);
+            }
+        }
+        assert.equal(JSON.stringify({ ...player }), '{"ads":false,"id":1}');
+        assert.throws(() => evil, ReferenceError);
+        assert.throws(() => { locked = 1; }, ReferenceError);
+    `, c);
+    c = page({ script: call('abort-on-stack-trace', 'traced', '/page_filters|get traced/') });
+    vm.runInContext(`assert.equal(traced, undefined);`, c); // This script's own calls are not the page's.
+
+    // Beacons: only the page side knows them. A blocked one looks queued and is never sent.
+    c = page({ hide: [], script: '' }, 'stream.example', `
+        window.URL = hostURL; document.baseURI = location.href;
+        var sent = [], asked = [];
+        Navigator = class Navigator { sendBeacon(url) { sent.push(url); return true; } };
+        navigator = new Navigator();
+        var beaconText = String(Navigator.prototype.sendBeacon);
+        VireoBrowserTVApp.blocksBeacon = function (page, url) { asked.push(page + ' ' + url); return url.indexOf('tracker') !== -1; };
+    `);
+    vm.runInContext(`
+        assert.equal(navigator.sendBeacon('https://tracker.example/t', 'x'), true);
+        assert.equal(navigator.sendBeacon('/own', 'x'), true);
+        assert.equal(navigator.sendBeacon('data:,x'), true);
+        assert.equal(sent.join(), '/own,data:,x');
+        assert.equal(asked.join(), 'https://stream.example/watch https://tracker.example/t,https://stream.example/watch https://stream.example/own');
+        assert.equal(String(navigator.sendBeacon), beaconText);
+    `, c);
+
+    // Computed styles of a spoofed element keep the browser's methods.
+    c = page({ script: call('spoof-css', '.ad', 'display', 'block') }, 'stream.example', `
+        class Style { getPropertyValue(name) { if (!(this instanceof Style)) throw new TypeError('Illegal invocation'); return 'none'; } }
+        var plain = new Style();
+        window.getComputedStyle = function () { return plain; };
+    `);
+    vm.runInContext(`
+        var style = getComputedStyle({ matches: () => true });
+        assert.equal(style.getPropertyValue('display'), 'block');
+        assert.equal(style.getPropertyValue('height'), 'none');
+        assert.equal(style.display, 'block');
+        assert.equal(style.getPropertyValue, style.getPropertyValue);
+        assert.equal(String(style.getPropertyValue), String(plain.getPropertyValue));
+    `, c);
+
+    // uBO "[-]" drops whole array items and "{-}" whole properties; other items stay.
+    c = page({ script: call('json-prune', 'entries.[-].command.ad.isAd') + call('json-prune', 'units.{-}.promo.id') +
+        call('json-prune', 'title', 'guard.[-].flag') });
+    vm.runInContext(`
+        var feed = JSON.parse('{"entries":[{"command":{"ad":{"isAd":true}}},{"command":{"id":1}},null,{"command":{"ad":{"isAd":true}}},{"command":{"id":2}}]}');
+        assert.equal(JSON.stringify(feed), '{"entries":[{"command":{"id":1}},null,{"command":{"id":2}}]}');
+        var units = JSON.parse('{"units":{"a":{"promo":{"id":7}},"b":{"story":1}}}');
+        assert.equal(JSON.stringify(units), '{"units":{"b":{"story":1}}}');
+        assert.equal(JSON.stringify(JSON.parse('{"units":[{"promo":{"id":7}}]}')), '{"units":[{"promo":{"id":7}}]}');
+        // A required path only tests; it never removes what it matched.
+        assert.equal(JSON.stringify(JSON.parse('{"title":"x","guard":[{"flag":1}]}')), '{"guard":[{"flag":1}]}');
+        assert.equal(JSON.stringify(JSON.parse('{"title":"x","guard":[{}]}')), '{"title":"x","guard":[{}]}');
+    `, c);
+
+    // json-prune wraps JSON.parse; the response text must still lose the ads (other readers get it raw).
+    // The rules may also arrive on a retry, after another script wrapped JSON.parse.
+    for (const cold of [false, true]) {
+        c = page({ script: call('json-prune', 'adSlots') +
+            call('json-prune-fetch-response', 'adSlots', '', 'propsToMatch', '/player') }, 'stream.example', `
+            Response = class { constructor(body) { this.body = body; this.headers = { get() { return null; } }; }
+                clone() { return this; } text() { return Promise.resolve(this.body); } json() { return this.text().then(JSON.parse); } };
+            window.fetch = function () { return Promise.resolve(new Response('{"adSlots":[1],"video":1}')); };
+            if (${cold}) {
+                var rules = VireoBrowserTVApp.pageFilters, reads = 0;
+                VireoBrowserTVApp.pageFilters = function (url) { return reads++ ? rules(url) : '{"pending":true}'; };
+            }
+        `);
+        if (cold) {
+            vm.runInContext(`var native = JSON.parse; JSON.parse = function (t) { var v = native(t); if (v) delete v.adSlots; return v; };`, c);
+            c.flush();
+        }
+        assert.equal(await vm.runInContext(`fetch('https://x.example/player').then(function (r) { return r.text(); })`, c), '{"video":1}');
+    }
 
     // remove-node-text acts on scripts added later and honours excludes; addEventListener-defuser honours elements.
     c = page({ script: call('remove-node-text', 'script', 'adsbygoogle', 'excludes', 'self.__next') +
@@ -259,11 +422,14 @@ function page(filters, host = 'stream.example', setup = '') {
         assert.equal(localStorage.items.adblock_seen, 'true');
     `, c);
 
-    // Unknown scriptlets are ignored; YouTube keeps only element hiding (own dedicated filter).
-    c = page({ hide: ['ytd-ad-slot-renderer'], script: call('trusted-replace-xhr-response', 'a', 'b') + call('set-constant', 'ytAds', 'false') }, 'www.youtube.com');
+    // YouTube runs the list scriptlets too, but not the generic class and id survey.
+    c = page({ hide: ['ytd-ad-slot-renderer'], script: call('trusted-replace-xhr-response', 'a', 'b') + call('set-constant', 'ytAds', 'false') }, 'www.youtube.com',
+        'var surveyed = 0; VireoBrowserTVApp.hiddenSelectors = function () { surveyed++; return "[]"; };');
     vm.runInContext(`
         assert.equal(document.adoptedStyleSheets.length, 1);
-        assert.equal(typeof window.ytAds, 'undefined');
+        assert.equal(window.ytAds, false);
+        assert.equal(surveyed, 0);
+        assert.equal(typeof window.__ready, 'undefined');
     `, c);
 
     // A mutation burst must scan a queued subtree once, including nested attribute changes.
@@ -346,6 +512,45 @@ function page(filters, host = 'stream.example', setup = '') {
     `, churn);
     churn.flush();
     vm.runInContext(`assert.equal(walks, 1); assert.equal(new Set(names).size, 300);`, churn);
+
+    // Reading the clock and creating classList objects were most of the survey's cost.
+    const cheap = page({}, 'stream.example', `
+        var clock = 0, names = '';
+        performance = {now() { clock++; return 0; }};
+        var nodes = Array.from({length: 200}, (_, i) => ({nodeType: 1, id: '',
+            getAttribute(name) { return name === 'class' ? ' card  row' + (i % 2) + '\\n' : null; },
+            get classList() { throw Error('classList object created'); }}));
+        Element.prototype.getAttribute = function (name) { return this.getAttribute(name); };
+        document.documentElement = nodes[0];
+        document.readyState = 'complete';
+        document.createNodeIterator = function () { var index = 1; return {nextNode() { return nodes[index++]; }}; };
+        VireoBrowserTVApp.hiddenSelectors = function (url, classes) { names += classes; return '[]'; };
+    `);
+    vm.runInContext(`
+        assert.deepEqual(names.split(' ').sort(), ['card', 'row0', 'row1']);
+        assert.ok(clock <= 16, 'clock read ' + clock + ' times');
+    `, cheap);
+
+    // The generic sheet is adopted with its first rule and is never visible to the page.
+    const generic = page({}, 'stream.example', `
+        CSSStyleSheet.prototype.insertRule = function (rule, index) { (this.rules = this.rules || []).splice(index, 0, rule); };
+        Document = class { get adoptedStyleSheets() { return this.sheets || []; } set adoptedStyleSheets(v) { this.sheets = Array.from(v); } };
+        delete document.adoptedStyleSheets;
+        Object.setPrototypeOf(document, Document.prototype);
+        document.documentElement = {nodeType: 1, id: '', classList: ['page']};
+        document.readyState = 'complete';
+        VireoBrowserTVApp.hiddenSelectors = function (url, classes) { return classes === 'ad-box' ? '[".ad-box",".ad-box > p"]' : '[]'; };
+    `);
+    vm.runInContext(`
+        assert.equal(document.sheets, undefined, 'No sheet while there is nothing to hide');
+        CSSStyleSheet.prototype.insertRule = function () { throw Error('A page cannot intercept the rules'); };
+        observers[0].fn([{type: 'attributes', target: {nodeType: 1, id: '', classList: ['ad-box']}}]);
+    `, generic);
+    generic.flush();
+    vm.runInContext(`
+        assert.deepEqual(document.sheets[0].rules, ['.ad-box{display:none!important}', '.ad-box > p{display:none!important}']);
+        assert.equal(document.adoptedStyleSheets.length, 0);
+    `, generic);
 
     // The subtree budget counts distinct roots, not repeated notifications at the limit.
     vm.runInContext(`
@@ -477,10 +682,31 @@ function page(filters, host = 'stream.example', setup = '') {
         assert.equal(Function.prototype.toString.call(window.fetch), fetchText);
         assert.equal(Function.prototype.toString.call(Node.prototype.appendChild), 'function appendChild(node) { return node; }');
         assert.equal(Function.prototype.toString.call(Function.prototype.toString), 'function toString() { [native code] }');
-        // Browser markers are readable by the browser but not listed among window keys.
-        assert.equal(window.__vireoPageFilters, true);
-        assert.deepEqual(Object.keys(window).filter(function (key) { return key.indexOf('__vireo') === 0; }), []);
     `, bypass);
+
+    // Nothing of the browser stays in window; its state is reachable even after the page wraps
+    // toString as zone.js does, dropping the arguments.
+    const clean = page({ hide: ['.ad'] }, 'stream.example', `
+        VireoDownload = { postMessage() {} };
+        var before = Reflect.ownKeys(window);
+    `);
+    vm.runInContext(`
+        assert.deepEqual(Reflect.ownKeys(window).filter((key) => !before.includes(key)), []);
+        assert.equal(typeof VireoDownload + typeof VireoBrowserTVApp, 'undefinedundefined');
+        const original = Function.prototype.toString;
+        Function.prototype.toString = function () { return original.call(this); };
+        assert.equal(Function.prototype.toString.call(Array), 'function Array() { [native code] }');
+    `, clean);
+    assert.equal(shared(clean).pageFilters, 'ready');
+    assert.equal(typeof shared(clean).download.postMessage, 'function');
+
+    // set-cookie-reload reloads once, and only for a value that untrusted lists may set.
+    const cookieReload = page({ script: call('set-cookie-reload', 'ad', '1') + call('set-cookie-reload', 'id', 'x-y-z') }, 'cookie.example', `
+        var jar = '', reloads = 0;
+        Object.defineProperty(document, 'cookie', { configurable: true, get() { return jar; }, set(v) { jar = v.split(';')[0]; } });
+        location.reload = function () { reloads++; };
+    `);
+    vm.runInContext(`assert.equal(reloads, 1); assert.equal(jar, 'ad=1');`, cookieReload);
 
     // Inserting a real DocumentFragment consumes its children before appendChild returns.
     const fragmentBypass = page({script: call('trusted-prevent-dom-bypass', 'Node.prototype.appendChild', 'fetch')},
@@ -666,25 +892,40 @@ function page(filters, host = 'stream.example', setup = '') {
         assert.deepEqual(copiedCommands, ['copy', 'copy', 'copy', 'bold']);
     `, controlClipboard);
 
-    // A page that assigns its own sheets keeps the hiding sheet; its value is otherwise untouched.
+    // A page that assigns its own sheets keeps the hiding sheet in the document, and never reads it.
     let sheets = page({ hide: ['.ad'], script: call('remove-cookie', 'tracker') }, 'stream.example', `
         Document = class { get adoptedStyleSheets() { return this.sheets || []; } set adoptedStyleSheets(v) { this.sheets = Array.from(v); } };
         delete document.adoptedStyleSheets;
         Object.setPrototypeOf(document, Document.prototype);
-        var nativeSetter = Function.prototype.toString.call(Object.getOwnPropertyDescriptor(Document.prototype, 'adoptedStyleSheets').set);
+        var nativeSheets = Object.getOwnPropertyDescriptor(Document.prototype, 'adoptedStyleSheets');
+        var nativeText = [nativeSheets.get, nativeSheets.set].map((f) => Function.prototype.toString.call(f));
         cookieJar = ['100%=x', 'tracker=1'];
         location.pathname = '/watch';
     `);
     vm.runInContext(`
-        var hiding = document.adoptedStyleSheets[0], theirs = new CSSStyleSheet(), shadow = new Document();
+        var hiding = document.sheets[0], theirs = new CSSStyleSheet(), other = new CSSStyleSheet(), shadow = new Document();
         assert.match(hiding.css, /\\.ad/);
+        assert.equal(document.adoptedStyleSheets.length, 0, 'A page does not see the hiding sheet');
+        var list = document.adoptedStyleSheets;
         document.adoptedStyleSheets = [theirs];
-        assert.deepEqual(document.adoptedStyleSheets, [theirs, hiding]);
+        assert.deepEqual(document.sheets, [theirs, hiding]);
+        assert.deepEqual(Array.from(document.adoptedStyleSheets), [theirs]);
+        assert.equal(document.adoptedStyleSheets, list, 'The list keeps its identity');
         document.adoptedStyleSheets = document.adoptedStyleSheets.concat([]);
-        assert.equal(document.adoptedStyleSheets.length, 2, 'The hiding sheet is not repeated');
+        assert.deepEqual(document.sheets, [theirs, hiding], 'The hiding sheet is not repeated');
+        // Changes in place reach the document.
+        document.adoptedStyleSheets.push(other);
+        assert.deepEqual(document.sheets, [theirs, other, hiding]);
+        document.adoptedStyleSheets.splice(0, 1);
+        assert.deepEqual(document.sheets, [other, hiding]);
+        assert.deepEqual(Array.from(document.adoptedStyleSheets), [other]);
+        assert.equal(Reflect.set(document.adoptedStyleSheets, 5, theirs), false, 'No gaps, as in the browser');
+        document.adoptedStyleSheets.length = 0;
+        assert.deepEqual(document.sheets, [hiding]);
         shadow.adoptedStyleSheets = [theirs];
         assert.deepEqual(shadow.adoptedStyleSheets, [theirs], 'Other documents are left alone');
-        assert.equal(Function.prototype.toString.call(Object.getOwnPropertyDescriptor(Document.prototype, 'adoptedStyleSheets').set), nativeSetter);
+        var wrapped = Object.getOwnPropertyDescriptor(Document.prototype, 'adoptedStyleSheets');
+        assert.deepEqual([wrapped.get, wrapped.set].map((f) => Function.prototype.toString.call(f)), nativeText);
         assert.ok(cookieJar.includes('tracker=') , 'A cookie named with a stray % does not stop the others');
     `, sheets);
 
@@ -692,5 +933,5 @@ function page(filters, host = 'stream.example', setup = '') {
     vm.runInContext(source, c);
     vm.runInContext(`assert.equal(document.adoptedStyleSheets.length, 1);`, c);
 
-    console.log('Page filters passed: trusted values/storage/arguments, constructed stylesheet, procedural/action filters, media report, DOM bypass, toString masking, json-edit queries/responses/JSONL, inbound/setter edits, outbound text, navigation, clipboard, multiup, hidden markers, set-constant, aopr/acs/aopw, timers, listeners, nowoif, noeval-if, no-fetch-if, json-prune, rmnt, cookies/storage, YouTube exclusion');
+    console.log('Page filters passed: trusted values/storage/arguments, constructed stylesheet, procedural/action filters, media report, DOM bypass, toString masking, json-edit queries/responses/JSONL, inbound/setter edits, outbound text, navigation, clipboard, multiup, hidden markers, set-constant, aopr/acs/aopw, timers, listeners, nowoif, noeval-if, no-fetch-if, json-prune, rmnt, cookies/storage, YouTube list scriptlets');
 })().catch((error) => { console.error(error); process.exit(1); });

@@ -116,12 +116,42 @@ en otra pestaña no cambian la selección del mando. Las acciones y el orden de 
 
 **Escala de foco y tarjetas de Inicio (2026-12-26):** la migración a Compose (#236) borró los animadores de foco y
 los controles dejaron de crecer. `tvFocusScale` recupera la escala del rediseño TV: 1,1 en botones, 1,05 en
-pestañas y botones de texto y 1,025 en filas, en 120 ms. Al pulsar vuelven a su tamaño, como TV Material. El foco
-mantiene superficie oscura y borde blanco (paleta AMOLED, #227); no invierte los colores. Las tarjetas de Inicio
+pestañas y botones de texto y 1,025 en filas, en 120 ms. Al pulsar vuelven a su tamaño, como TV Material. Los colores
+son los del estilo Google TV descrito abajo. Las tarjetas de Inicio
 siguen los valores de `CardDefaults` de TV Material 1.1.0: contenedor `surfaceVariant` sin borde en reposo, borde
 de 3 dp y escala 1,1 con foco, con 20 dp entre columnas. No usan el componente `Card` porque no responde a clics
 de puntero. La escala solo afecta al dibujo: foco, clics y accesibilidad conservan los límites sin escalar, salvo
 el título y la X, que crecen dentro de su pestaña, y la pista de los deslizadores, que responde donde se dibuja. Pendiente de validación física en Android TV.
+
+**Estilo Google TV de los controles (petición del propietario, 2026-12-26):** sustituye la paleta de contornos de #227
+y la regla del mismo día de no invertir los colores. En la auditoría sobre emulador, el foco se distinguía de sus vecinos
+solo por un borde de 2 dp entre muchos otros bordes. Desde ahora:
+- En reposo los controles son superficies tonales sin contorno. Con foco, el relleno es claro y el contenido oscuro,
+  para que se vea a distancia. El puntero solo aclara el tono. Las tarjetas no se invierten: siguen oscuras, con borde
+  de 3 dp, como `CardDefaults`. El campo donde se está escribiendo conserva fondo oscuro y borde, para ver el cursor.
+- Botones, pestañas, dirección y búsqueda son píldoras o círculos; filas de 12 dp, tarjetas de 16 dp y paneles y
+  diálogos con `corner_panel`. Los paneles usan `surface_container`; el fondo de pantalla sigue negro.
+- Las filas en reposo son transparentes. Lo que se dibuje dentro de una fila toma su color de `LocalTvInverted`
+  (`tvContentColor`, `tvSecondaryColor`); un color fijo claro desaparece sobre la fila con foco.
+- El color cambia de una vez y solo se anima la escala, en su capa: `animateColorAsState` recomponía el control en cada
+  fotograma. Cada pestaña es un composable propio para que mover el foco no recomponga toda la tira.
+- Inicio usa tarjetas 16:9 (108 dp de alto mínimo) y la inicial del sitio si no hay icono guardado. Historial y
+  Descargas muestran su título, porque nada en pantalla decía cuál de las dos estaba abierta.
+
+**Coste de dibujo (2026-12-26):** comparadas en el mismo emulador y alternando versiones, el trabajo de interfaz por fotograma
+bajó de 1,0 a 0,6 ms con el estilo nuevo; casi todo el tiempo restante es dibujar píxeles. Por eso Inicio no pinta un
+fondo propio (la vista de la página está oculta y la ventana ya es negra) y el degradado de la cápsula se omite sobre
+Inicio, donde solo oscurecía el título. Sobre páginas y vistas previas se mantiene.
+
+**Pestaña recién abierta (2026-12-26):** se guarda cuando su página carga por primera vez. Antes solo se guardaba al cambiar
+de pestaña o al pausar, y si el proceso moría en primer plano se perdía. Las pestañas privadas y los popups en
+evaluación quedan fuera.
+
+**Atrás en Android 16 (2026-12-26):** el sistema entrega la pulsación como DOWN, su propio callback y un UP cancelado.
+`BackPresses` descartaba ese callback por duplicado si llegaba a menos de 150 ms del DOWN, y las pulsaciones cortas no
+hacían nada: en el emulador de Google TV con API 36, 0, 60 y 120 ms no abrían la cápsula y 200 ms sí. El callback
+completa ahora la pulsación en curso, una sola vez. La CI no lo detectaba:
+en API 37 solo pulsa Atrás en diálogos, y sobre una página solo lo hace el benchmark, en API 34.
 
 **Identidad de VireoBrowserTV (2026-12-23):** el nombre visible de la aplicación es **VireoBrowserTV** y sustituye a VireoLumaTV (2026-11-11). Por decisión del propietario, el `applicationId` (`com.reiniertutoriales.vireobrowsertv`), el repositorio, la dirección de actualización, las clases y los archivos `VireoBrowserTV-<versión>-<abi>.apk` usan también ese nombre; las claves de firma no cambian. Para Android es una aplicación nueva: una instalación de VireoLumaTV no se actualiza a esta y sus datos se quedan en la antigua. La prueba de arranque comprueba que la base de datos de la 2.0.16 se sigue migrando. El logotipo aprobado el 2026-12-23 (anillo con la V plegada y el play, que hace de inicial, las letras ireoBrowser y debajo TV en cuatro colores, dibujadas con trazo redondo) se genera con `scripts/generate-brand-assets.py`. El banner de TV es un vector opaco de 160 × 90 dp con fondo negro hasta los bordes para que el lanzador aplique una sola máscara; Acerca de conserva las esquinas transparentes. El icono adaptativo y el favicon usan el anillo con la V. El escudo conserva verde/rojo y las superficies AMOLED siguen negras.
 
@@ -390,13 +420,133 @@ Las mutaciones cosméticas se agrupan por elemento y subárbol para evitar recor
 repetidamente el mismo árbol dentro del lote de 250 ms. Se conservan las clases,
 IDs, scriptlets, el límite existente de nombres y las posteriores mutaciones.
 La prueba sintética de 100 avisos reduce 100 recorridos de ese subárbol a uno;
-no es una medición de FPS, memoria ni tiempo en TV. YouTube móvil conserva su
-filtro dedicado, fuera de esta ruta de ocultación genérica.
+no es una medición de FPS, memoria ni tiempo en TV. YouTube conserva su filtro
+dedicado, fuera de esta ruta de ocultación genérica, y aplica además los scriptlets
+de las listas (2026-12-26): así un cambio de YouTube se corrige sin publicar un APK.
+Ajustes permite desactivar solo esos scriptlets; el filtro dedicado sigue activo.
+`page_filters.js` se registra antes que `youtube_adblock.js`, que envuelve las
+funciones JSON. Pruebas: `scripts/test-page-filters.cjs`,
+`scripts/test-youtube-adblock.cjs`, `YouTubeAdblockControllerTest`, `MainSettingsFocusTest`.
 
 Guías oficiales: https://developer.android.com/topic/architecture/data-layer/offline-first
 (local antes de red) y https://developer.android.com/topic/performance/threads
 (trabajo costoso fuera de Main). Medición física de arranque, app/renderer y sitios
 reales pendiente; no añadir timers, precargas o cambios de límites por intuición.
+
+## Cobertura en toda la web con coste de TV (2026-12-26)
+
+Cada fila indica qué se cambió, por qué y con qué se comprobó. Las medidas son del motor
+nativo en x86, no de una TV; en TV quedan pendientes memoria, arranque y sitios reales.
+
+| Cambio | Motivo | Comprobación |
+|---|---|---|
+| Listas AdGuard Base (sin EasyList) y AdGuard español/portugués | Cubren hosts publicitarios que las siete listas no bloquean: 95,9 % frente a 46,4 % en 4.914 hosts. La muestra es del propio catálogo de AdGuard; en la de otra lista (HaGeZi Pro) la mejora es de 35,6 % a 36,1 % | Medición con las listas de ese día |
+| Las reglas que bloquean un servidor entero (`||host^`, sola o con una de `$third-party`, `$popup`, `$all`, `$document`) se guardan en una tabla de números (`native/adblock-jni/src/hosts.rs`) | Son más de la mitad de las reglas de red y el motor guardaba un registro completo por cada una. Ahorra memoria sin quitar ninguna regla. Las excepciones y los reemplazos los sigue decidiendo el motor | 430.496 peticiones con las nueve listas reales, la mitad solo ventanas emergentes, páginas y scripts: cero diferencias con el motor sin tabla. Prueba Rust `hostname_rules_decide_as_the_engine_does_and_survive_the_cache` |
+| Las dos listas son opcionales y no van en el APK | Si su servidor falla, las otras siete deben actualizarse igual. Se piden de nuevo a las seis horas. Sin la primera descarga, la cobertura es la anterior | `AdblockUpdateTest` |
+| No tienen permiso para scriptlets `trusted-*` | Solo lo tienen las listas de uBlock Origin, como en uBlock Origin | `RustAdBlockEngineTest` |
+| `set-cookie-reload`, `prevent-refresh` y `close-window` | Las listas de AdGuard los nombran y sin ellos esas reglas no hacen nada. `set-cookie-reload` recarga una vez y solo admite valores inofensivos | `scripts/test-page-filters.cjs` |
+| Los scripts del navegador no dejan ningún nombre en `window` (`InjectedScript.SHARED`) | Con la app abierta en un emulador, una página encontraba 14 nombres nuestros: fijos en la 3.1.13, aleatorios después, pero igual de anómalos. El estado compartido es ahora la respuesta de `Function.prototype.toString` a una función con nombre aleatorio, y el canal de descargas se retira de la página como ya se hacía con el de filtros | `scripts/test-*.cjs`, `InjectedScriptTest`, `YouTubeAdblockControllerTest` |
+| Las funciones de vídeo y de YouTube que se sustituyen muestran el texto original | `canPlayType`, `isTypeSupported`, `JSON.parse` en YouTube y otras respondían `function () { [native code] }`, sin su nombre: bastaba leerlas para saber que estaban cambiadas | `scripts/test-media-policy.cjs`, `scripts/test-youtube-adblock.cjs` |
+| La página no ve la hoja que oculta anuncios al leer `document.adoptedStyleSheets`, y la hoja genérica se crea con su primera regla | El texto de esa hoja nombraba todas las reglas en uso: un detector solo tenía que leerlo. Crear la hoja tarde evita trabajo en los iframes sin nada que ocultar | `scripts/test-page-filters.cjs`. En Chromium, 31 operaciones sobre la lista (añadir, quitar, ordenar, valores erróneos) responden como sin bloqueador, salvo el texto de un `TypeError` |
+| El recorrido de clases e identificadores lee atributos en vez de `classList`, separa una vez cada texto repetido y consulta el reloj cada 16 elementos | Era casi todo el JavaScript que el bloqueador ejecuta en una página. Leer el reloj costaba más que leer el elemento, y `classList` crea un objeto por cada uno | `scripts/test-page-filters.cjs` y la tabla de coste al navegar |
+| El sustituto de Google Publisher Tag responde «sin anuncio» | Antes no avisaba nunca: las páginas que esperan `slotRenderEnded` se quedaban esperando, y faltaban valores (`enums`, `_loaded_`) que delatan al sustituto | `scripts/test-adblock-surrogates.cjs` |
+
+Coste en el motor:
+
+| | Siete listas, antes | Nueve listas, sin la tabla | Nueve listas, con la tabla |
+|---|---|---|---|
+| Motor serializado | 9.335 KB | 13.808 KB | 9.857 KB |
+| Pico de memoria al compilar | +40 MB | +65 MB | +57 MB |
+| Tiempo de compilación | 296 ms | 367-497 ms | 250-387 ms |
+
+Coste al navegar, en Chromium con la CPU cuatro veces más lenta, una página de 9.000 elementos y
+ocho iframes, mediana de nueve cargas alternadas:
+
+| | Antes | Ahora |
+|---|---|---|
+| JavaScript durante la carga | 131 ms | 83 ms |
+| De ello, antes del primer script de la página | 34 ms | 29 ms |
+
+El trabajo en cada iframe (unos 11 ms) y el cálculo de estilos no cambian de forma medible. Se probó a agrupar los selectores
+`[class^="…"]` con `:is()`: la diferencia (unos 3 ms de 33) quedaba dentro de la variación entre
+ejecuciones y no se incorporó.
+
+Se descartó recortar las reglas de ocultación de AdGuard Base (decisión del propietario, 2026-12-26):
+ahorraba 2 MB, pero dejaba a la vista anuncios que sirve la propia página. El tiempo por petición
+varía entre ejecuciones más que entre configuraciones, así que no se afirma mejora ni pérdida de
+velocidad al navegar.
+
+Con la app abierta en emuladores de Android 16 (WebView 133), alternando versiones en el mismo
+emulador, nueve cargas de cada web (Infobae, Marca, Daily Mail y Speedtest; suma de medianas):
+
+| | 3.1.13 | Esta rama | Sin bloqueador |
+|---|---|---|---|
+| Peticiones que llegan a la red | 380 | 385 | 1.375 |
+| Datos descargados | 11,2 MB | 11,2 MB | 21,3 MB |
+| JavaScript ejecutado | 4,8 s | 4,9 s | 14,8 s |
+| Trabajo total de la página | 13,1 s | 12,5 s | 34,7 s |
+| Memoria del proceso de la app (mediana) | 115 MB | 122 MB | 144 MB |
+
+La rama no navega más rápido que la 3.1.13: las diferencias entre ambas están dentro de la variación.
+El abaratamiento del recorrido solo se nota en la página de prueba. Las dos listas nuevas cuestan unos
+7 MB en la app. El script de la prueba está en la rama `auditoria/app-en-emulador`. YouTube, Fandom y
+los sitios con DataDome rechazan a los servidores de GitHub también sin bloqueador, y quedan sin probar.
+
+Lo que una página todavía puede detectar: que un elemento con nombre de anuncio está oculto, y las
+funciones sustituidas (también la lectura de `adoptedStyleSheets`) si las compara con las de un
+iframe limpio. WebView no ofrece un modo de evitarlo sin perder esas funciones.
+
+Qué se escapa todavía, contrastado con catálogos ajenos a las listas del navegador:
+
+- De 30 direcciones habituales de anuncios y rastreo se bloquean 27.
+- De los 12.785 hosts de HaGeZi Pro que no se bloquean, los revisados son sobre todo tiendas falsas,
+  suplantaciones, casinos y telemetría de teléfonos, no anuncios incrustados en páginas.
+- El catálogo de Disconnect incluye 499 hosts de Admiral, un proveedor de avisos contra
+  bloqueadores, que no se bloquean por nombre. uBlock Origin los trata con scriptlets por sitio, que
+  ya se aplican; bloquear los hosts puede activar su aviso de reserva y aquí no hay forma de probarlo
+  en sitios reales, así que no se añaden.
+
+## Filtrado de la web general: tipos, avisos y respuestas falsas (2026-12-27)
+
+Punto de partida: una auditoría estática sobre `377d3fa`. Cada punto se comprobó antes de tocar código.
+Las cabeceras se midieron con un WebView sin filtros en webs reales (WebView 83, 16 webs; WebView
+133, 10 webs): 5.459 peticiones, comparando lo que recibe la aplicación con el tipo real que da el
+navegador. De las 2.661 que las listas bloquean, antes salían seis y ahora ninguna.
+
+| Cambio | Motivo | Comprobación |
+|---|---|---|
+| El tipo de una petición que acepta cualquier cosa (`Accept: */*`) se deduce del método, `Origin`, `Range` y la extensión (`AdblockRequestClassifier`) | WebView no entrega `Sec-Fetch-Dest`: los `fetch`, XHR y scripts sin extensión se quedaban sin tipo y las reglas `$xhr` y `$script` no les afectaban. Tampoco las de `$xhr,method=head`, que detectan los servidores de ventanas emergentes de las webs de vídeo por sus sondeos. Tipo correcto: del 70 % al 95 %. Bloqueadas a las que les faltaba el sustituto de la lista: de 140 a 68. Ninguna nueva bloqueada de más | `AdblockRequestClassifierTest` y la medición |
+| `navigator.sendBeacon` pregunta al motor con el tipo `ping` | En la red es un POST igual que otro: las reglas `$ping` no se aplicaban. Eran dos de las seis que salían. Uno bloqueado responde `true`, como si estuviera en cola | `scripts/test-page-filters.cjs`, `PageBridgeSurfaceTest` |
+| Sin `Referer`, el sitio se toma de `Origin`, también en service workers | Con `no-referrer` la petición de un service worker pasaba sin filtrar. `Origin` da el sitio exacto, sin suponer nada. Sin ninguno de los dos sigue pasando | `ServiceWorkerFilterTest` |
+| Una imagen bloqueada que pide un script recibe la imagen vacía | Los detectores piden un píxel publicitario con `fetch` y miran si falla | `ServiceWorkerFilterTest` |
+| Las respuestas falsas de `no-fetch-if` y `no-xhr-if` son como las reales | Faltaban dirección, tipo, cabeceras y `responseType`; el objeto XHR quedaba con propiedades propias y, si la página lo reutilizaba, la petición real devolvía el texto falso | `scripts/test-page-filters.cjs`. En Chromium, 13 comparaciones con una respuesta real: antes fallaban las 13 |
+| `no-fetch-if` admite el tercer argumento (`opaque`, `cors`, JSON) | Las listas lo usan en unas 60 reglas y se ignoraba | `scripts/test-page-filters.cjs` |
+| Los accesores de `set-constant`, `abort-*` y similares se leen como los del navegador y conservan si la propiedad se enumera | Bastaba leer el `get` de una propiedad para ver el código del bloqueador | `scripts/test-page-filters.cjs`, `scripts/test-youtube-adblock.cjs` |
+| Lista de privacidad de uBlock Origin, opcional y fuera del APK | Es una de sus listas por defecto. Ocupa 119 KB más en el motor (1 %). En las 16 webs no bloqueó nada nuevo: su valor son 314 reglas para sitios concretos | `AdblockUpdateTest` |
+
+Probar varios tipos a la vez se descartó: bloqueaba 20 peticiones de más en WebView 83, entre ellas permisos de
+cookies y el acceso a contenido de un periódico.
+
+Comparación de `c69a63b` con `377d3fa` alternadas en el mismo emulador (API 36, x86_64), dos cargas por versión:
+diez webs (CNN, Daily Mail, Dailymotion, IGN, Independent, La Nación, Marca, Speedtest, The Guardian
+y Twitch) muestran lo mismo en las capturas y un texto de longitud parecida. Los scripts suman 29,3 s frente a 29,1 s y el
+hilo principal 82,5 s frente a 80,6 s, dentro de lo que varía una misma versión. La memoria de la página, con
+una a tres muestras en ocho de ellas, no muestra aumento. No es una medida de fluidez en una TV. El emulador se
+cerró al abrir MSN con la versión anterior, así que esa web no se comparó.
+
+Puntos de la auditoría que no se confirmaron o no compensan:
+
+- El puente no aparece en un iframe `about:blank`, `srcdoc` o `blob:` (comprobado con la aplicación en
+  API 36), ni existe allí antes de que el script lo retire.
+- Las librerías que tenían sustituto sin usar ya lo reciben: las listas nombran `apstag`, `ad_status`,
+  Nitropay, Fingerprint2 y AdThrive con `$redirect`.
+- Consultar el motor cuesta unos 22 µs por petición en x86: 600 peticiones son 13 ms en total, así que la
+  cola del motor no retrasa la carga. La tabla de servidores ya se consulta antes.
+- Una página que añade 20 tarjetas con clases nuevas en cada fotograma, con la CPU cuatro veces más
+  lenta y 2 ms por consulta, no pierde fotogramas: 482 en ocho segundos con y sin filtros.
+- La doble envoltura de `JSON.parse` en YouTube añade 0,3 µs por llamada.
+- WebSocket no pasa por el filtro de red de WebView. En esas webs solo los abrieron el chat de Twitch y la propia prueba de Speedtest, y las
+  listas tienen unas once reglas propias. No se sustituye `WebSocket` en todas las páginas por ello.
 
 ## Segunda auditoría de código (2026-12-23)
 

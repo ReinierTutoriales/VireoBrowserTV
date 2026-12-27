@@ -5,6 +5,7 @@ import android.net.Uri
 import android.util.Base64
 import android.webkit.WebResourceResponse
 import com.reiniertutoriales.vireobrowsertv.adblock.AdVerdict
+import com.reiniertutoriales.vireobrowsertv.adblock.AdblockRequestClassifier
 import com.reiniertutoriales.vireobrowsertv.adblock.AdblockSurrogates
 
 /** Answers for blocked requests, shared by page and service worker interception. */
@@ -14,12 +15,13 @@ internal object BlockedResponses {
 
     /**
      * What a blocked request receives: the lists' replacement, then a library surrogate. A blocked
-     * image loads empty, since its error event is what "ad blocker detected" checks listen for.
+     * image loads empty, since its error event is what "ad blocker detected" checks listen for; so
+     * does one that a script fetches.
      */
     fun answer(context: Context, url: Uri, headers: Map<String, String>, type: String, verdict: AdVerdict): WebResourceResponse =
         verdict.redirect?.let { dataUrl(it, headers) }
             ?: AdblockSurrogates.responseFor(context, url, headers)
-            ?: (if (type == "image") dataUrl(EMPTY_IMAGE, headers) else null)
+            ?: (if (type == "image" || AdblockRequestClassifier.hasImageName(url)) dataUrl(EMPTY_IMAGE, headers) else null)
             ?: blocked()
 
     fun blocked() = WebResourceResponse("text/plain", "utf-8", "".byteInputStream()).apply {

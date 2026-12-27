@@ -40,6 +40,14 @@ internal open class FilterBridge(protected val engine: WebViewPageEngine) {
         return engine.hiddenSelectors(url!!, classes.orEmpty(), ids.orEmpty())
     }
 
+    /** Whether a frame's navigator.sendBeacon() must not be sent; the network layer cannot tell it from fetch(). */
+    @JavascriptInterface
+    fun blocksBeacon(page: String?, url: String?): Boolean {
+        val length = url.orEmpty().length
+        if (!isFrameUrl(page) || !isFrameUrl(url) || length > MAX_SELECTOR_INPUT || !selectorInput.take(length)) return false
+        return engine.blocksBeacon(url!!, page!!)
+    }
+
     /** A video or audio element started playing in some frame (see page_filters.js). */
     @JavascriptInterface
     fun mediaStarted() {

@@ -5,8 +5,9 @@
     var host = location.hostname.toLowerCase();
     if (!(host === 'youtube.com' || host.endsWith('.youtube.com') ||
           host === 'youtube-nocookie.com' || host.endsWith('.youtube-nocookie.com'))) return;
-    if (window.__vireoYouTubeAdblock) {
-        window.__vireoYouTubeAdblock.setEnabled(true);
+    var shared = __VIREO_SHARED__;
+    if (shared.youtube) {
+        shared.youtube.setEnabled(true);
         return;
     }
     var enabled = true;
@@ -59,11 +60,11 @@
             return parsed.protocol === 'https:' &&
                 (h === 'youtube.com' || h.endsWith('.youtube.com') ||
                  h === 'youtube-nocookie.com' || h.endsWith('.youtube-nocookie.com')) &&
-                parsed.pathname === '/youtubei/v1/player';
+                /^\/youtubei\/v1\/(?:player|get_watch)$/.test(parsed.pathname);
         } catch (_) { return false; }
     }
-    // A Proxy keeps the native name, length and "[native code]" text of what it replaces.
-    function wrap(original, handler) { return new Proxy(original, { apply: handler }); }
+    // A cloaked Proxy keeps the native name, length and text of what it replaces.
+    function wrap(original, handler) { return shared.cloak(new Proxy(original, { apply: handler }), original); }
     JSON.parse = wrap(originalParse, function (target, self, args) { return prune(Reflect.apply(target, self, args)); });
     // Inline bootstrap assignments bypass JSON.parse.
     ['ytInitialPlayerResponse', 'ytplayer'].forEach(function (name) {
@@ -74,14 +75,17 @@
         }
         var value = descriptor ? prune(descriptor.value) : undefined;
         try {
-            Object.defineProperty(window, name, {
-                configurable: true, enumerable: descriptor ? descriptor.enumerable : true,
-                get: function () { return value; },
-                set: function (next) {
+            var pair = Object.getOwnPropertyDescriptor({
+                get [name]() { return value; },
+                set [name](next) {
                     value = prune(next);
                     if (name === 'ytplayer' && value && value.config) prune(value.config);
                 }
-            });
+            }, name);
+            pair.enumerable = descriptor ? descriptor.enumerable : true;
+            shared.cloak(pair.get, 'function get ' + name + '() { [native code] }');
+            shared.cloak(pair.set, 'function set ' + name + '() { [native code] }');
+            Object.defineProperty(window, name, pair);
         } catch (_) {}
     });
     if (typeof Response !== 'undefined') {
@@ -124,8 +128,7 @@
         style.disabled = !enabled;
         document.documentElement.appendChild(style);
     }
-    // Not enumerable: detectors that list window keys must not see the browser's own handle.
-    try { Object.defineProperty(window, '__vireoYouTubeAdblock', { configurable: true, value: {
+    shared.youtube = {
         setEnabled: function (next) {
             enabled = next === true;
             if (style) style.disabled = !enabled;
@@ -135,7 +138,7 @@
                 installStyle();
             }
         }
-    } }); } catch (_) {}
+    };
     installStyle();
     document.addEventListener('DOMContentLoaded', installStyle, {once: true});
 })();

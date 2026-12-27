@@ -56,14 +56,15 @@ object AdblockResources {
         "trusted-set-session-storage-item" to emptyList(),
         "trusted-set-local-storage-item" to emptyList(),
         "trusted-set-cookie" to emptyList(),
+        "set-cookie-reload" to emptyList(),
         "trusted-set-cookie-reload" to emptyList(),
         "remove-cookie" to listOf("cookie-remover"),
         "set-attr" to emptyList(),
         "trusted-set-attr" to emptyList(),
         "href-sanitizer" to emptyList(),
-        "refresh-defuser" to emptyList(),
+        "refresh-defuser" to listOf("prevent-refresh"),
         "disable-newtab-links" to emptyList(),
-        "window-close-if" to emptyList(),
+        "window-close-if" to listOf("close-window"),
         "alert-buster" to emptyList(),
         "no-requestAnimationFrame-if" to listOf("norafif", "requestAnimationFrame-defuser", "prevent-requestAnimationFrame"),
         "prevent-canvas" to emptyList(),
@@ -111,7 +112,7 @@ object AdblockResources {
         fun binary(name: String, mime: String, base64Body: String, vararg aliases: String) =
             list.put(resource(name, aliases.toList(), JSONObject().put("mime", mime), base64Body))
         fun asset(name: String, path: String, vararg aliases: String) = text(name, "application/javascript",
-            context.assets.open(path).bufferedReader().use { it.readText() }, *aliases)
+            InjectedScript.prepare(context.assets.open(path).bufferedReader().use { it.readText() }), *aliases)
         fun media(name: String, mime: String, path: String, vararg aliases: String) =
             binary(name, mime, base64(context.assets.open(path).use { it.readBytes() }), *aliases)
 

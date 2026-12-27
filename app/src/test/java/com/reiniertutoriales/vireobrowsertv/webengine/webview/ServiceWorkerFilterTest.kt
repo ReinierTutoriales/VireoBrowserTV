@@ -84,6 +84,25 @@ class ServiceWorkerFilterTest {
         assertEquals(0, rules.sites.size)
     }
 
+    @Test fun aWorkerThatHidesItsReferrerIsStillKnownByItsOrigin() {
+        val rules = Rules()
+        assertNotNull(filter(rules).shouldInterceptRequest(
+            Request("https://ads.example/pixel", mapOf("Accept" to "*/*", "Origin" to "https://video.example"))))
+        assertEquals(Triple("https://ads.example/pixel", "xhr", "https://video.example"), rules.asked.single())
+        assertNull("An opaque origin names no site",
+            filter(rules).shouldInterceptRequest(Request("https://ads.example/pixel", mapOf("Origin" to "null"))))
+    }
+
+    /** A page that fetches a pixel to look for an ad blocker gets one, as when an <img> loads it. */
+    @Test fun aBlockedImageThatAScriptFetchesLoadsEmptyToo() {
+        val headers = mapOf("Accept" to "*/*", "Origin" to "https://video.example", "Referer" to "https://video.example/sw.js")
+        val rules = Rules()
+        val response = filter(rules).shouldInterceptRequest(Request("https://ads.example/px.gif?ch=1", headers))!!
+        assertEquals("xhr", rules.asked.single().second)
+        assertEquals("image/gif", response.mimeType)
+        assertEquals("https://video.example", response.responseHeaders["Access-Control-Allow-Origin"])
+    }
+
     /** The real engine: party-dependent rules see the worker's site, never the request itself. */
     @Test fun thirdPartyRulesUseTheWorkersSite() {
         val engine = com.reiniertutoriales.vireobrowsertv.adblock.RustAdBlockEngine {

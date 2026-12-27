@@ -55,13 +55,17 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
-import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.reiniertutoriales.vireobrowsertv.R
+import com.reiniertutoriales.vireobrowsertv.activity.main.compose.LocalTvInverted
 import com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvDayHeader
 import com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvDialog
+import com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvEmptyState
 import com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvListRow
+import com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvScreenTitle
+import com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvSymbol
 import com.reiniertutoriales.vireobrowsertv.activity.main.compose.VireoTvTheme
+import com.reiniertutoriales.vireobrowsertv.activity.main.compose.tvSecondaryColor
 import com.reiniertutoriales.vireobrowsertv.model.Download
 import com.reiniertutoriales.vireobrowsertv.service.downloads.DownloadFiles
 import com.reiniertutoriales.vireobrowsertv.utils.ApkInstaller
@@ -203,25 +207,28 @@ open class DownloadsActivity : ComponentActivity() {
         val timeFormat = remember(locale) { SimpleDateFormat("HH:mm", locale) }
         Box(Modifier.semantics { testTagsAsResourceId = true }.fillMaxSize()) {
             if (rows.isEmpty()) {
-                Text(stringResource(R.string.downloads_empty), color = colorResource(R.color.on_surface_variant), fontSize = 22.sp,
-                    modifier = Modifier.align(Alignment.Center).testTag("downloads_empty"))
+                TvEmptyState(TvSymbol.Download, stringResource(R.string.downloads_empty), "downloads_empty",
+                    Modifier.align(Alignment.Center))
             }
             val firstDownload = remember(rows) { rows.firstOrNull { !it.isDayHeader } }
-            LazyColumn(
-                state = state,
-                modifier = Modifier.fillMaxSize().padding(horizontal = dimensionResource(R.dimen.safe_horizontal),
-                    vertical = dimensionResource(R.dimen.safe_vertical)).testTag("downloads_list"),
-            ) {
-                // contentType lets the list reuse a header's composition only for headers, a row's for rows.
-                items(rows, key = { rowKey(it) }, contentType = { it.isDayHeader }) { item ->
-                    if (item.isDayHeader) {
-                        val dayLabel = remember(item.time, dayFormat) { dayFormat.format(Date(item.time)) }
-                        TvDayHeader(dayLabel)
-                    } else {
-                        val first = item === firstDownload
-                        val timeLabel = remember(item.time, timeFormat) { timeFormat.format(Date(item.time)) }
-                        DownloadRow(item, timeLabel, (if (first) Modifier.focusRequester(listFocus) else Modifier)
-                            .then(if (item === focusNext) Modifier.focusRequester(nextFocus) else Modifier))
+            Column(Modifier.fillMaxSize().padding(horizontal = dimensionResource(R.dimen.safe_horizontal),
+                vertical = dimensionResource(R.dimen.safe_vertical))) {
+                TvScreenTitle(stringResource(R.string.menu_downloads), Modifier.padding(bottom = 8.dp))
+                LazyColumn(
+                    state = state,
+                    modifier = Modifier.fillMaxWidth().weight(1f).testTag("downloads_list"),
+                ) {
+                    // contentType lets the list reuse a header's composition only for headers, a row's for rows.
+                    items(rows, key = { rowKey(it) }, contentType = { it.isDayHeader }) { item ->
+                        if (item.isDayHeader) {
+                            val dayLabel = remember(item.time, dayFormat) { dayFormat.format(Date(item.time)) }
+                            TvDayHeader(dayLabel)
+                        } else {
+                            val first = item === firstDownload
+                            val timeLabel = remember(item.time, timeFormat) { timeFormat.format(Date(item.time)) }
+                            DownloadRow(item, timeLabel, (if (first) Modifier.focusRequester(listFocus) else Modifier)
+                                .then(if (item === focusNext) Modifier.focusRequester(nextFocus) else Modifier))
+                        }
                     }
                 }
             }
@@ -250,7 +257,6 @@ open class DownloadsActivity : ComponentActivity() {
     @Composable
     private fun DownloadRow(download: Download, timeLabel: String, modifier: Modifier) {
         val progress = list.rowRevision(download).let { DownloadProgress.of(this, download) }
-        val secondary = MaterialTheme.colorScheme.onSurfaceVariant
         Column(modifier.padding(vertical = 2.dp)) {
             TvListRow(
                 title = download.filename,
@@ -259,10 +265,12 @@ open class DownloadsActivity : ComponentActivity() {
                 onLongClick = { offerActions(download) },
                 modifier = Modifier.testTag("download_row_${download.id}"),
                 trailingContent = {
+                    val secondary = tvSecondaryColor()
+                    val error = if (LocalTvInverted.current) Color(0xFFB3261E) else colorResource(R.color.error)
                     Column(horizontalAlignment = Alignment.End) {
                         Text(timeLabel, color = secondary, fontSize = 14.sp)
                         Text(progress.text, fontSize = 14.sp,
-                            color = if (progress.error) colorResource(R.color.error) else secondary)
+                            color = if (progress.error) error else secondary)
                     }
                 },
             )
