@@ -476,6 +476,40 @@ Qué se escapa todavía, contrastado con catálogos ajenos a las listas del nave
   ya se aplican; bloquear los hosts puede activar su aviso de reserva y aquí no hay forma de probarlo
   en sitios reales, así que no se añaden.
 
+## Filtrado de la web general: tipos, avisos y respuestas falsas (2026-12-27)
+
+Punto de partida: una auditoría estática sobre `377d3fa`. Cada punto se comprobó antes de tocar código.
+Las cabeceras se midieron con un WebView sin filtros (API 30, WebView 83) en 16 webs y 2.722
+peticiones, comparando lo que recibe la aplicación con el tipo real que da el navegador.
+
+| Cambio | Motivo | Comprobación |
+|---|---|---|
+| El tipo de una petición que acepta cualquier cosa (`Accept: */*`) se deduce del método, `Origin`, `Range` y la extensión (`AdblockRequestClassifier`) | WebView no entrega `Sec-Fetch-Dest`: los `fetch`, XHR y scripts sin extensión se quedaban sin tipo y las reglas `$xhr` y `$script` no les afectaban. Tipo correcto: del 72 % al 90,5 %. Peticiones que las listas bloquean y se respondían con otra respuesta: de 79 a 33. Ninguna bloqueada de más | `AdblockRequestClassifierTest` y la medición |
+| `navigator.sendBeacon` pregunta al motor con el tipo `ping` | En la red es un POST igual que otro: las reglas `$ping` no se aplicaban. Eran 13 de las 15 peticiones que debían bloquearse y salían. Uno bloqueado responde `true`, como si estuviera en cola | `scripts/test-page-filters.cjs`, `PageBridgeSurfaceTest` |
+| Sin `Referer`, el sitio se toma de `Origin`, también en service workers | Con `no-referrer` la petición de un service worker pasaba sin filtrar. `Origin` da el sitio exacto, sin suponer nada. Sin ninguno de los dos sigue pasando | `ServiceWorkerFilterTest` |
+| Una imagen bloqueada que pide un script recibe la imagen vacía | Los detectores piden un píxel publicitario con `fetch` y miran si falla | `ServiceWorkerFilterTest` |
+| Las respuestas falsas de `no-fetch-if` y `no-xhr-if` son como las reales | Faltaban dirección, tipo, cabeceras y `responseType`; el objeto XHR quedaba con propiedades propias y, si la página lo reutilizaba, la petición real devolvía el texto falso | `scripts/test-page-filters.cjs`. En Chromium, 13 comparaciones con una respuesta real: antes fallaban las 13 |
+| `no-fetch-if` admite el tercer argumento (`opaque`, `cors`, JSON) | Las listas lo usan en unas 60 reglas y se ignoraba | `scripts/test-page-filters.cjs` |
+| Los accesores de `set-constant`, `abort-*` y similares se leen como los del navegador y conservan si la propiedad se enumera | Bastaba leer el `get` de una propiedad para ver el código del bloqueador | `scripts/test-page-filters.cjs`, `scripts/test-youtube-adblock.cjs` |
+| Lista de privacidad de uBlock Origin, opcional y fuera del APK | Es una de sus listas por defecto. Ocupa 119 KB más en el motor (1 %). En las 16 webs no bloqueó nada nuevo: su valor son 314 reglas para sitios concretos | `AdblockUpdateTest` |
+
+Probar varios tipos a la vez se descartó: bloqueaba 20 peticiones de más, entre ellas permisos de
+cookies y el acceso a contenido de un periódico.
+
+Puntos de la auditoría que no se confirmaron o no compensan:
+
+- El puente no aparece en un iframe `about:blank`, `srcdoc` o `blob:` (comprobado con la aplicación en
+  API 36), ni existe allí antes de que el script lo retire.
+- Las librerías que tenían sustituto sin usar ya lo reciben: las listas nombran `apstag`, `ad_status`,
+  Nitropay, Fingerprint2 y AdThrive con `$redirect`.
+- Consultar el motor cuesta unos 22 µs por petición en x86: 600 peticiones son 13 ms en total, así que la
+  cola del motor no retrasa la carga. La tabla de servidores ya se consulta antes.
+- Una página que añade 20 tarjetas con clases nuevas en cada fotograma, con la CPU cuatro veces más
+  lenta y 2 ms por consulta, no pierde fotogramas: 482 en ocho segundos con y sin filtros.
+- La doble envoltura de `JSON.parse` en YouTube añade 0,3 µs por llamada.
+- WebSocket no pasa por el filtro de red de WebView. En las 16 webs solo hubo uno, el chat de Twitch, y las
+  listas tienen unas once reglas propias. No se sustituye `WebSocket` en todas las páginas por ello.
+
 ## Segunda auditoría de código (2026-12-23)
 
 - Una página que asigna `document.adoptedStyleSheets` conserva la hoja que oculta anuncios
