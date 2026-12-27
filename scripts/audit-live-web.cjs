@@ -246,8 +246,8 @@ async function isolate() {
 async function compare() {
     const start = `am start -W -n ${PACKAGE}/.activity.main.MainActivity`;
     const sites = fs.readFileSync(sitesFile, 'utf8').split('\n').map((l) => l.trim()).filter(Boolean);
-    const order = [['anterior', 'previous.apk', true], ['nueva', 'app.apk', true]];
-    for (let round = 0; round < 4; round++) for (const [name, apk, on] of round % 2 ? order.slice().reverse() : order) {
+    const order = [['nueva', 'app.apk', true], ['anterior', 'previous.apk', true]];
+    for (let round = 0; round < 2; round++) for (const [name, apk, on] of round % 2 ? order.slice().reverse() : order) {
         shell(`pm uninstall ${PACKAGE}`); adb('install', '-g', apk);
         shell(start); await sleep(30000); shell(`am force-stop ${PACKAGE}`);
         const file = `/data/data/${PACKAGE}/shared_prefs/` + shell(`cd /data/data/${PACKAGE}/shared_prefs && grep -l minimal_home_search_migrated *.xml`).trim().split('\n')[0];

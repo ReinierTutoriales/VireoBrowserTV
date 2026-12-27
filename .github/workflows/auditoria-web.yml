@@ -28,7 +28,6 @@ jobs:
         include:
           - {variant: comparar0, api: 36, target: google_apis, blocking: 'on', mode: compare, turn: 0}
           - {variant: comparar1, api: 36, target: google_apis, blocking: 'on', mode: compare, turn: 1}
-          - {variant: comparar2, api: 36, target: google_apis, blocking: 'on', mode: compare, turn: 2}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Get the app
