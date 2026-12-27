@@ -47,7 +47,18 @@ class BackPresses(
         return Press(code, time, longOnly, ignored)
     }
 
+    /**
+     * Back from the system's callback. Since Android 16 the callback runs between a key's DOWN and its
+     * canceled UP, so it is what completes that press; treating it as a duplicate lost every quick press.
+     */
     fun sendSystemBack(): Boolean {
+        val press = keyPress
+        if (press != null) {
+            if (press.ignored || press.longOnly) return false
+            keyPress = null
+            emit()
+            return true
+        }
         val time = SystemClock.uptimeMillis()
         if (isDuplicate(Channel.SYSTEM, time)) return false
         recentStarts[Channel.SYSTEM.ordinal] = time

@@ -140,6 +140,7 @@ internal class TabWindow(private val browser: MainActivity, private val tab: Bro
         updateAddress(url)
         browser.onPageViewChanged(tab)
         browser.nativeHome?.documentReady(tab)
+        tabs.saveOpenedTab(tab)
         tabs.openTabs.forEach { if (it !== tab) it.thumbnail = null }
         // Drawing a WebView in software is slow on TV chips: one preview once the page has settled,
         // not one per redirect, frame or single-page navigation.

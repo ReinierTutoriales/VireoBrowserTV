@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -72,7 +74,10 @@ fun TvBrowserCommandBar(
     // A history update can disable Back or Forward while it holds focus; the platform would then
     // move focus to the first focusable View behind the capsule. Keep it on Home instead.
     val holder = remember { mutableStateOf<String?>(null) }
-    val holderDisabled = (holder.value == BACK && !canGoBack) || (holder.value == FORWARD && !canGoForward)
+    // Derived: moving the focus between enabled commands does not recompose the whole bar.
+    val holderDisabled by remember(canGoBack, canGoForward) {
+        derivedStateOf { (holder.value == BACK && !canGoBack) || (holder.value == FORWARD && !canGoForward) }
+    }
     LaunchedEffect(holderDisabled) {
         if (holderDisabled) {
             holder.value = null
@@ -117,6 +122,7 @@ fun TvBrowserCommandBar(
             onClick = actions.shield,
             onLongClick = actions.shieldDetails,
             tint = if (blockerEnabled) Color(0xFF4ADE80) else Color(0xFFF87171),
+            focusedTint = if (blockerEnabled) Color(0xFF166534) else Color(0xFFB91C1C),
             testTag = "blocker_button",
         )
         TvBrowserAction(menuLabel, if (downloadsInProgress == 0) TvSymbol.More else TvSymbol.MenuDownloads,

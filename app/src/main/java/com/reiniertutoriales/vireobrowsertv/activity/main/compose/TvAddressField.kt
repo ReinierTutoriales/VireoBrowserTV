@@ -1,6 +1,5 @@
 package com.reiniertutoriales.vireobrowsertv.activity.main.compose
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,7 +10,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -23,7 +22,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.res.stringResource
-import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.text.style.TextOverflow
@@ -84,7 +82,7 @@ fun TvAddressField(
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     val metrics = LocalChromeMetrics.current
-    val shape = RoundedCornerShape(10.dp)
+    val shape = CircleShape
     val hint = stringResource(R.string.address_hint)
     val builtInHome = safeHomeAssetPath(address) == HomePage.FILE || address == Config.HOME_URL_ALIAS
     val certificateWarning = stringResource(R.string.cert_invalid)
@@ -146,7 +144,7 @@ fun TvAddressField(
                 .testTag("home_search")
                 .focusRequester(editorFocus)
                 .fillMaxWidth()
-                .background(Color.Black, shape)
+                .background(TvControlColors.Idle, shape)
                 .border(2.dp, Color.White, shape)
                 .onPreviewKeyEvent { event ->
                     when {
@@ -176,17 +174,13 @@ fun TvAddressField(
         val focused by interaction.collectIsFocusedAsState()
         val hovered by interaction.collectIsHoveredAsState()
         val pressed by interaction.collectIsPressedAsState()
-        val surface by animateColorAsState(
-            targetValue = TvControlColors.surface(focused, hovered, pressed),
-            label = "tv-address-surface",
-        )
+        val inverted = focused || pressed
         Box(
             modifier = modifier
                 .testTag("home_search")
                 .focusRequester(addressFocus)
                 .fillMaxWidth()
-                .background(surface, shape)
-                .border(if (focused) 2.dp else 1.dp, TvControlColors.border(focused, hovered), shape)
+                .background(TvControlColors.surface(focused, hovered, pressed), shape)
                 .semantics {
                     contentDescription = hint
                     if (warning) stateDescription = certificateWarning
@@ -203,10 +197,11 @@ fun TvAddressField(
             Text(
                 text = if (builtInHome) stringResource(R.string.home_title) else address.ifBlank { hint },
                 color = when {
-                    address.isBlank() -> MaterialTheme.colorScheme.onSurfaceVariant
+                    address.isBlank() && !builtInHome -> if (inverted) TvControlColors.FocusedSecondaryContent
+                        else TvControlColors.SecondaryContent
                     // The page is the certificate warning for this address.
-                    warning -> CertificateWarningColor
-                    else -> Color.White
+                    warning -> if (inverted) FocusedCertificateWarningColor else CertificateWarningColor
+                    else -> TvControlColors.content(inverted)
                 },
                 fontSize = metrics.body,
                 maxLines = 1,
@@ -217,3 +212,4 @@ fun TvAddressField(
 }
 
 private val CertificateWarningColor = Color(0xFFF87171)
+private val FocusedCertificateWarningColor = Color(0xFFB91C1C)

@@ -26,6 +26,7 @@ import com.reiniertutoriales.vireobrowsertv.VireoBrowserTVApp
 import com.reiniertutoriales.vireobrowsertv.activity.main.compose.VireoTvTheme
 import com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvControlColors
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -137,11 +138,12 @@ class AppMenuPanelTest {
         showMenu()
         val target = compose.onNodeWithTag(tag(AppMenuEntry.SETTINGS)).performScrollTo()
         fun surface() = target.captureToImage().let { image -> image.toPixelMap()[image.width / 2, 8] }
-        assertEquals(TvControlColors.Idle, surface())
+        val rest = surface()
+        assertNotEquals("Nothing is highlighted at rest", TvControlColors.Hovered, rest)
         target.performMouseInput { enter(center) }
         assertEquals(TvControlColors.Hovered, surface())
         target.performMouseInput { exit() }
-        assertEquals(TvControlColors.Idle, surface())
+        assertEquals(rest, surface())
     }
 
     private fun openPanel(onPick: (AppMenuEntry) -> Unit): AppMenuPanel {

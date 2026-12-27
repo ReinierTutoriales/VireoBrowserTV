@@ -7,7 +7,6 @@ import androidx.activity.ComponentDialog
 import androidx.annotation.ArrayRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -36,6 +35,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextOverflow
@@ -145,20 +146,19 @@ class TvDialog private constructor(context: Context, private val spec: Spec) :
         val first = remember { FocusRequester() }
         val firstButton = ButtonOrder.firstOrNull { it in spec.buttons }
         val firstItem = spec.checked.takeIf { it in spec.items.indices } ?: 0
-        val shape = RoundedCornerShape(16.dp)
+        val shape = RoundedCornerShape(dimensionResource(R.dimen.corner_panel))
         Column(
             Modifier.semantics { testTagsAsResourceId = true }.widthIn(min = 360.dp, max = 640.dp)
-                .background(MaterialTheme.colorScheme.surface, shape)
-                .border(1.dp, Color.DarkGray, shape)
+                .background(colorResource(R.color.surface_container), shape)
                 .padding(24.dp),
         ) {
             spec.title?.let {
-                Text(it.toString(), color = MaterialTheme.colorScheme.onSurface, fontSize = 22.sp,
+                Text(it.toString(), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleLarge,
                     maxLines = if (spec.items.isEmpty()) Int.MAX_VALUE else 2,
                     overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 12.dp))
             }
             spec.message?.let {
-                Text(it.toString(), color = Color.LightGray, fontSize = 16.sp,
+                Text(it.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())
                         .padding(bottom = 12.dp))
             }

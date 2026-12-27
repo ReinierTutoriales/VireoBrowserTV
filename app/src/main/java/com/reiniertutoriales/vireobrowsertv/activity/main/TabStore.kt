@@ -76,6 +76,15 @@ class TabStore : ScreenModel() {
     }
 
     /**
+     * Stores a page's tab the first time it loads. Later saves happen on a tab switch and on pause; without
+     * this one, a process that dies in the foreground lost every tab opened since the last of them.
+     */
+    fun saveOpenedTab(tab: BrowserTab) {
+        if (tab.id != 0L || tab.closed || tab.incognito || tab.popupGuard != null || tab !in openTabs) return
+        workScope.launch { saveTab(tab) }
+    }
+
+    /**
      * Saves [tab]: its engine state was captured on the main thread, the file and row are written
      * on IO. A later save of the same tab, or closing it, makes an earlier unfinished save give up.
      */
