@@ -2154,6 +2154,17 @@
         });
     }
 
+    // The browser sees a beacon as one more POST: only here is it known to be a `$ping` request. A
+    // blocked one is reported as queued, which is all a page ever learns about a beacon.
+    if (window.Navigator && typeof bridge.blocksBeacon === 'function') {
+        wrapFunction(Navigator.prototype, 'sendBeacon', function (target, self, args) {
+            var url = '';
+            try { url = new URL(args[0], document.baseURI).href; } catch (_) {}
+            if (self === navigator && /^https?:/.test(url) && bridge.blocksBeacon(href, url)) return true;
+            return Reflect_.apply(target, self, args);
+        });
+    }
+
     // uBO-only pseudo-classes are not CSS: the stylesheet parser would only discard them.
     var procedureLike = /:(?:has-text|upward|xpath|matches-css|matches-attr|matches-path|min-text-length|watch-attr|others|-abp-)/;
     var hide = (Array.isArray(data.hide) ? data.hide : []).filter(function (s) { return !procedureLike.test(s); });

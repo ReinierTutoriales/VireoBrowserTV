@@ -328,6 +328,24 @@ function page(filters, host = 'stream.example', setup = '') {
     c = page({ script: call('abort-on-stack-trace', 'traced', '/page_filters|get traced/') });
     vm.runInContext(`assert.equal(traced, undefined);`, c); // This script's own calls are not the page's.
 
+    // Beacons: only the page side knows them. A blocked one looks queued and is never sent.
+    c = page({ hide: [], script: '' }, 'stream.example', `
+        window.URL = hostURL; document.baseURI = location.href;
+        var sent = [], asked = [];
+        Navigator = class Navigator { sendBeacon(url) { sent.push(url); return true; } };
+        navigator = new Navigator();
+        var beaconText = String(Navigator.prototype.sendBeacon);
+        VireoBrowserTVApp.blocksBeacon = function (page, url) { asked.push(page + ' ' + url); return url.indexOf('tracker') !== -1; };
+    `);
+    vm.runInContext(`
+        assert.equal(navigator.sendBeacon('https://tracker.example/t', 'x'), true);
+        assert.equal(navigator.sendBeacon('/own', 'x'), true);
+        assert.equal(navigator.sendBeacon('data:,x'), true);
+        assert.equal(sent.join(), '/own,data:,x');
+        assert.equal(asked.join(), 'https://stream.example/watch https://tracker.example/t,https://stream.example/watch https://stream.example/own');
+        assert.equal(String(navigator.sendBeacon), beaconText);
+    `, c);
+
     // Computed styles of a spoofed element keep the browser's methods.
     c = page({ script: call('spoof-css', '.ad', 'display', 'block') }, 'stream.example', `
         class Style { getPropertyValue(name) { if (!(this instanceof Style)) throw new TypeError('Illegal invocation'); return 'none'; } }

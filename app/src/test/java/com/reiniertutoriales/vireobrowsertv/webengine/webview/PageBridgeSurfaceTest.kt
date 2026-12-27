@@ -11,7 +11,7 @@ class PageBridgeSurfaceTest {
         .map { it.name }
         .toSet()
 
-    private val filters = setOf("pageFilters", "hiddenSelectors", "mediaStarted")
+    private val filters = setOf("pageFilters", "hiddenSelectors", "blocksBeacon", "mediaStarted")
 
     @Test
     fun modernBridgeIsReadOnly() {
