@@ -713,6 +713,8 @@ class AdblockUpdateTest {
             assertEquals(11, compiled.size)
             assertEquals(AdBlocker.UpdateResult.UPDATED, model.updateResult.value)
             assertTrue("The complete list is used", compiled[8].contains("##.hidden"))
+            assertTrue("Its exceptions go with the tracking list", compiled[10].contains("\n@@||static.vocstatic.com/"))
+            assertFalse(compiled[9].contains("@@||"))
         } finally {
             model.clear()
             cleanup()

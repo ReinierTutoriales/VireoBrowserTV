@@ -79,8 +79,13 @@ class AdBlocker @JvmOverloads constructor(
         /** Required "! Title:" prefix: an error page or a captive portal must not replace the list. */
         val title: String? = uboTitle,
         /** Not bundled: rules work without it, and its absence never holds back the other lists. */
-        val optional: Boolean = false
+        val optional: Boolean = false,
+        /** Our own exceptions, for rules of this list that were seen to break a site. */
+        val exceptions: List<String> = emptyList()
     ) {
+        fun withExceptions(text: String): String =
+            if (exceptions.isEmpty()) text else text + exceptions.joinToString("\n", prefix = "\n")
+
         /** uBlock Origin's own lists may use `trusted-*` scriptlets; other lists, as in uBO, may not. */
         val isTrusted: Boolean get() = uboTitle != null
     }
@@ -272,7 +277,7 @@ class AdBlocker @JvmOverloads constructor(
                     if (resolvedLists.isEmpty()) {
                         Log.w(TAG, "No usable adblock filter list text available")
                     } else {
-                        val texts = resolvedLists.map { it.content }
+                        val texts = resolvedLists.map { it.filterList.withExceptions(it.content) }
                         val trusted = resolvedLists.map { it.filterList.isTrusted }
                         val generation = AdblockCache.generation(texts, trusted)
                         val active = installedClient?.takeIf {
@@ -401,7 +406,7 @@ class AdBlocker @JvmOverloads constructor(
             text?.also { remaining -= it.length }?.let { list to it }
         }
         if (saved.isEmpty() || config.blockListUrl.value != configuredUrl) return
-        val texts = saved.map { it.second }
+        val texts = saved.map { (list, text) -> list.withExceptions(text) }
         val trusted = saved.map { it.first.isTrusted }
         val generation = AdblockCache.generation(texts, trusted)
         val recovered = try {
@@ -464,18 +469,23 @@ class AdBlocker @JvmOverloads constructor(
             adguardList("AdGuard Base", "2_without_easylist.txt", "AdGuard Base filter"),
             adguardList("AdGuard Spanish/Portuguese", "9.txt", "AdGuard Spanish/Portuguese filter"),
             // Trackers that a site serves under its own name, which no other list here knows.
-            adguardList("AdGuard Tracking Protection", "3.txt", "AdGuard Tracking Protection filter")
+            adguardList("AdGuard Tracking Protection", "3.txt", "AdGuard Tracking Protection filter", listOf(
+                // ABC and the other Vocento papers load their menu, video and account scripts from here.
+                "@@||static.vocstatic.com/tag-manager/*/vtm.js\$script",
+                // ESPN starts its sign-in and video session from here.
+                "@@||dcf.espn.com/*/prod/Bootstrap.js\$script"))
         )
     }
 
-    private fun adguardList(name: String, file: String, title: String) = FilterList(
+    private fun adguardList(name: String, file: String, title: String, exceptions: List<String> = emptyList()) = FilterList(
         name,
         ADGUARD_PRIMARY + file,
         "adblock_list_adguard_$file",
         requiresAdblockHeader = false,
         mirrors = listOf(ADGUARD_MIRROR + file),
         title = title,
-        optional = true
+        optional = true,
+        exceptions = exceptions
     )
 
     private fun uboList(name: String, file: String, optional: Boolean = false) = FilterList(
