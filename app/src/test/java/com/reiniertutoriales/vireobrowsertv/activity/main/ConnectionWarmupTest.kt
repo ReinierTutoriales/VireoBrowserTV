@@ -57,6 +57,21 @@ class ConnectionWarmupTest {
         assertEquals(emptyList<String>(), connected)
     }
 
+    @Test fun leavingPrivateModeDoesNotReusePrivateFocus() {
+        allowed = false
+        warmup.onFocus("https://one.test/")
+        allowed = true
+        pass(1_000)
+        assertEquals(emptyList<String>(), connected)
+    }
+
+    @Test fun skipLocalNamesAndLiteralAddressesWithoutResolvingThem() {
+        for (host in listOf("localhost", "a.localhost", "nas", "nas.LOCAL.", "nas.home.arpa",
+            "127.0.0.1", "127.1", "2130706433", "[::1]", "router.lan", "site.test:65536")) {
+            assertNull(host, ConnectionWarmup.originOf("https://$host/"))
+        }
+    }
+
     @Test fun onlyPublicWebOriginsAreUsed() {
         assertEquals("http://one.test:8080/", ConnectionWarmup.originOf("http://user:pass@one.test:8080/a"))
         assertEquals("https://duckduckgo.com/", ConnectionWarmup.originOf("https://duckduckgo.com/?q=[query]"))

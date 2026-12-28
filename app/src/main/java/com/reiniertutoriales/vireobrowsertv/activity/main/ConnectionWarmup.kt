@@ -22,10 +22,11 @@ internal class ConnectionWarmup(
     fun onFocus(url: String?) {
         pending?.cancel()
         pending = null
-        val origin = url?.let(::originOf) ?: return
+        if (url == null || !allowed()) return
+        val origin = originOf(url) ?: return
         pending = scope().launch {
             delay(DWELL_MS)
-            // Checked now, not when focus arrived: private mode can start during the wait.
+            // Check again: private mode can start during the wait.
             if (allowed()) connect(origin)
         }
     }
@@ -34,11 +35,18 @@ internal class ConnectionWarmup(
         /** Longer than the key repeat of a held D-pad, shorter than a person takes to press OK. */
         const val DWELL_MS = 200L
 
-        /** Null for anything but a public web address. */
+        // Speculation is optional. Skip literals, shorthand IPs and local names without doing DNS here.
+        private val dnsName = Regex("""(?:[a-z0-9][a-z0-9-]{0,62}\.)+[a-z][a-z0-9-]{0,62}""")
+        private val localSuffixes = setOf("local", "localhost", "internal", "lan", "home")
+
+        /** Only ordinary DNS names qualify. Explicit navigation still accepts other hosts. */
         fun originOf(url: String): String? {
             val uri = url.toUri()
             val scheme = uri.scheme?.lowercase()?.takeIf { it == "https" || it == "http" } ?: return null
-            val host = uri.host?.takeIf { it.isNotEmpty() && !LocalNetworkAccess.isLocalName(it) } ?: return null
+            val host = uri.host?.lowercase() ?: return null
+            if (host.length > 253 || !dnsName.matches(host) || host.substringAfterLast('.') in localSuffixes ||
+                host == "home.arpa" || host.endsWith(".home.arpa")) return null
+            if (uri.port != -1 && uri.port !in 1..65535) return null
             return if (uri.port == -1) "$scheme://$host/" else "$scheme://$host:${uri.port}/"
         }
     }
