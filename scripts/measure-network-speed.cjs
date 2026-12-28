@@ -193,7 +193,12 @@ async function back() {
             print({ site, failure: 'intermediate navigation failed' });
             continue;
         }
-        const mem = memory(), seen = {}, reasons = new Set(), started = Date.now();
+        const mem = memory();
+        // On a page the Back key opens the capsule (contract N08); its Back button, focused then, returns.
+        shell('input keyevent 4'); await sleep(1500);
+        const at = focused();
+        if (at !== 'back_button') { print({ site, failure: 'capsule Back not focused: ' + at }); continue; }
+        const seen = {}, reasons = new Set(), started = Date.now();
         const off = cdp.on(({ method, params }) => {
             const at = Date.now() - started;
             if (method === 'Page.frameNavigated' && !params.frame.parentId) { seen.commit ??= at; seen.type = params.type; }
@@ -201,7 +206,7 @@ async function back() {
             if (method === 'Page.loadEventFired') seen.load ??= at;
             if (method === 'Page.backForwardCacheNotUsed') for (const e of params.notRestoredExplanations) reasons.add(e.reason);
         });
-        shell('input keyevent 4'); await sleep(10000); off();
+        shell('input keyevent 23'); await sleep(10000); off();
         const after = await cdp.send('Runtime.evaluate', { returnByValue: true, expression: '({ kept: window.__mark === 1, y: Math.round(scrollY), href: location.href })' });
         const restored = after.result?.value;
         if (!restored || restored.href !== before.result.value.href || seen.commit == null) {
