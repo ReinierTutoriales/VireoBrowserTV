@@ -1,16 +1,17 @@
 // Loads real pages in the installed app on a disposable, rooted emulator and prints "@@J" JSON lines.
 // Variants differ only in Chromium switches, so the same APK is compared with itself.
-// Usage: MODE=cache|atras node measure-network-speed.cjs <apk>
+// MODE=anticipo compares two APKs instead: the second one opens the connection while a Home card has focus.
+// Usage: MODE=cache|atras|anticipo node measure-network-speed.cjs <apk> [<candidate apk>]
 const { execFileSync, execSync } = require('node:child_process');
 const fs = require('node:fs');
 const WebSocket = globalThis.WebSocket || require('ws');
-const PACKAGE = 'com.reiniertutoriales.vireobrowsertv', apk = process.argv[2], MODE = process.env.MODE;
+const PACKAGE = 'com.reiniertutoriales.vireobrowsertv', MODE = process.env.MODE;
 const START = `am start -W -n ${PACKAGE}/.activity.main.MainActivity`;
 const SITES = ['https://www.infobae.com/', 'https://www.marca.com/', 'https://www.dailymail.co.uk/', 'https://es.wikipedia.org/wiki/Televisi%C3%B3n',
     'https://www.bbc.com/', 'https://www.xataka.com/', 'https://www.theguardian.com/international', 'https://www.cnn.com/', 'https://www.20minutos.es/',
     'https://github.com/', 'https://www.lavanguardia.com/', 'https://www.speedtest.net/', 'https://www.clarin.com/', 'https://www.nytimes.com/'];
 const CACHE = 'WebViewCacheSizeLimitDerivedFromAppCacheQuota:WebViewCacheSizeLimitMinimum/134217728';
-const VARIANTS = MODE === 'cache' ? { normal: '', cache128: CACHE } : { normal: '', bfcache: 'WebViewBackForwardCache,BackForwardCache' };
+const VARIANTS = MODE === 'cache' ? { normal: '', cache128: CACHE } : MODE === 'anticipo' ? { publicada: '', anticipo: '' } : { normal: '', bfcache: 'WebViewBackForwardCache,BackForwardCache' };
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const adb = (...args) => {
     try { return execFileSync('adb', args, { encoding: 'utf8', timeout: 90000, maxBuffer: 1 << 26 }); }
@@ -53,7 +54,17 @@ async function connect() {
     await send('Page.setLifecycleEventsEnabled', { enabled: true });
     return { send, on: (fn) => { listeners.add(fn); return () => listeners.delete(fn); }, close: () => socket.close() };
 }
-async function prepare(flags) {
+// Chromium logs the limit it chose. Without Android's quota at that moment it falls back to 20 MiB and
+// ignores the switch, so a run only counts once the log shows the size it is meant to measure.
+const cacheSize = () => Number(/HTTP Cache size is: (\d+)/.exec(shell("logcat -d | grep 'HTTP Cache size is' | tail -1"))?.[1] || 0);
+async function restartWithCache(expected) {
+    for (let i = 0; i < 8; i++) {
+        shell(`am force-stop ${PACKAGE}`); shell('logcat -c'); shell(`${START} -d https://example.com/`); await sleep(9000);
+        if (cacheSize() === expected) return print({ cacheSize: expected, tries: i + 1 });
+    }
+    throw new Error('HTTP cache size stayed at ' + cacheSize() + ', not ' + expected);
+}
+async function prepare(flags, apk = process.argv[2]) {
     shell(`pm uninstall ${PACKAGE}`); print({ install: adb('install', '-g', apk).trim().slice(-60) });
     shell('rm -f /data/local/tmp/webview-command-line');
     shell(START); await sleep(25000); shell(`am force-stop ${PACKAGE}`);
@@ -96,7 +107,7 @@ async function cache() {
             catch (error) { r = { failure: String(error).slice(0, 100) }; try { cdp.close(); } catch { } cdp = await revive(); }
             rows[pass].push(r); print({ pass, site, ...r });
         }
-        print({ pass, disk: shell(`du -sk /data/data/${PACKAGE}/cache/*/*/*Cache* /data/data/${PACKAGE}/cache/*/*Cache* 2>/dev/null`).trim().split('\n') });
+        print({ pass, disk: shell(`find /data/data/${PACKAGE} -type d -name '*Cache*' -exec du -sk {} + ; true`).trim().split('\n') });
     }
     cdp.close();
     return rows;
@@ -115,6 +126,58 @@ async function revive() {
     if (!shell(`pidof ${PACKAGE}`).trim()) shell(`${START} -d https://example.com/`);
     await sleep(6000);
     return connect();
+}
+/** Resource id (the Compose test tag) of the control with focus. */
+function focused() {
+    shell('uiautomator dump /data/local/tmp/ui.xml');
+    const node = shell('cat /data/local/tmp/ui.xml').match(/<node [^>]*>/g)?.find((n) => / focused="true"/.test(n));
+    return node ? /resource-id="([^"]*)"/.exec(node)[1] || /class="([^"]*)"/.exec(node)[1] : '';
+}
+const CARDS = [['https://es.wikipedia.org/', 'https://www.bbc.com/', 'https://www.marca.com/', 'https://github.com/'],
+    ['https://www.infobae.com/', 'https://www.xataka.com/', 'https://www.lavanguardia.com/', 'https://www.speedtest.net/']];
+const HOME = 'home_tile_';
+// Opens each site from its Home card with the remote, in a new process every time so that no connection is reused.
+async function cards() {
+    const rows = [];
+    const openHome = async () => {
+        shell(`am force-stop ${PACKAGE}`); shell(`rm -f /data/data/${PACKAGE}/databases/*`); shell(START); await sleep(7000);
+    };
+    for (const list of CARDS) {
+        await openHome();
+        const cdp = await connect();
+        const saved = await cdp.send('Runtime.evaluate', { returnByValue: true, expression: `localStorage.setItem('vireo.home.shortcuts.v1', ${JSON.stringify(JSON.stringify(list))}); localStorage.setItem('vireo.home.youtube.hidden.v1', '1'); location.href` });
+        print({ home: saved.result?.value || saved }); cdp.close(); await sleep(12000); // localStorage reaches the disk later.
+        for (let turn = 0; turn < 3; turn++) for (const site of list) {
+            const row = { site, turn };
+            try {
+                await openHome();
+                let at = focused();
+                for (let i = 0; i < 8 && !at.startsWith(HOME); i++) { shell('input keyevent 20'); await sleep(500); at = focused(); }
+                for (let i = 0; i < 6 && at !== HOME + 'shortcut:' + site; i++) { shell('input keyevent 22'); await sleep(500); at = focused(); }
+                if (at !== HOME + 'shortcut:' + site) throw new Error('card not reached: ' + at);
+                await sleep(1000); shell('input keyevent 23'); await sleep(9000);
+                const page = await connect();
+                const t = (await page.send('Runtime.evaluate', { returnByValue: true, expression: "(() => { const n = performance.getEntriesByType('navigation')[0] || {}; return { host: location.hostname, text: (document.body?.innerText || '').length, protocol: n.nextHopProtocol, redirects: n.redirectCount, dns: Math.round(n.domainLookupEnd - n.domainLookupStart), connect: Math.round(n.connectEnd - n.connectStart), request: Math.round(n.requestStart), response: Math.round(n.responseStart), fcp: Math.round(performance.getEntriesByName('first-contentful-paint')[0]?.startTime || 0), load: Math.round(n.loadEventEnd || 0) }; })()" })).result?.value;
+                page.close();
+                if (!t || !t.fcp || t.text < 200 || !t.response || !site.includes(t.host.replace(/^(www|m)\./, ''))) throw new Error('no page: ' + JSON.stringify(t || null));
+                Object.assign(row, t);
+            } catch (error) { row.failure = String(error).slice(0, 220); }
+            rows.push(row); print(row);
+        }
+    }
+    return rows;
+}
+function compareCards(results) {
+    const planned = CARDS.flat(), good = (r, site) => r.rows.filter((x) => x.site === site && !x.failure);
+    const valid = planned.filter((site) => results.every((r) => good(r, site).length >= 2));
+    print({ coverage: valid.length + '/' + planned.length, excluded: planned.filter((site) => !valid.includes(site)) });
+    for (const name of Object.keys(VARIANTS)) for (const site of [...valid, 'todas']) {
+        const rows = results.filter((r) => r.name === name).flatMap((r) => (site === 'todas' ? valid : [site]).flatMap((x) => good(r, x)));
+        // Zero is a real answer here: a connection that was already open costs nothing.
+        const middle = (key) => { const v = rows.map((x) => x[key]).sort((a, b) => a - b); return v.length ? Math.round((v[(v.length - 1) >> 1] + v[v.length >> 1]) / 2) : null; };
+        print({ SUMMARY: 'anticipo', name, site, n: rows.length, dns: middle('dns'), connect: middle('connect'), request: middle('request'), response: middle('response'), fcp: middle('fcp'), load: middle('load') });
+    }
+    return valid.length >= planned.length * 0.7;
 }
 async function back() {
     const cdp = await connect(), out = [];
@@ -142,7 +205,10 @@ async function back() {
         const after = await cdp.send('Runtime.evaluate', { returnByValue: true, expression: '({ kept: window.__mark === 1, y: Math.round(scrollY), href: location.href })' });
         const restored = after.result?.value;
         if (!restored || restored.href !== before.result.value.href || seen.commit == null) {
-            print({ site, failure: 'original page not restored' });
+            // Where the key went: another window, a history without entries, or the browser's own controls.
+            const history = await cdp.send('Page.getNavigationHistory');
+            print({ site, failure: 'original page not restored', at: restored, focus: shell("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'").trim(), focused: focused(),
+                history: { index: history.currentIndex, urls: (history.entries || []).map((e) => e.url.slice(0, 60) + ' ' + e.transitionType).slice(-5) } });
             continue;
         }
         const row = { site, wasAt: before.result.value.y, ...seen, kept: restored.kept, y: restored.y, mem, reasons: [...reasons] };
@@ -169,12 +235,15 @@ function compareBack(results) {
     const names = Object.keys(VARIANTS), results = []; let complete = true;
     for (let round = 0; round < 2; round++) for (const name of round % 2 ? names.slice().reverse() : names) {
         try {
-            await prepare(VARIANTS[name]);
-            if (MODE === 'cache') results.push({ name, round, rows: await cache() });
+            await prepare(VARIANTS[name], MODE === 'anticipo' && name === 'anticipo' ? process.argv[3] : process.argv[2]);
+            if (MODE === 'cache') {
+                await restartWithCache(name === 'normal' ? 20971520 : 134217728);
+                results.push({ name, round, rows: await cache() });
+            } else if (MODE === 'anticipo') results.push({ name, round, rows: await cards() });
             else results.push({ name, round, rows: await back() });
         } catch (error) { complete = false; print({ name, round, failure: String(error.stack || error).slice(0, 400), log: shell('logcat -d -t 40 *:E').slice(-1500) }); }
     }
-    if (MODE === 'cache') complete = complete && compareCache(results) >= SITES.length * 0.7;
-    else complete = complete && compareBack(results);
-    process.exitCode = complete ? 0 : 1;
+    // Always print what there is; an interrupted round leaves sockets open, so end the process explicitly.
+    const covered = MODE === 'cache' ? compareCache(results) >= SITES.length * 0.7 : MODE === 'anticipo' ? compareCards(results) : compareBack(results);
+    process.exit(complete && covered ? 0 : 1);
 })();

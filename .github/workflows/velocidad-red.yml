@@ -4,10 +4,11 @@ name: Medición de velocidad de red
 # the results in the log. Timings only compare the variants of one run; they are not a TV measurement.
 on:
   push:
-    branches: ['auditoria/velocidad-red']
+    branches: ['auditoria/velocidad-red', 'medicion/conexion-anticipada']
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: velocidad-${{ github.ref }}
@@ -16,11 +17,11 @@ concurrency:
 jobs:
   medir:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 100
     strategy:
       fail-fast: false
       matrix:
-        mode: [cache, atras]
+        mode: [cache, atras, anticipo]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Get the app
@@ -28,6 +29,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release download v3.1.14 -p '*x86_64.apk' -O app.apk
+          gh run download 52382927743 -n vireobrowsertv-release -D candidate
+          keytool -genkeypair -keystore k.jks -storepass android -keypass android -alias a -dname CN=Test -keyalg RSA -validity 2
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)
+          "$signer" sign --ks k.jks --ks-pass pass:android --out candidate.apk "$(find candidate -name '*x86_64*.apk')"
           npm install --no-save ws
       - name: Enable KVM
         run: |
@@ -55,4 +60,4 @@ jobs:
           disk-size: 4G
           emulator-options: -no-window -gpu software -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
-          script: adb root && sleep 5 && adb wait-for-device && node scripts/measure-network-speed.cjs app.apk
+          script: adb root && sleep 5 && adb wait-for-device && node scripts/measure-network-speed.cjs app.apk candidate.apk
