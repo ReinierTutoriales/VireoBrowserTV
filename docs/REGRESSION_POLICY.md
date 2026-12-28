@@ -208,9 +208,14 @@ que se abría o cerraba la devolvía a A: si una ventana emergente aparecía o s
 el siguiente comando iba a A. Ahora la tira busca la pestaña previsualizada y sigue en ella.
 Prueba: `BrowserNavigationTest`.
 
-**Pestañas de segundo plano (revisado, sin cambio).** Solo la pestaña abierta tiene ventana: al dejar de
-estarlo, `WebViewPageEngine.detach` la retira, y su progreso, visitas y permisos ya no llegan a la
-interfaz. Las demás no conservan WebView, salvo la que abrió una ventana emergente, que queda en pausa.
+**Diálogos de una página que no se ve.** Una ventana emergente aún en comprobación, o la página que la abrió,
+podía mostrar un `alert`, `confirm` o `prompt` encima de la pestaña abierta, incluso con los diálogos bloqueados:
+esa opción se consulta en la ventana de la página, que las ocultas no tienen. Ahora se cancelan.
+Prueba: `BackgroundPageBlockingTest`.
+
+**Resto del segundo plano (revisado, sin cambio).** Solo la pestaña abierta tiene ventana: al dejar de estarlo,
+`WebViewPageEngine.detach` la retira, y su progreso, visitas y permisos no llegan a la interfaz. Las demás no
+conservan WebView, salvo la que abrió una ventana emergente, que queda en pausa.
 
 **Descargas sin tamaño conocido.** El menú de enlaces y las webs que no indican el tamaño crean la
 descarga con 0 bytes, y 0 de 0 se leía como guardada: no se podía cancelar y, si el proceso moría,
