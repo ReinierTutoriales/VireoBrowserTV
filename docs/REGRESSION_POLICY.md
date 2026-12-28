@@ -203,6 +203,11 @@ de A hasta que B se abre. Prueba: `BrowserNavigationTest`.
 descarga con 0 bytes, y 0 de 0 se leía como guardada: no se podía cancelar y, si el proceso moría,
 no se marcaba como fallida. Ahora empieza con tamaño desconocido. Prueba: `DownloadStateTest`.
 
+**Descargas con la pantalla detrás de otra aplicación.** La lista solo atendía a los avisos estando
+delante, y cada aviso se da una vez: una descarga terminada mientras tanto seguía «en curso» y una
+página leída en ese momento se perdía. Ahora los atiende hasta que se cierra.
+Prueba: `DownloadsBehindAnotherAppTest`.
+
 ## 3. Evidencia exigida y control de regresiones
 
 | Tipo de cambio | Evidencia antes de integrar/entregar |

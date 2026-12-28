@@ -350,6 +350,7 @@ app/src/test/java/com/reiniertutoriales/vireobrowsertv/activity/downloads/Downlo
 app/src/test/java/com/reiniertutoriales/vireobrowsertv/activity/downloads/DownloadListTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireobrowsertv/activity/downloads/DownloadDeletionTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireobrowsertv/activity/downloads/DownloadStateTest.kt	PROPIO
+app/src/test/java/com/reiniertutoriales/vireobrowsertv/activity/downloads/DownloadsBehindAnotherAppTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireobrowsertv/activity/history/HistoryAdapterTest.kt	ELIMINADO
 app/src/test/java/com/reiniertutoriales/vireobrowsertv/activity/history/HistoryListTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireobrowsertv/activity/history/HistoryRequestTest.kt	PROPIO
