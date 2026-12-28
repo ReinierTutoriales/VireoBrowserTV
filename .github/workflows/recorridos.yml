@@ -26,6 +26,7 @@ jobs:
         app: [publicada]
         part:
           - reload_on_previewed_tab home_on_previewed_tab address_on_previewed_tab menu_closes_previewed_tab
+          - remote_key_on_previewed_tab background_tabs_are_silent hidden_window_shows_no_dialog
           - back_returns_only_from_the_capsule fullscreen_video download_of_unknown_size history
           - favorites settings_survive_a_restart private_mode
           - leaving_and_process_death renderer_death

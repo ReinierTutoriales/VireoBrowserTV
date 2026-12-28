@@ -13,6 +13,7 @@ import sys
 import threading
 import time
 import traceback
+import xml.etree.ElementTree as ET
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -37,6 +38,10 @@ setInterval(function(){g.fillStyle='hsl('+(n+=5)+',80%,50%)';g.fillRect(0,0,320,
 v.srcObject=c.captureStream(10);v.play();
 box.onclick=function(){if(!document.fullscreenElement)v.requestFullscreen()};
 document.addEventListener('fullscreenchange',function(){say(document.fullscreenElement?'full':'window')});</script>'''
+TICKS = "<script>setInterval(function(){say('tick')},500)</script>"
+# The window it opens is blank, so the browser keeps it hidden while it finds out whether it is an ad.
+HIDDEN_DIALOG = '''<script>document.body.onclick=function(){
+var w=window.open('');if(!w)return say('refused');say('opened');w.alert('Aviso oculto');say('answered')}</script>'''
 FILE_LINK = '<a id=f href="/file.bin" download style="position:fixed;inset:0;background:#363">Descargar</a>'
 
 
@@ -63,7 +68,7 @@ class Site(BaseHTTPRequestHandler):
         elif re.fullmatch(r'/[a-z]', address.path):
             name = address.path[1:].upper()
             cookies.append((name, self.headers.get('Cookie', '')))
-            body, script = {'V': (VIDEO, VIDEO_SCRIPT), 'D': (FILE_LINK, '')}.get(name, ('', ''))
+            body, script = {'V': (VIDEO, VIDEO_SCRIPT), 'D': (FILE_LINK, ''), 'T': ('', TICKS), 'W': ('<div style="height:90vh"></div>', HIDDEN_DIALOG)}.get(name, ('', ''))
             html = (PAGE % {'name': name, 'body': body, 'script': script}).encode()
             self.send_response(200)
             self.send_header('Content-Type', 'text/html')
@@ -114,12 +119,13 @@ class Remote(RemoteUi):
     """Looks at the screen and presses keys; it never touches the app in any other way."""
 
     def look(self):
-        root = self.snapshot('screen')
-        if any(node.get('text', '').startswith('The page engine (Android System WebView)') for node in root.iter('node')):
-            key('DPAD_CENTER')  # First-run notice of old emulator images; its only safe button has the focus.
-            time.sleep(1)
+        for _ in range(5):
             root = self.snapshot('screen')
-        return root
+            if not any(node.get('text', '').startswith('The page engine (Android System WebView)') for node in root.iter('node')):
+                return root
+            key('DPAD_CENTER')  # First-run notice of old emulator images; its only safe button has the focus.
+            time.sleep(1.5)
+        raise AssertionError('The notice about the page engine does not close')
 
     def find(self, root, name):
         """A control by its tag, or by a tag prefix ending in '*', or by a function."""
@@ -145,11 +151,12 @@ class Remote(RemoteUi):
             expect(target is not None, f'{name} is not on the screen')
             if target.get('focused') == 'true':
                 return root
-            focused = next((n for n in root.iter('node') if n.get('focused') == 'true' and n.get('package') == PACKAGE), None)
-            if focused is None:
+            # A Compose host is reported as focused together with the control inside it: the last is the control.
+            focused = [n for n in root.iter('node') if n.get('focused') == 'true' and n.get('package') == PACKAGE][-1:]
+            if not focused:
                 key('DPAD_DOWN')
                 continue
-            (x, y), (tx, ty) = middle(focused), middle(target)
+            (x, y), (tx, ty) = middle(focused[0]), middle(target)
             if abs(ty - y) > 25:
                 key('DPAD_DOWN' if ty > y else 'DPAD_UP')
             else:
@@ -254,6 +261,38 @@ def address_on_previewed_tab(ui):
     time.sleep(1)
     titles = ui.titles()
     expect('Pagina B' in ' '.join(titles) and 'Pagina A' not in ' '.join(titles), f'Address typed with A selected: {titles}')
+
+
+def remote_key_on_previewed_tab(ui):
+    open_link('A'), open_link('B')
+    ui.preview('Pagina A')
+    since = len(events)
+    key('REFRESH')
+    time.sleep(4)
+    expect(count('A', since=since) and not count('B', since=since), f'The Refresh key with A selected: {events[since:]}')
+
+
+def background_tabs_are_silent(ui):
+    open_link('T')
+    wait(lambda: count('T', 'tick'), 10, 'The page does not run')
+    open_link('B')
+    time.sleep(1)
+    since = len(events)
+    time.sleep(5)
+    expect(not count('T', 'tick', since), f"A tab in the background still ran: {count('T', 'tick', since)} times in 5 s")
+
+
+def hidden_window_shows_no_dialog(ui):
+    open_link('W')
+    since = len(events)
+    key('DPAD_LEFT')
+    key('DPAD_CENTER')
+    wait(lambda: count('W', 'opened', since) or count('W', 'refused', since), 10, f'OK opened no window: {events[since:]}')
+    if count('W', 'opened', since):
+        root = ui.look()
+        expect(not any('Aviso oculto' in node.get('text', '') for node in root.iter('node')),
+               'A window that is not shown put its dialog over the page')
+        wait(lambda: count('W', 'answered', since), 5, 'The dialog was never answered')
 
 
 def menu_closes_previewed_tab(ui):
@@ -481,6 +520,7 @@ def renderer_death(ui):
 
 
 JOURNEYS = [reload_on_previewed_tab, home_on_previewed_tab, address_on_previewed_tab, menu_closes_previewed_tab,
+            remote_key_on_previewed_tab, background_tabs_are_silent, hidden_window_shows_no_dialog,
             back_returns_only_from_the_capsule, fullscreen_video, download_of_unknown_size, history, favorites,
             settings_survive_a_restart, private_mode, leaving_and_process_death, renderer_death]
 
@@ -531,6 +571,10 @@ def main():
                 traceback.print_exc()
             for line in crashes():
                 print(line)
+            for tree in report.glob(f'{name}-screen.xml'):
+                nodes = ET.fromstring(tree.read_text()).iter('node')
+                print('On the screen:', [(n.get('resource-id', '').rsplit(':id/', 1)[-1], n.get('focused') == 'true')
+                                         for n in nodes if n.get('resource-id') and n.get('package') == PACKAGE])
         print(f'JOURNEY {name} ({time.monotonic() - started:.0f} s): {result}', flush=True)
         key('HOME')
     print(f'{len(chosen) - len(failed)} of {len(chosen)} journeys passed')
