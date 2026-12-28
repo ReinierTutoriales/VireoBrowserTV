@@ -65,33 +65,61 @@ async function prepare(flags) {
     shell(`${START} -d https://example.com/`); await sleep(75000); // The filter lists download and compile here.
 }
 async function load(cdp, site) {
-    const requests = new Map(); let bytes = 0;
+    const requests = new Map(), hops = []; let bytes = 0;
     const off = cdp.on(({ method, params }) => {
-        if (method === 'Network.requestWillBeSent') requests.set(params.requestId, {});
+        if (method === 'Network.requestWillBeSent' && /^https?:/.test(params.request.url)) {
+            // A redirect reuses the id: its hop was a request of its own.
+            if (params.redirectResponse && requests.has(params.requestId)) hops.push({ ip: !!params.redirectResponse.remoteIPAddress, cached: params.redirectResponse.fromDiskCache });
+            requests.set(params.requestId, {});
+        }
         const r = requests.get(params?.requestId);
         if (method === 'Network.requestServedFromCache' && r) r.cached = true;
         if (method === 'Network.responseReceived' && r) { r.ip = !!params.response.remoteIPAddress; r.cached ||= params.response.fromDiskCache; }
         if (method === 'Network.loadingFinished') bytes += params.encodedDataLength;
     });
-    await cdp.send('Page.navigate', { url: site }); await sleep(11000); off();
-    const t = (await cdp.send('Runtime.evaluate', { returnByValue: true, expression: "(() => { const n = performance.getEntriesByType('navigation')[0] || {}; return { fcp: Math.round(performance.getEntriesByName('first-contentful-paint')[0]?.startTime || 0), dcl: Math.round(n.domContentLoadedEventEnd || 0), load: Math.round(n.loadEventEnd || 0) }; })()" })).result?.value || {};
-    const all = [...requests.values()];
+    const nav = await cdp.send('Page.navigate', { url: site }); await sleep(11000); off();
+    if (nav.error || nav.errorText) return { failure: nav.error || nav.errorText };
+    const t = (await cdp.send('Runtime.evaluate', { returnByValue: true, expression: "(() => { const n = performance.getEntriesByType('navigation')[0] || {}; return { fcp: Math.round(performance.getEntriesByName('first-contentful-paint')[0]?.startTime || 0), dcl: Math.round(n.domContentLoadedEventEnd || 0), load: Math.round(n.loadEventEnd || 0), text: (document.body?.innerText || '').length, host: location.hostname }; })()" })).result?.value;
+    // Without a painted page with text the row is a failure, never a zero that improves a sum.
+    if (!t || !t.fcp || t.text < 200) return { failure: 'no page: ' + JSON.stringify(t || null) };
+    const all = [...requests.values(), ...hops];
     return { ...t, kb: Math.round(bytes / 1024), net: all.filter((r) => r.ip && !r.cached).length, cached: all.filter((r) => r.cached).length };
 }
 async function cache() {
-    const cdp = await connect(), rows = [[], []];
+    let cdp = await connect(); const rows = [[], []];
     await cdp.send('Network.clearBrowserCache');
     for (const pass of [0, 1]) {
-        for (const site of SITES) { const r = await load(cdp, site); rows[pass].push(r); print({ pass, site, ...r }); }
+        for (const site of SITES) {
+            let r;
+            try { r = await load(cdp, site); if (/timeout/.test(r.failure || '')) throw new Error(r.failure); }
+            catch (error) { r = { failure: String(error).slice(0, 100) }; try { cdp.close(); } catch { } cdp = await revive(); }
+            rows[pass].push(r); print({ pass, site, ...r });
+        }
         print({ pass, disk: shell(`du -sk /data/data/${PACKAGE}/cache/*/*/*Cache* /data/data/${PACKAGE}/cache/*/*Cache* 2>/dev/null`).trim().split('\n') });
     }
     cdp.close();
-    return rows.map((r) => ({ kb: r.reduce((s, x) => s + x.kb, 0), net: r.reduce((s, x) => s + x.net, 0), cached: r.reduce((s, x) => s + x.cached, 0), fcp: median(r.map((x) => x.fcp)), dcl: median(r.map((x) => x.dcl)), load: median(r.map((x) => x.load)) }));
+    return rows;
+}
+// The compared sites are those that loaded in every variant and pass; the rest are listed, not averaged.
+function compareCache(results) {
+    const valid = SITES.map((_, i) => i).filter((i) => results.every((r) => r.rows.every((pass) => pass[i] && !pass[i].failure)));
+    print({ coverage: `${valid.length}/${SITES.length}`, excluded: SITES.filter((_, i) => !valid.includes(i)) });
+    for (const { name, round, rows } of results) rows.forEach((all, pass) => {
+        const r = valid.map((i) => all[i]), sum = (key) => r.reduce((total, x) => total + x[key], 0);
+        print({ SUMMARY: 'cache', name, round, pass, kb: sum('kb'), net: sum('net'), cached: sum('cached'), fcp: median(r.map((x) => x.fcp)), dcl: median(r.map((x) => x.dcl)), load: median(r.map((x) => x.load)) });
+    });
+    return valid.length;
+}
+async function revive() {
+    if (!shell(`pidof ${PACKAGE}`).trim()) shell(`${START} -d https://example.com/`);
+    await sleep(6000);
+    return connect();
 }
 async function back() {
     const cdp = await connect(), out = [];
     for (const site of SITES.slice(0, 9)) {
-        await load(cdp, site);
+        const first = await load(cdp, site);
+        if (first.failure) { print({ site, ...first }); continue; }
         const before = await cdp.send('Runtime.evaluate', { returnByValue: true, expression: 'window.__mark = 1; scrollTo(0, 900); scrollY' });
         await sleep(500);
         await cdp.send('Page.navigate', { url: 'https://example.com/' }); await sleep(3000);
@@ -109,17 +137,21 @@ async function back() {
         out.push(row); print(row);
     }
     cdp.close();
-    return { commit: median(out.map((r) => r.commit)), fcp: median(out.map((r) => r.fcp)), load: median(out.map((r) => r.load)), kept: out.filter((r) => r.kept).length, page: median(out.map((r) => r.mem.page)), app: median(out.map((r) => r.mem.app)) };
+    return { pages: out.length, commit: median(out.map((r) => r.commit)), fcp: median(out.map((r) => r.fcp)), load: median(out.map((r) => r.load)), kept: out.filter((r) => r.kept).length, page: median(out.map((r) => r.mem.page)), app: median(out.map((r) => r.mem.app)) };
 }
 (async () => {
     // A home connection: 40 ms more than the runner's own, on the interface the emulator goes out by.
     const nic = execSync("ip route get 1.1.1.1 | grep -oP 'dev \\K\\S+'", { encoding: 'utf8' }).trim();
     print({ netem: nic, out: execSync(`sudo tc qdisc add dev ${nic} root netem delay 40ms limit 20000 2>&1; tc qdisc show dev ${nic}`, { encoding: 'utf8' }) });
     print({ webview: shell('dumpsys webviewupdate').split('\n').slice(0, 4).join(' '), storage: shell('df -h /data | tail -1').trim() });
-    const names = Object.keys(VARIANTS);
+    const names = Object.keys(VARIANTS), results = []; let complete = true;
     for (let round = 0; round < 2; round++) for (const name of round % 2 ? names.slice().reverse() : names) {
-        try { await prepare(VARIANTS[name]); print({ SUMMARY: MODE, name, round, result: await (MODE === 'cache' ? cache() : back()) }); }
-        catch (error) { print({ name, round, failure: String(error.stack || error).slice(0, 400), log: shell('logcat -d -t 40 *:E').slice(-1500) }); }
+        try {
+            await prepare(VARIANTS[name]);
+            if (MODE === 'cache') results.push({ name, round, rows: await cache() });
+            else print({ SUMMARY: MODE, name, round, result: await back() });
+        } catch (error) { complete = false; print({ name, round, failure: String(error.stack || error).slice(0, 400), log: shell('logcat -d -t 40 *:E').slice(-1500) }); }
     }
-    process.exit(0);
+    if (MODE === 'cache') complete = complete && compareCache(results) >= SITES.length * 0.7;
+    process.exit(complete ? 0 : 1);
 })();
