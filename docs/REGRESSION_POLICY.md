@@ -551,8 +551,10 @@ Puntos de la auditoría que no se confirmaron o no compensan:
 ## Lo que aún salía y los detectores de bloqueadores (2026-12-28)
 
 Punto de partida: la 3.1.14 (`7bfa0e03`) en el emulador (API 36, x86_64), anotando cada petición que
-llega a la red en 48 webs (cuatro solo mostraron su comprobación de acceso). Las que quedan sin bloquear son
-sobre todo contenido, permisos de cookies y muros de pago.
+llega a la red. De las 59 webs previstas en la ejecución 52379716557 solo 30 se leyeron completas (tres más
+dejaron peticiones pero no texto, y 26 fallaron porque el emulador se cerró); se suman 15 ya medidas el
+2026-12-27. Son 48 webs con peticiones, y cuatro solo mostraron su comprobación de acceso. Las que quedan sin
+bloquear son sobre todo contenido, permisos de cookies y muros de pago.
 
 | Cambio | Motivo | Comprobación |
 |---|---|---|
