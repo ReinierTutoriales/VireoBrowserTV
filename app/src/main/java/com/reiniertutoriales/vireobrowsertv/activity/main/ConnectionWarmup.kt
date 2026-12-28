@@ -23,10 +23,10 @@ internal class ConnectionWarmup(
         pending?.cancel()
         pending = null
         val origin = url?.let(::originOf) ?: return
-        if (!allowed()) return
         pending = scope().launch {
             delay(DWELL_MS)
-            connect(origin)
+            // Checked now, not when focus arrived: private mode can start during the wait.
+            if (allowed()) connect(origin)
         }
     }
 

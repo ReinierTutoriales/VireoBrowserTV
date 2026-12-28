@@ -49,6 +49,14 @@ class ConnectionWarmupTest {
         assertEquals(emptyList<String>(), connected)
     }
 
+    @Test fun privateModeStartedDuringTheWaitStopsTheConnection() {
+        warmup.onFocus("https://one.test/")
+        pass(100)
+        allowed = false
+        pass(1_000)
+        assertEquals(emptyList<String>(), connected)
+    }
+
     @Test fun onlyPublicWebOriginsAreUsed() {
         assertEquals("http://one.test:8080/", ConnectionWarmup.originOf("http://user:pass@one.test:8080/a"))
         assertEquals("https://duckduckgo.com/", ConnectionWarmup.originOf("https://duckduckgo.com/?q=[query]"))

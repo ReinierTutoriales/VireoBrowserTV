@@ -649,3 +649,6 @@ app/src/main/res/drawable/brand_icon_monochrome.xml	REGENERADO
 app/src/main/res/drawable/brand_lockup.xml	REGENERADO
 assets/brand/lettering.json	ELIMINADO
 assets/brand/vireobrowser-logo.svg	REGENERADO
+app/src/main/java/com/reiniertutoriales/vireobrowsertv/activity/main/ConnectionWarmup.kt	PROPIO
+app/src/main/java/com/reiniertutoriales/vireobrowsertv/webengine/webview/WebViewNetwork.kt	PROPIO
+app/src/test/java/com/reiniertutoriales/vireobrowsertv/activity/main/ConnectionWarmupTest.kt	PROPIO
