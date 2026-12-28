@@ -550,6 +550,10 @@ Puntos de la auditoría que no se confirmaron o no compensan:
 
 ## Segunda auditoría de código (2026-12-23)
 
+- Una sublista con título y sin reglas todavía se acepta. uBlock Origin incluyó el 2026-12-28 `filters-2027.txt`
+  vacía; se rechazaba y su lista principal entera dejaba de actualizarse, con las reglas anteriores en uso. Visto en
+  el emulador con la 3.1.14 y ese mismo día. Una lista principal sin reglas se sigue rechazando. Pruebas:
+  `AdblockFilterListValidatorTest`, `AdblockListDownloaderTest`.
 - Una página que asigna `document.adoptedStyleSheets` conserva la hoja que oculta anuncios
   (`page_filters.js`). Prueba: `scripts/test-page-filters.cjs`.
 - Los scripts del navegador no dejan nombres enumerables en `window`, y las funciones que
