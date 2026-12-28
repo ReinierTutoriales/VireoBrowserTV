@@ -1,0 +1,58 @@
+name: Medición de velocidad de red
+
+# Loads real pages with the published app on a disposable emulator, with home-like latency, and prints
+# the results in the log. Timings only compare the variants of one run; they are not a TV measurement.
+on:
+  push:
+    branches: ['auditoria/velocidad-red']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: velocidad-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  medir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [cache, atras]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Get the app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v3.1.14 -p '*x86_64.apk' -O app.apk
+          npm install --no-save ws
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Use current Android 37 AVD tools
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'cmdline-tools;24.0'
+          rm -rf "$ANDROID_HOME/cmdline-tools/latest"
+          ln -s 24.0 "$ANDROID_HOME/cmdline-tools/latest"
+      - name: Measure
+        env:
+          MODE: ${{ matrix.mode }}
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: '37.0'
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          disk-size: 4G
+          emulator-options: -no-window -gpu software -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: adb root && sleep 5 && adb wait-for-device && node scripts/measure-network-speed.cjs app.apk
