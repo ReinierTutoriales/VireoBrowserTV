@@ -2211,7 +2211,19 @@
         var genericWork = [], genericCursor = 0;
         var genericClock = typeof performance === 'object' && typeof performance.now === 'function' ?
             function () { return performance.now(); } : function () { return Date.now(); };
+        // "Ad blocker detected" checks add an empty block with an ad's name straight to the body and
+        // look whether it was hidden. An empty block shows nothing, so it can stay: it is read once
+        // something is put in it.
+        var emptyBlocks = new WeakSet();
+        var isEmptyBlock = function (el) {
+            return el.parentNode === document.body && el.nodeName === 'DIV' && !el.firstElementChild &&
+                !/\S/.test(el.textContent);
+        };
+        // The same check, out of sight: these places are never where a real ad is shown.
+        var unlessBait = [' -999', ' -1000', ' -2000', ' -3000', ' -5000', ':-999', ':-1000', ':-2000', ':-3000', ':-5000',
+            ' height: 1px', ' height:1px', ';height:1px'].map(function (text) { return ':not([style*="' + text + '"])'; }).join('');
         var collect = function (el) {
+            if (isEmptyBlock(el)) { emptyBlocks.add(el); return; }
             var id = attributeOf.call(el, 'id');
             if (id && !seenIds.has(id) && seenIds.size < budget && !/\s/.test(id)) {
                 seenIds.add(id); newIds.push(id);
@@ -2235,7 +2247,7 @@
                 } catch (_) { genericSheet = null; }
             }
             for (var i = 0; i < selectors.length; i++) {
-                var rule = selectors[i] + '{display:none!important}';
+                var rule = selectors[i] + (/::/.test(selectors[i]) ? '' : unlessBait) + '{display:none!important}';
                 try {
                     if (genericSheet) { insertRule.call(genericSheet, rule, genericRules); genericRules++; continue; }
                 } catch (_) { continue; }
@@ -2331,6 +2343,10 @@
                         }
                         collect(target);
                         continue;
+                    }
+                    if (emptyBlocks.has(mutation.target)) {
+                        emptyBlocks.delete(mutation.target);
+                        collect(mutation.target);
                     }
                     var added = mutation.addedNodes;
                     for (var a = 0; a < added.length; a++) enqueue(added[a]);
