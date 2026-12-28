@@ -271,8 +271,43 @@ async function compare() {
         print({ step: 'memory', name, round, memory: memory() });
     }
 }
+// What still leaves the app on many sites: every request that reached the network, the CNAME of each
+// host, and whether the page talks about ad blockers.
+async function leaks() {
+    const start = `am start -W -n ${PACKAGE}/.activity.main.MainActivity`;
+    const sites = fs.readFileSync(sitesFile, 'utf8').split('\n').map((l) => l.trim()).filter(Boolean);
+    const hosts = new Set();
+    shell(`pm uninstall ${PACKAGE}`); adb('install', '-g', 'app.apk'); shell(start); await sleep(30000); shell(`am force-stop ${PACKAGE}`);
+    const file = `/data/data/${PACKAGE}/shared_prefs/` + shell(`cd /data/data/${PACKAGE}/shared_prefs && grep -l minimal_home_search_migrated *.xml`).trim().split('\n')[0];
+    fs.writeFileSync('prefs.xml', shell(`cat ${file}`).replace('</map>', '<boolean name="web_engine_debug" value="true" /><boolean name="adblock_enabled" value="true" /></map>'));
+    adb('push', 'prefs.xml', '/data/local/tmp/prefs.xml'); shell(`cat /data/local/tmp/prefs.xml > ${file}`);
+    shell(start); await sleep(75000); // The lists download and compile here.
+    for (const site of sites) {
+        try {
+            const cdp = await connect(); const seen = new Map();
+            cdp.on(({ method, params }) => {
+                if (method === 'Network.requestWillBeSent') seen.set(params.requestId, [params.type, params.request.method, params.request.url.slice(0, 260), 'none', 0]);
+                const q = seen.get(params.requestId); if (!q) return;
+                if (method === 'Network.responseReceived') q[3] = params.response.remoteIPAddress ? 'net' : params.response.status;
+                if (method === 'Network.loadingFinished') q[4] = Math.round(params.encodedDataLength / 1024);
+            });
+            for (const domain of ['Network', 'Page']) await cdp.send(domain + '.enable');
+            await cdp.send('Page.navigate', { url: site }); await sleep(11000);
+            await cdp.send('Runtime.evaluate', { expression: 'scrollTo(0, innerHeight * 2)' }); await sleep(4000);
+            const r = await cdp.send('Runtime.evaluate', { returnByValue: true, expression: "(() => { const t = document.body.innerText; const m = /.{0,120}(ad.?block|bloqueador|adblocker|ad blocker|werbeblocker|bloqueur).{0,160}/i.exec(t); return { url: location.href, text: t.length, title: document.title.slice(0, 60), notice: m && m[0], locked: getComputedStyle(document.body).overflow + '/' + getComputedStyle(document.documentElement).overflow }; })()" });
+            const sent = [...seen.values()]; for (const q of sent) { try { hosts.add(new URL(q[2]).hostname); } catch { } }
+            for (let i = 0; i < sent.length; i += 40) print({ step: 'log', name: 'nueva', round: 0, site, sent: sent.slice(i, i + 40) });
+            print({ step: 'leak', site, requests: sent.length, ...(r.result?.value || {}) });
+            shot(site.replace(/https:..(www.)?/, '').split('/')[0]); cdp.close();
+        } catch (error) { print({ step: 'leak', site, failure: String(error).slice(0, 150) }); }
+    }
+    const names = {};
+    for (const host of hosts) { try { names[host] = await require('dns').promises.resolveCname(host); } catch { } }
+    const list = Object.entries(names); for (let i = 0; i < list.length; i += 60) print({ step: 'cname', names: list.slice(i, i + 60) });
+}
 (async () => {
     if (process.env.MODE === 'compare') { await compare(); process.exit(0); }
+    if (process.env.MODE === 'leaks') { await leaks(); process.exit(0); }
     const start = `am start -W -n ${PACKAGE}/.activity.main.MainActivity`;
     print({ step: 'first start', out: shell(start).replace(/\s+/g, ' ') });
     await sleep(15000);
