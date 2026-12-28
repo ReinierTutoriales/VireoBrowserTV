@@ -204,7 +204,8 @@ class BrowserNavigationTest {
     /** Runs a remote shortcut the way a key press does. */
     private fun shortcut(f: Fixture, shortcut: com.reiniertutoriales.vireobrowsertv.singleton.shortcuts.RemoteShortcut) {
         val shortcuts = com.reiniertutoriales.vireobrowsertv.singleton.shortcuts.Shortcuts(
-            f.activity.getSharedPreferences("shortcut-target-test", android.content.Context.MODE_PRIVATE))
+            f.activity.getSharedPreferences("shortcut-target-test", android.content.Context.MODE_PRIVATE)
+                .apply { edit().clear().commit() }) // One key, one shortcut.
         shortcuts.set(shortcut, com.reiniertutoriales.vireobrowsertv.singleton.shortcuts.KeyBinding(KeyEvent.KEYCODE_F1))
         for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
             shortcuts.handle(KeyEvent(action, KeyEvent.KEYCODE_F1), f.activity, f.tabs.currentTab.value)
