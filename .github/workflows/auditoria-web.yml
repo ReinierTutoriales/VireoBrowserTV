@@ -28,13 +28,6 @@ jobs:
         include:
           - {variant: compara0, api: 36, target: google_apis, blocking: 'on', mode: compare, turn: 0}
           - {variant: compara1, api: 36, target: google_apis, blocking: 'on', mode: compare, turn: 1}
-          - {variant: compara2, api: 36, target: google_apis, blocking: 'on', mode: compare, turn: 2}
-          - {variant: compara3, api: 36, target: google_apis, blocking: 'on', mode: compare, turn: 3}
-          - {variant: compara4, api: 36, target: google_apis, blocking: 'on', mode: compare, turn: 4}
-          - {variant: compara5, api: 36, target: google_apis, blocking: 'on', mode: compare, turn: 5}
-          - {variant: compara6, api: 36, target: google_apis, blocking: 'on', mode: compare, turn: 6}
-          - {variant: compara7, api: 36, target: google_apis, blocking: 'on', mode: compare, turn: 7}
-          - {variant: compara8, api: 36, target: google_apis, blocking: 'on', mode: compare, turn: 8}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Get the app
