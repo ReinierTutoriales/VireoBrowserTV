@@ -281,6 +281,20 @@ class BrowserNavigationTest {
         }
     }
 
+    @Test fun aPageCannotAskForAnotherAppWithoutAPress() = Fixture().use { f ->
+        val window = TabWindow(f.activity, f.tab)
+        org.robolectric.shadows.ShadowDialog.reset()
+        for (address in listOf("market://details?id=ad.app", "intent://ad#Intent;scheme=ad;end")) {
+            assertTrue("The page does not load it either", window.interceptNavigation(address, userGesture = false))
+        }
+        assertNull(org.robolectric.shadows.ShadowDialog.getLatestDialog())
+        assertEquals(2, f.tab.blockedPopups)
+        assertFalse("Web addresses load with or without a press",
+            window.interceptNavigation("https://example.test/next", userGesture = false))
+        assertTrue(window.interceptNavigation("market://details?id=wanted.app", userGesture = true))
+        assertNotNull("A pressed link still asks", org.robolectric.shadows.ShadowDialog.getLatestDialog())
+    }
+
     @Test fun changedAddressRefreshesTheTabIconWithoutTitleOrChromiumIconCallbacks() = Fixture().use { f ->
         val callback = TabWindow(f.activity, f.tab)
         // Tab strip is now a Compose host; the old RecyclerView adapter observer no longer applies.

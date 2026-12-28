@@ -115,8 +115,16 @@ internal class TabWindow(private val browser: MainActivity, private val tab: Bro
         return shown
     }
 
-    override fun interceptNavigation(url: String): Boolean {
-        return when (browser.external.classify(url)) {
+    override fun interceptNavigation(url: String, userGesture: Boolean): Boolean {
+        val navigation = browser.external.classify(url)
+        if (navigation == ExternalApps.Navigation.LOAD) return false
+        // An ad frame or a timer could otherwise repeat the question as fast as it is answered.
+        if (navigation != ExternalApps.Navigation.BLOCK && !userGesture) {
+            Log.i(TAG, "Another app requested without a press")
+            onDialogBlocked(newTab = false)
+            return true
+        }
+        return when (navigation) {
             ExternalApps.Navigation.LOAD -> false
             ExternalApps.Navigation.BLOCK -> true
             ExternalApps.Navigation.ASK_INTENT -> true.also { browser.runOnUiThread { browser.external.askToOpenIntentUrl(url) } }
