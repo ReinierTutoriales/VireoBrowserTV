@@ -71,6 +71,17 @@ class AdblockFilterListValidatorTest {
         assertTrue(AdblockFilterListValidator.isValid("! custom rules\n||ads.example.test^", false))
     }
 
+    @Test
+    fun aTitledListWithoutRulesIsAPlaceholderAndNothingElseIs() {
+        val next = "! Title: uBlock filters (2027)\n! Expires: 5 days\n\n! New filters from January 2027 to ->\n"
+        assertTrue(AdblockFilterListValidator.isPlaceholder(next))
+        assertFalse("It never stands for a main list", AdblockFilterListValidator.isValid(next, false))
+        assertFalse(AdblockFilterListValidator.isPlaceholder("$next||ads.test^"))
+        assertFalse(AdblockFilterListValidator.isPlaceholder("$next<html>error</html>"))
+        assertFalse(AdblockFilterListValidator.isPlaceholder("! server error"))
+        assertFalse(AdblockFilterListValidator.isPlaceholder(""))
+    }
+
     private fun defaultListWithRules(ruleCount: Int): String {
         return listOf("[Adblock Plus 2.0]")
             .plus((0 until ruleCount).map { "||example$it.com^" })
