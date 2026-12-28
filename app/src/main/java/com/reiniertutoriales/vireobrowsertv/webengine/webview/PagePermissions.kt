@@ -21,6 +21,8 @@ import java.util.UUID
  * answer comes back in [onAndroidPermissionsResult]. Only the newest request can be granted: a
  * new one denies and forgets the previous one, so a late answer never reaches the wrong page.
  * Location is answered for this request only and never remembered by WebView.
+ * A denial lasts until the user loads or reloads a page of this tab ([forgetDenials]): a page that
+ * asks again after each answer would otherwise keep the user inside the prompt.
  */
 internal class PagePermissions(
     private val activity: () -> Activity?,
@@ -35,6 +37,15 @@ internal class PagePermissions(
     /** The approved request that waits for Android's answer. */
     private var waitingForAndroid: PermissionRequest? = null
     private var locationOrigin: String? = null
+    /** Origin and resource of each request denied by the user or by Android. */
+    private val denied = HashSet<Pair<String, String>>()
+
+    /** The user chose to load or reload a page, so it may ask again. */
+    fun forgetDenials() = denied.clear()
+
+    private fun rememberDenial(refused: PermissionRequest) {
+        refused.resources.filter { it in ANDROID_PERMISSION }.forEach { denied += originLabel(refused.origin) to it }
+    }
     private var locationCallback: GeolocationPermissions.Callback? = null
 
     fun onRequest(newRequest: PermissionRequest) {
@@ -48,6 +59,7 @@ internal class PagePermissions(
             newRequest.deny()
             return
         }
+        if (newRequest.resources.any { (originLabel(newRequest.origin) to it) in denied }) return newRequest.deny()
         val activity = activity() ?: return newRequest.deny()
         request = newRequest
         dialog = TvDialog.Builder(activity)
@@ -55,7 +67,10 @@ internal class PagePermissions(
                 .map(activity::getString)))
             .setCancelable(false)
             .setNegativeButton(R.string.action_deny) { _, _ ->
-                request?.deny()
+                request?.let {
+                    rememberDenial(it)
+                    it.deny()
+                }
                 request = null
                 dialog = null
             }
@@ -100,6 +115,7 @@ internal class PagePermissions(
     fun onLocationPrompt(origin: String, callback: GeolocationPermissions.Callback) {
         invalidatePending()
         // The page waits for an answer, so one is always given.
+        if ((originLabel(origin.toUri()) to LOCATION) in denied) return callback.invoke(origin, false, false)
         val activity = activity() ?: return callback.invoke(origin, false, false)
         locationOrigin = origin
         locationCallback = callback
@@ -107,6 +123,7 @@ internal class PagePermissions(
             .setMessage(prompt(activity, origin.toUri(), listOf(activity.getString(R.string.permission_location))))
             .setCancelable(false)
             .setNegativeButton(R.string.action_deny) { _, _ ->
+                denied += originLabel(origin.toUri()) to LOCATION
                 answerLocation(false)
                 dialog = null
             }
@@ -133,7 +150,13 @@ internal class PagePermissions(
     /** Android's answer to [requestAndroid]: grants what the user and the system allowed. */
     fun onAndroidPermissionsResult(permissions: Array<String>, results: IntArray, location: Boolean, ownerGeneration: Long) {
         if (ownerGeneration != generation) return
-        if (location) return answerLocation(results.firstOrNull() == PackageManager.PERMISSION_GRANTED)
+        if (location) {
+            // Empty results are an interrupted system dialog, not an answer.
+            if (results.firstOrNull() == PackageManager.PERMISSION_DENIED) {
+                locationOrigin?.let { denied += originLabel(it.toUri()) to LOCATION }
+            }
+            return answerLocation(results.firstOrNull() == PackageManager.PERMISSION_GRANTED)
+        }
         val pending = waitingForAndroid ?: return
         waitingForAndroid = null
         if (pending !== request) return // Replaced or cancelled while the system dialog was open.
@@ -143,7 +166,10 @@ internal class PagePermissions(
             .plus(grantableWithoutAndroid.orEmpty())
             .filter { it in pending.resources }
         grantableWithoutAndroid = null
-        if (granted.isEmpty()) pending.deny() else pending.grant(granted.toTypedArray())
+        if (granted.isEmpty()) {
+            if (results.isNotEmpty()) rememberDenial(pending)
+            pending.deny()
+        } else pending.grant(granted.toTypedArray())
         request = null
     }
 
@@ -183,6 +209,7 @@ internal class PagePermissions(
             return "${origin.scheme}://$host$port"
         }
 
+        private const val LOCATION = "location"
         private val LABELS = mapOf(
             PermissionRequest.RESOURCE_VIDEO_CAPTURE to R.string.permission_camera,
             PermissionRequest.RESOURCE_AUDIO_CAPTURE to R.string.permission_microphone,

@@ -195,6 +195,7 @@
     </string-array>
     <string name="download_queue_full">La cola de descargas está llena. Espera a que termine una descarga e inténtalo de nuevo.</string>
     <string name="download_not_allowed">Android no permitió iniciar la descarga ahora. Vuelve a intentarlo con el navegador en pantalla.</string>
+    <string name="download_unencrypted">Esta página es segura, pero el archivo llegaría por una conexión sin cifrar. Alguien en la red podría cambiarlo por otro.</string>
     <string name="download_time_limit">Android detuvo las descargas: se alcanzó el límite de tiempo en segundo plano.</string>
     <string name="tab_action_new">Nueva pestaña al lado</string>
     <string name="tab_action_close">Cerrar esta pestaña</string>

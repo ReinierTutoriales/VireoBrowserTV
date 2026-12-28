@@ -92,6 +92,15 @@ class DownloadTransferTest {
         assertTrue("gate=open" in android.webkit.CookieManager.getInstance().getCookie(info.url).orEmpty())
     }
 
+    @Test fun onlyAnHttpFileOfferedByAnHttpsPageLosesEncryption() {
+        assertTrue(FileTransfer.losesEncryption("https://site.example/", "http://files.example/app.apk"))
+        assertTrue(FileTransfer.losesEncryption("HTTPS://site.example/", "HTTP://files.example/app.apk"))
+        assertFalse(FileTransfer.losesEncryption("https://site.example/", "https://files.example/app.apk"))
+        assertFalse(FileTransfer.losesEncryption("http://nas.local/", "http://nas.local/film.mkv"))
+        assertFalse(FileTransfer.losesEncryption("https://site.example/", "data:text/plain,a"))
+        assertFalse(FileTransfer.losesEncryption(null, "http://files.example/app.apk"))
+    }
+
     @Test fun redirectsMayUpgradeToHttpsButNeverDowngradeToHttp() {
         val secure = java.net.URL("https://files.example/start")
         assertEquals("https://files.example/a.bin", FileTransfer.redirectTarget(secure, "/a.bin").toString())

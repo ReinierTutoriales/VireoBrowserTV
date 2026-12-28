@@ -43,7 +43,7 @@ internal class BrowserWebViewClient(private val view: BrowserWebView) : WebViewC
             // Links, scripts and redirects only: loadUrl() from the address bar never comes here.
             if (engine.isTabUnderAd(request.url)) return true
         }
-        val handled = window?.interceptNavigation(request.url.toString()) == true
+        val handled = window?.interceptNavigation(request.url.toString(), request.hasGesture()) == true
         if (!handled && request.isForMainFrame) topLevel.requested(request.url)
         return handled
     }

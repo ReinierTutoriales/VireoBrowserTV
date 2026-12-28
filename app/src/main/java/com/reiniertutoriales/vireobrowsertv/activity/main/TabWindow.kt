@@ -24,6 +24,7 @@ import com.reiniertutoriales.vireobrowsertv.model.Download
 import com.reiniertutoriales.vireobrowsertv.model.SiteSettings
 import com.reiniertutoriales.vireobrowsertv.model.PopupGuard
 import com.reiniertutoriales.vireobrowsertv.model.BrowserTab
+import com.reiniertutoriales.vireobrowsertv.service.downloads.FileTransfer
 import com.reiniertutoriales.vireobrowsertv.utils.FileNames
 import com.reiniertutoriales.vireobrowsertv.utils.toast
 import com.reiniertutoriales.vireobrowsertv.webengine.PageEngine
@@ -72,8 +73,27 @@ internal class TabWindow(private val browser: MainActivity, private val tab: Bro
         startDownload(url, FileNames.guessFileName(url, null, type), type, tab.engine.userAgent, 0L)
     }
 
-    private fun startDownload(url: String, name: String, mimeType: String?, userAgent: String?, length: Long) =
-        download(Download(url, name, null, Download.AfterDownload.NOP, mimeType, tab.url, userAgent, null, length))
+    private fun startDownload(url: String, name: String, mimeType: String?, userAgent: String?, length: Long) {
+        val request = Download(url, name, null, Download.AfterDownload.NOP, mimeType, tab.url, userAgent, null, length)
+        // A window opened only for the download has no address of its own.
+        val page = tab.url.takeUnless { it.isBlank() || it == "about:blank" } ?: tab.opener?.url
+        if (FileTransfer.losesEncryption(page, url)) confirmUnencrypted(request) else download(request)
+    }
+
+    private var unencryptedPrompt: TvDialog? = null
+
+    /** One question at a time; the safe answer has the focus. */
+    private fun confirmUnencrypted(request: Download) {
+        if (unencryptedPrompt != null) return
+        unencryptedPrompt = TvDialog.Builder(browser)
+            .setTitle(R.string.warning_title)
+            .setMessage(browser.getString(R.string.download_unencrypted) + "\n\n" + request.filename +
+                "\n" + request.url.toUri().host.orEmpty())
+            .setPositiveButton(R.string.link_download) { _, _ -> download(request) }
+            .setNegativeButton(R.string.action_cancel, null)
+            .setOnDismissListener { unencryptedPrompt = null }
+            .show()
+    }
 
     // Page state
 
@@ -115,8 +135,16 @@ internal class TabWindow(private val browser: MainActivity, private val tab: Bro
         return shown
     }
 
-    override fun interceptNavigation(url: String): Boolean {
-        return when (browser.external.classify(url)) {
+    override fun interceptNavigation(url: String, userGesture: Boolean): Boolean {
+        val navigation = browser.external.classify(url)
+        if (navigation == ExternalApps.Navigation.LOAD) return false
+        // An ad frame or a timer could otherwise repeat the question as fast as it is answered.
+        if (navigation != ExternalApps.Navigation.BLOCK && !userGesture) {
+            Log.i(TAG, "Another app requested without a press")
+            onDialogBlocked(newTab = false)
+            return true
+        }
+        return when (navigation) {
             ExternalApps.Navigation.LOAD -> false
             ExternalApps.Navigation.BLOCK -> true
             ExternalApps.Navigation.ASK_INTENT -> true.also { browser.runOnUiThread { browser.external.askToOpenIntentUrl(url) } }

@@ -20,11 +20,14 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.viewinterop.AndroidView
 import com.reiniertutoriales.vireobrowsertv.VireoBrowserTVApp
 import com.reiniertutoriales.vireobrowsertv.activity.main.compose.BrowserCommandActions
+import com.reiniertutoriales.vireobrowsertv.activity.main.compose.WebAddressParts
 import com.reiniertutoriales.vireobrowsertv.activity.main.view.ComposeControlsHost
 import com.reiniertutoriales.vireobrowsertv.model.BrowserTab
 import com.reiniertutoriales.vireobrowsertv.R
 import com.reiniertutoriales.vireobrowsertv.webengine.PageEngine
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -198,6 +201,17 @@ class CommandBarFocusTest {
             compose.runOnIdle { host.showAddress(tab) }
             compose.onNodeWithTag("home_search").assertTextContains(expectedTitle)
         }
+    }
+
+    @Test fun theAddressShowsItsRealSiteApartFromThePath() {
+        val tab = BrowserTab(url = "https://www.bank.test@evil.test:8443/login?next=/a@b")
+        val host = openCapsuleWithHistory(listOf(tab))
+        compose.runOnIdle { host.showAddress(tab) }
+        compose.onNodeWithTag("home_search").assertTextContains("https://evil.test:8443")
+        compose.onNodeWithTag("home_search").assertTextContains("/login?next=/a@b")
+        assertEquals(WebAddressParts("http://site.test", "?q=user@mail"), WebAddressParts.of("http://site.test?q=user@mail"))
+        assertEquals(WebAddressParts("https://site.test", ""), WebAddressParts.of("https://site.test"))
+        assertNull(WebAddressParts.of("data:text/html,https://bank.test/"))
     }
 
     @Test fun anAddressShowingTheCertificateWarningIsMarked() {

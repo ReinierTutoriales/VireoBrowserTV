@@ -196,6 +196,7 @@
     </string-array>
     <string name="download_queue_full">Kolejka pobierania jest pełna. Poczekaj na zakończenie pobierania i spróbuj ponownie.</string>
     <string name="download_not_allowed">Android nie zezwolił teraz na rozpoczęcie pobierania. Spróbuj ponownie, gdy przeglądarka jest widoczna na ekranie.</string>
+    <string name="download_unencrypted">Ta strona jest bezpieczna, ale plik zostałby pobrany przez nieszyfrowane połączenie. Ktoś w sieci mógłby go podmienić.</string>
     <string name="download_time_limit">Android zatrzymał pobieranie: osiągnięto limit czasu działania w tle.</string>
     <string name="tab_action_new">Nowa karta obok</string>
     <string name="tab_action_close">Zamknij tę kartę</string>

@@ -194,6 +194,7 @@
     </string-array>
     <string name="download_queue_full">תור ההורדות מלא. יש להמתין לסיום הורדה ולנסות שוב.</string>
     <string name="download_not_allowed">Android לא איפשרה להתחיל את ההורדה כעת. יש לנסות שוב כשהדפדפן מוצג על המסך.</string>
+    <string name="download_unencrypted">הדף הזה מאובטח, אבל הקובץ יגיע בחיבור לא מוצפן. מישהו ברשת עלול להחליף אותו.</string>
     <string name="download_time_limit">Android עצרה את ההורדות: הושגה מגבלת הזמן ברקע.</string>
     <string name="tab_action_new">כרטיסייה חדשה לצדה</string>
     <string name="tab_action_close">סגירת הכרטיסייה הזו</string>

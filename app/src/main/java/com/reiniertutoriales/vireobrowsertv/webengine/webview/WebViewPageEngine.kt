@@ -91,10 +91,15 @@ class WebViewPageEngine(val tab: BrowserTab) : PageEngine {
         tab.historyRestorePending = false
     }
 
-    override fun load(url: String) { invalidateHistoryRestore(); webView?.loadUrl(url) }
+    override fun load(url: String) {
+        invalidateHistoryRestore()
+        webView?.permissions?.forgetDenials()
+        webView?.loadUrl(url)
+    }
     override fun reload() {
         val view = webView ?: return
         invalidateHistoryRestore()
+        view.permissions.forgetDenials()
         // Reload can be requested while the disk history is still being read.
         if (view.url == null) view.loadUrl(tab.url) else view.reload()
     }
