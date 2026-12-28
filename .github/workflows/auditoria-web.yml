@@ -16,7 +16,7 @@ concurrency:
 
 env:
   CANDIDATE_RUN: '52174950362'
-  PREVIOUS_RUN: '51995583541'
+  PREVIOUS_RUN: '52174950362'
 
 jobs:
   web:
@@ -26,10 +26,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {variant: fugas0, api: 36, target: google_apis, blocking: 'on', mode: leaks, turn: 0}
-          - {variant: fugas1, api: 36, target: google_apis, blocking: 'on', mode: leaks, turn: 1}
-          - {variant: fugas2, api: 36, target: google_apis, blocking: 'on', mode: leaks, turn: 2}
-          - {variant: fugas3, api: 36, target: google_apis, blocking: 'on', mode: leaks, turn: 3}
+          - {variant: compara0, api: 36, target: google_apis, blocking: 'on', mode: compare, turn: 0}
+          - {variant: compara1, api: 36, target: google_apis, blocking: 'on', mode: compare, turn: 1}
+          - {variant: compara2, api: 36, target: google_apis, blocking: 'on', mode: compare, turn: 2}
+          - {variant: compara3, api: 36, target: google_apis, blocking: 'on', mode: compare, turn: 3}
+          - {variant: compara4, api: 36, target: google_apis, blocking: 'on', mode: compare, turn: 4}
+          - {variant: compara5, api: 36, target: google_apis, blocking: 'on', mode: compare, turn: 5}
+          - {variant: compara6, api: 36, target: google_apis, blocking: 'on', mode: compare, turn: 6}
+          - {variant: compara7, api: 36, target: google_apis, blocking: 'on', mode: compare, turn: 7}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Get the app
