@@ -619,10 +619,11 @@ sobre todo contenido, permisos de cookies y muros de pago.
 | Cambio | Motivo | Comprobación |
 |---|---|---|
 | Lista AdGuard Tracking Protection, opcional y fuera del APK | Conoce los rastreadores que una web sirve con su propio nombre. De las peticiones que salían habría parado 48 en 19 webs: Washington Post, Marca, El Mundo, Twitch, Pluto TV, Tubi, Fox News, NYT y otras. No deja pasar ninguna que hoy se bloquea. EasyPrivacy sigue: 28.917 de sus reglas no están en ella | `AdblockUpdateTest` y las listas reales sobre las peticiones anotadas |
+| Dos excepciones propias a esa lista (`vtm.js` de Vocento y `Bootstrap.js` de ESPN) | En el emulador, sin `vtm.js` ABC no llegaba a pedir los scripts de su menú, vídeo y cuenta, y ESPN no pedía los de su cuenta y vídeo. Los rastreadores que esos archivos piden siguen bloqueados | `AdblockUpdateTest` y la aplicación en el emulador |
 | Las reglas `servidor$image` van a la tabla de servidores (`hosts.rs`, contenedor `VIRO5`) | La lista trae 40.903, de rastreadores de correo, que en el motor ocupan 2 MB. Con la tabla, el motor pasa de 10.391 a 12.319 KB en vez de 14.409, y la memoria del proceso en x86 de 66 a 72 MB en vez de 82. Bloquean solo si el servidor de la imagen es ese, no si su nombre aparece en otra parte de la dirección. Los nombres de archivo (`ad.jpg$image`) siguen en el motor | `image_rules_for_a_whole_hostname_match_images_of_that_host_only` |
 | El límite conjunto de texto sube de 16 a 24 millones de caracteres | Las listas suman 17,6 MB. Con el límite anterior, la última se quedaba fuera | `AdblockUpdateTest` |
 | Las reglas genéricas de ocultación no tocan lo que está fuera de la pantalla o mide un píxel, y un bloque vacío puesto en `body` no se consulta hasta que recibe contenido | Es la trampa habitual: añadir un elemento con nombre de anuncio y mirar si desaparece. De 47 nombres habituales se delataban 18, en cada una de cuatro formas; ahora ninguno. Un anuncio real no está en esos sitios y un bloque vacío no muestra nada | `scripts/test-page-filters.cjs` y Chromium con el motor y las listas reales |
-| Una petición `HEAD` a una librería sustituida responde con el tamaño de la real | `adblock-checker` mira ese tamaño. De nueve librerías de detección publicadas en npm era la única que acertaba | `BackgroundPageBlockingTest` y Chromium |
+| Una petición `HEAD` a una librería sustituida responde con el tamaño de la real | `adblock-checker` mira ese tamaño. De nueve librerías de detección publicadas en npm era la única que acertaba | `BackgroundPageBlockingTest` y la aplicación en el emulador: el tamaño se declara en el cuerpo, porque WebView antepone el suyo a una cabecera `Content-Length` (`0, 160000`) |
 | Los avisos de `<a ping>` no salen nunca | Solo cuentan a un tercero qué enlace se pulsó. El enlace funciona igual. uBlock Origin también los desactiva por defecto. `sendBeacon` sigue dependiendo de las listas | `BackgroundPageBlockingTest` |
 
 Límites conocidos:
@@ -642,6 +643,10 @@ Descartado:
 
 ## Segunda auditoría de código (2026-12-23)
 
+- Una sublista con título y sin reglas todavía se acepta. uBlock Origin incluyó el 2026-12-28 `filters-2027.txt`
+  vacía; se rechazaba y su lista principal entera dejaba de actualizarse, con las reglas anteriores en uso. Visto en
+  el emulador con la 3.1.14 y ese mismo día. Una lista principal sin reglas se sigue rechazando. Pruebas:
+  `AdblockFilterListValidatorTest`, `AdblockListDownloaderTest`.
 - Una página que asigna `document.adoptedStyleSheets` conserva la hoja que oculta anuncios
   (`page_filters.js`). Prueba: `scripts/test-page-filters.cjs`.
 - Los scripts del navegador no dejan nombres enumerables en `window`, y las funciones que
@@ -659,8 +664,9 @@ Descartado:
 - Una ventana que su página escribe o genera (recibo, impresión, blob) se muestra, y una de pago o
   acceso dispone de 8 s para cargar; si sigue vacía se cierra. Pruebas: `BrowserNavigationTest`,
   `scripts/test-webview-controls.cjs`.
-- Solo la petición GET del script estático `https://www.adblockanalytics.com/google-adsense.js`
-  omite las reglas. Los informes, las variantes con parámetros y otros subdominios pasan por las listas. Prueba: `AdblockDecisionCacheTest`.
+- Solo la petición GET de los scripts estáticos `google-adsense.js`, `ads.js` y `wp-banners.js` de
+  `https://www.adblockanalytics.com/` omite las reglas. Los dos últimos los permite la lista de rastreo de AdGuard,
+  que es opcional: sin ella EasyList los bloquea y la página detecta el bloqueador. Los informes, las variantes con parámetros y otros subdominios pasan por las listas. Prueba: `AdblockDecisionCacheTest`.
 - Las reglas de un reproductor incrustado se aplican a las peticiones de su propio iframe, y las
   excepciones genéricas `#@#` de las listas dejan visibles los elementos cebo. Pruebas:
   `AdblockRequestClassifierTest`, `RustAdBlockEngineTest` y las pruebas Rust del puente.

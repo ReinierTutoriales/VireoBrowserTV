@@ -93,7 +93,8 @@ internal object AdblockListDownloader {
                     }
                     val text = BoundedReader(textStream.bufferedReader(Charsets.UTF_8),
                         AdblockCache.MAX_LIST_CHARS).use { it.readText() }
-                    if (!AdblockFilterListValidator.isValid(text, requiresAdblockHeader)) {
+                    if (!AdblockFilterListValidator.isValid(text, requiresAdblockHeader) &&
+                        (requiresAdblockHeader || !AdblockFilterListValidator.isPlaceholder(text))) {
                         throw IOException("Server did not return a valid filter list")
                     }
                     val etag = connection.getHeaderField("ETag")

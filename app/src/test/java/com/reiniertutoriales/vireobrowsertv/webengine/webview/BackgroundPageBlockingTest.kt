@@ -108,12 +108,13 @@ class BackgroundPageBlockingTest {
         val app = RuntimeEnvironment.getApplication()
         val url = Uri.parse("https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js")
         fun size(method: String, address: Uri = url) = BlockedResponses
-            .answer(app, address, emptyMap(), "xhr", AdVerdict.BLOCK, method).responseHeaders?.get("Content-Length")
-        assertTrue(size("HEAD")!!.toInt() > 40_000)
+            .answer(app, address, emptyMap(), "xhr", AdVerdict.BLOCK, method).also { assertNull(it.responseHeaders?.get("Content-Length")) }.data
+        assertTrue("WebView announces what is available", size("HEAD").available() > 40_000)
+        assertEquals("A HEAD response has no body", -1, size("HEAD").read())
         val image = BlockedResponses.answer(app, Uri.parse("https://ads.test/t.gif"), emptyMap(), "image", AdVerdict.BLOCK, "HEAD")
-        assertNull(image.responseHeaders["Content-Length"])
+        assertEquals(0, image.data.available())
         assertEquals(-1, image.data.read())
-        assertNull("The body of a GET has its own size", size("GET"))
-        assertNull("A plain block stays a block", size("HEAD", Uri.parse("https://ads.test/a.js")))
+        assertTrue("The body of a GET has its own size", size("GET").available() in 1..40_000)
+        assertEquals("A plain block stays a block", 0, size("HEAD", Uri.parse("https://ads.test/a.js")).available())
     }
 }

@@ -7,11 +7,18 @@ import android.webkit.WebResourceResponse
 import com.reiniertutoriales.vireobrowsertv.adblock.AdVerdict
 import com.reiniertutoriales.vireobrowsertv.adblock.AdblockRequestClassifier
 import com.reiniertutoriales.vireobrowsertv.adblock.AdblockSurrogates
+import java.io.InputStream
 
 /** Answers for blocked requests, shared by page and service worker interception. */
 internal object BlockedResponses {
     /** About what `adsbygoogle.js` weighs. */
-    private const val LIBRARY_SIZE = "160000"
+    private const val LIBRARY_SIZE = 160_000
+
+    /** WebView sends available() as Content-Length and joins a header of that name to it ("0, 160000"). */
+    private class SizeOnly(private val size: Int) : InputStream() {
+        override fun available() = size
+        override fun read() = -1
+    }
 
     /** A transparent 1x1 GIF. */
     private const val EMPTY_IMAGE = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
@@ -31,10 +38,8 @@ internal object BlockedResponses {
         // Keep the size hint specific to the library. A HEAD response never sends the replacement body.
         if (method.equals("HEAD", ignoreCase = true)) {
             replacement.data.close()
-            replacement.data = "".byteInputStream()
-            if (AdblockSurrogates.assetFor(url) == "adsbygoogle.js" && replacement.mimeType == "application/javascript") {
-                replacement.responseHeaders = replacement.responseHeaders + ("Content-Length" to LIBRARY_SIZE)
-            }
+            val library = AdblockSurrogates.assetFor(url) == "adsbygoogle.js" && replacement.mimeType == "application/javascript"
+            replacement.data = SizeOnly(if (library) LIBRARY_SIZE else 0)
         }
         return replacement
     }
