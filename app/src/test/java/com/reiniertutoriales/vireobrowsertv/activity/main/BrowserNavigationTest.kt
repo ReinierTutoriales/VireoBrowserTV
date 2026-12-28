@@ -195,6 +195,47 @@ class BrowserNavigationTest {
         assertSame(f.tab, f.tabs.currentTab.value)
     }
 
+    @Test fun aPageThatKeepsEndingItsRendererIsReloadedOnlyOnRequest() = Fixture().use { f ->
+        f.tabs.workScope.cancel()
+        f.activity.adBlocker = AdBlocker(autoLoad = false)
+        // Robolectric has no location store to clear.
+        f.activity.config.prefs.edit().putBoolean("legacy_location_grants_cleared:${android.app.Application.getProcessName()}", true).commit()
+        var view: View? = null
+        val loads = mutableListOf<String>()
+        val engine = Proxy.newProxyInstance(PageEngine::class.java.classLoader, arrayOf(PageEngine::class.java)) { _, method, args ->
+            when (method.name) {
+                "getView" -> view
+                "createView" -> View(f.activity).also { view = it }
+                "load" -> { loads += args!![0] as String; null }
+                "isVirtualCursorMode", "getCanGoBack", "getCanGoForward", "getShowsCertificateWarning" -> false
+                else -> null
+            }
+        } as PageEngine
+        val tab = tabWith(engine, "https://crash.test/")
+        f.tabs.openTabs.add(tab)
+        f.tabs.currentTab.value = tab
+        fun crash() {
+            view = null
+            tab.rendererLost = true
+            TabWindow(f.activity, tab).onRendererGone()
+        }
+        fun answer(button: Int) =
+            (org.robolectric.shadows.ShadowDialog.getLatestDialog() as com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvDialog).press(button)
+        val page = "https://crash.test/"
+        crash()
+        crash()
+        assertEquals("An isolated loss still recovers by itself", listOf(page, page), loads)
+        crash()
+        assertEquals("The third in a row waits for the user", listOf(page, page), loads)
+        answer(android.content.DialogInterface.BUTTON_POSITIVE)
+        assertEquals(listOf(page, page, page), loads)
+        crash()
+        assertEquals(3, loads.size)
+        answer(android.content.DialogInterface.BUTTON_NEGATIVE)
+        assertEquals(com.reiniertutoriales.vireobrowsertv.Config.HOME_URL_ALIAS, loads.last())
+        assertEquals(4, loads.size)
+    }
+
     @Test fun aCommandWaitsForTheHistoryStillBeingRead() = Fixture().use { f ->
         val reading = kotlinx.coroutines.Job()
         f.tabs.restoreJob = reading

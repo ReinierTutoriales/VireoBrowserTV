@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.SystemClock
 import android.util.Log
 import android.view.View
 import android.view.WindowManager
@@ -184,7 +185,9 @@ internal class TabWindow(private val browser: MainActivity, private val tab: Bro
 
 
     override fun onRendererGone() {
-        if (isShownTab) browser.changeTab(tab)
+        val repeated = tab.losesRendererRepeatedly(SystemClock.elapsedRealtime())
+        if (!isShownTab) return
+        if (repeated) browser.offerCrashedPage(tab) else browser.changeTab(tab)
     }
 
     override fun onMainFrameNetworkError(url: String) = browser.localNetwork.onMainFrameNetworkError(tab, url)

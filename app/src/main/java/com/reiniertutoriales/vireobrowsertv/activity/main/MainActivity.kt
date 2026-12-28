@@ -837,6 +837,23 @@ open class MainActivity : ComponentActivity() {
         nativeHome?.update(tabStore.currentTab.value)
     }
 
+    /** [tab]'s page keeps ending its renderer: loading it again is the user's choice, never automatic. */
+    internal fun offerCrashedPage(tab: BrowserTab) {
+        if (isFinishing || isDestroyed) return
+        fun reopen(home: Boolean) {
+            if (tab.closed || tabStore.currentTab.value !== tab) return
+            if (home) tab.url = Config.HOME_URL_ALIAS
+            changeTab(tab)
+        }
+        TvDialog.Builder(this)
+            .setTitle(R.string.warning_title)
+            .setMessage(R.string.page_keeps_crashing)
+            .setNegativeButton(R.string.nav_home) { _, _ -> reopen(home = true) }
+            .setPositiveButton(R.string.nav_reload) { _, _ -> reopen(home = false) }
+            .setOnCancelListener { reopen(home = true) }
+            .show()
+    }
+
     /** The tab's WebView, or null after telling the user that this device has no usable WebView. */
     internal fun createWebView(tab: BrowserTab): View? {
         val view = try {

@@ -55,6 +55,8 @@ data class BrowserTab(
     @Ignore @Volatile var closed = false
     /** The renderer died: its saved history may be what crashed it, so the address is loaded afresh. */
     @Ignore var rendererLost = false
+    @Ignore private var rendererLosses = 0
+    @Ignore private var lastRendererLoss = 0L
     /** Bumped for each save, so a slower earlier save cannot overwrite a later one. */
     @Ignore val persistenceRevision = AtomicLong(0)
     /** Explicit navigation supersedes a pending asynchronous history restore. Main-thread only. */
@@ -76,6 +78,13 @@ data class BrowserTab(
     override fun equals(other: Any?): Boolean = this === other
 
     override fun hashCode(): Int = System.identityHashCode(this)
+
+    /** Counts a dead renderer at [now]; true from the third one with less than a minute between them. */
+    fun losesRendererRepeatedly(now: Long): Boolean {
+        rendererLosses = if (rendererLosses > 0 && now - lastRendererLoss < RENDERER_LOSS_WINDOW_MS) rendererLosses + 1 else 1
+        lastRendererLoss = now
+        return rendererLosses >= MAX_RENDERER_LOSSES
+    }
 
     /** Restores the engine from the kept or stored state; false means the address must be loaded. */
     fun restorePage(state: Any? = savedState): Boolean {
@@ -216,6 +225,8 @@ data class BrowserTab(
     }
 
     companion object {
+        private const val MAX_RENDERER_LOSSES = 3
+        private const val RENDERER_LOSS_WINDOW_MS = 60_000L
         private const val TAG = "BrowserTab"
         const val PREVIEW_DIR = "tabthumbs"
         const val HISTORY_DIR = "wvstates"

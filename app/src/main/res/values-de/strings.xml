@@ -76,6 +76,7 @@
     <string name="cert_wrong_site">Das Zertifikat gehört zu einer anderen Website</string>
     <string name="cert_bad_date">Das Zertifikat ist an diesem Datum nicht gültig</string>
     <string name="cert_invalid">Das Zertifikat ist ungültig</string>
+    <string name="page_keeps_crashing">Diese Seite ist mehrmals hintereinander abgestürzt und wird nicht mehr automatisch neu geladen.</string>
     <string name="cert_untrusted">Das Zertifikat stammt nicht von einer vertrauenswürdigen Stelle</string>
     <string name="blocker_state_paused">Pausiert</string>
     <string name="blocker_state_loading">Regeln werden geladen</string>
