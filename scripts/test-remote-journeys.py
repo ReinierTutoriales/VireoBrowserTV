@@ -29,7 +29,7 @@ cookies = []  # (page, Cookie header)
 
 PAGE = '''<!doctype html><meta name=viewport content="width=device-width"><title>Pagina %(name)s</title>
 <body style="margin:0;background:#246;color:#fff;font:40px sans-serif">Pagina %(name)s%(body)s<script>
-function say(what){fetch('/event?page=%(name)s&what='+what)}
+function say(what){fetch('/event?page=%(name)s&what='+what+'&t='+Date.now(),{cache:'no-store'})}
 addEventListener('pageshow',function(){say('show')});</script>%(script)s'''
 VIDEO = '''<div id=box style="position:fixed;inset:0"><video id=v muted style="width:100%;height:100%"></video></div>'''
 VIDEO_SCRIPT = '''<script>
@@ -41,7 +41,8 @@ document.addEventListener('fullscreenchange',function(){say(document.fullscreenE
 TICKS = "<script>setInterval(function(){say('tick')},500)</script>"
 # The window it opens is blank, so the browser keeps it hidden while it finds out whether it is an ad.
 HIDDEN_DIALOG = '''<script>document.body.onclick=function(){
-var w=window.open('');if(!w)return say('refused');say('opened');w.alert('Aviso oculto');say('answered')}</script>'''
+var w=window.open('');if(!w)return say('refused');say('opened');
+setTimeout(function(){w.alert('Aviso oculto');say('answered')},700)}</script>'''
 FILE_LINK = '<a id=f href="/file.bin" download style="position:fixed;inset:0;background:#363">Descargar</a>'
 
 
@@ -55,15 +56,20 @@ class Site(BaseHTTPRequestHandler):
             self.end_headers()
         elif address.path == '/file.bin':
             # No length, and nothing at all for a while: the state in which a size is not known.
+            # The page's own request is answered at once: its headers are what makes it a download.
             events.append(('file', 'asked'))
-            time.sleep(25)
+            if count('file', 'asked') > 1:
+                time.sleep(25)
             self.send_response(200)
             self.send_header('Content-Type', 'application/octet-stream')
             self.send_header('Content-Disposition', 'attachment; filename="prueba.bin"')
             self.end_headers()
-            for _ in range(12):
-                self.wfile.write(b'x' * 50_000)
-                time.sleep(1)
+            try:
+                for _ in range(12):
+                    self.wfile.write(b'x' * 50_000)
+                    time.sleep(1)
+            except OSError:
+                return  # The page hands the request over to the download service.
             events.append(('file', 'sent'))
         elif re.fullmatch(r'/[a-z]', address.path):
             name = address.path[1:].upper()
@@ -285,14 +291,12 @@ def background_tabs_are_silent(ui):
 def hidden_window_shows_no_dialog(ui):
     open_link('W')
     since = len(events)
-    key('DPAD_LEFT')
-    key('DPAD_CENTER')
-    wait(lambda: count('W', 'opened', since) or count('W', 'refused', since), 10, f'OK opened no window: {events[since:]}')
-    if count('W', 'opened', since):
-        root = ui.look()
-        expect(not any('Aviso oculto' in node.get('text', '') for node in root.iter('node')),
-               'A window that is not shown put its dialog over the page')
-        wait(lambda: count('W', 'answered', since), 5, 'The dialog was never answered')
+    ui.click_page('W', 'opened', since)
+    time.sleep(1)
+    root = ui.look()
+    expect(not any('Aviso oculto' in node.get('text', '') for node in root.iter('node')),
+           'A window that is not shown put its dialog over the page')
+    wait(lambda: count('W', 'answered', since), 5, 'The dialog was never answered')
 
 
 def menu_closes_previewed_tab(ui):
@@ -342,6 +346,7 @@ def download_of_unknown_size(ui):
     open_link('D')
     since = len(events)
     ui.click_page('file', 'asked', since)
+    wait(lambda: count('file', 'asked', since) > 1, 15, 'The press on the link started no download')
     ui.menu('downloads')
     ui.wait_for('download_row_*')
     ui.go('download_row_*')
@@ -370,7 +375,9 @@ def download_of_unknown_size(ui):
 
 
 def history(ui):
-    open_link('A'), open_link('B')
+    open_link('A')
+    time.sleep(6)  # A visit is stored after 5 s; another one before that replaces it, as in a redirect.
+    open_link('B')
     ui.menu('history')
     ui.wait_for('history_row_*')
     since = len(events)
@@ -398,20 +405,23 @@ def favorites(ui):
 
 
 def settings_survive_a_restart(ui):
+    def reach_switch():
+        ui.wait_for('general_page_tab')
+        for _ in range(8):
+            root = ui.look()
+            if ui.find(root, lambda node, tag: tag.startswith('section_') and node.get('focused') == 'true') is not None:
+                break
+            key('DPAD_DOWN')
+        key('DPAD_RIGHT')
+        return ui.go('llAdblock')
+
     open_link('A')
     ui.menu('settings')
-    ui.wait_for('general_page_tab')
 
     def state(root):
         node = ui.find(root, 'llAdblock')
         return node is not None and next((n.get('checked') for n in node.iter('node') if n.get('checkable') == 'true'), None)
-    root = ui.look()
-    for _ in range(12):
-        if ui.find(root, 'llAdblock') is not None:
-            break
-        key('DPAD_DOWN')
-        root = ui.look()
-    before = state(ui.go('llAdblock'))
+    before = state(reach_switch())
     key('DPAD_CENTER')
     time.sleep(1)
     after = state(ui.look())
@@ -425,12 +435,7 @@ def settings_survive_a_restart(ui):
     launch()
     time.sleep(6)
     ui.menu('settings')
-    root = ui.wait_for('general_page_tab')
-    for _ in range(12):
-        if ui.find(root, 'llAdblock') is not None:
-            break
-        key('DPAD_DOWN')
-        root = ui.look()
+    root = reach_switch()
     expect(state(root) == after, 'The switch was not saved')
 
 
@@ -551,6 +556,11 @@ def main():
     server = ThreadingHTTPServer(('127.0.0.1', PORT), Site)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     failed = []
+    # A freshly started emulator still brings its launcher to the front once: let that pass first.
+    launch()
+    time.sleep(12)
+    key('HOME')
+    time.sleep(5)
     for journey in chosen:
         name = journey.__name__
         started = time.monotonic()
