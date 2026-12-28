@@ -32,6 +32,7 @@ SITE = f'http://localhost:{PORT}'
 events = []  # (page, what)
 cookies = []  # (page, Cookie header)
 answer_downloads = threading.Event()
+page_asks = [0]  # Requests of the file that are still the page's own.
 
 PAGE = '''<!doctype html><meta name=viewport content="width=device-width"><title>Pagina %(name)s</title>
 <body style="margin:0;background:#246;color:#fff;font:40px sans-serif">Pagina %(name)s%(body)s<script>
@@ -70,7 +71,8 @@ class Site(BaseHTTPRequestHandler):
             # No length, and nothing at all for a while: the state in which a size is not known.
             # The page's own request is answered at once: its headers are what makes it a download.
             events.append(('file', 'asked'))
-            if count('file', 'asked') > 1:
+            page_asks[0] -= 1
+            if page_asks[0] < 0:
                 answer_downloads.wait(90)  # As long as the journey needs, like a site that builds the file on request.
             self.send_response(200)
             self.send_header('Content-Type', 'application/octet-stream')
@@ -132,7 +134,7 @@ def wait(condition, seconds, message):
         if value:
             return value
         time.sleep(0.3)
-    raise AssertionError(message)
+    raise AssertionError(message() if callable(message) else message)
 
 
 def expect(condition, message):
@@ -295,6 +297,20 @@ def http(address, body=None, headers=None):
         return 0, {}, str(error)
 
 
+def enable(ui, section, switch, description):
+    """Turns [switch] on and returns to the page; the address of the server it starts."""
+    open_setting(ui, section, switch)
+    if lan_service(description) is None:
+        key('DPAD_CENTER')
+    time.sleep(1)
+    key('BACK')  # Settings, then the capsule it was opened from.
+    time.sleep(1)
+    key('BACK')
+    server = wait(lambda: lan_service(description), 15, f'{switch} did not start')
+    expect(ui.find(ui.look(), 'menu_button') is None, 'Two presses of Back did not return to the page')
+    return server
+
+
 def lan_service(description):
     """Address of the app's server that serves [description], or None."""
     uid = adb('shell', 'stat', '-c', '%u', f'/data/data/{PACKAGE}')
@@ -418,6 +434,7 @@ def fullscreen_video(ui):
 
 def download_of_unknown_size(ui):
     answer_downloads.clear()
+    page_asks[0] = 1
     open_link('D')
     since = len(events)
     ui.click_page('file', 'asked', since)
@@ -603,6 +620,7 @@ def renderer_death(ui):
 
 def cancelling_a_waiting_download(ui):
     answer_downloads.clear()
+    page_asks[0] = 1
     open_link('D')
     since = len(events)
     ui.click_page('file', 'asked', since)
@@ -637,11 +655,7 @@ def field(text, name):
 
 def dlna_orders(ui):
     open_link('A')
-    open_setting(ui, 'Display', 'llDlnaRenderer')
-    key('DPAD_CENTER')
-    time.sleep(1)
-    key('BACK')
-    server = wait(lambda: lan_service('/dlna/device.xml'), 15, 'The switch did not start the player for the network')
+    server = enable(ui, 'Display', 'llDlnaRenderer', '/dlna/device.xml')
     port = server.rsplit(':', 1)[1]
     expect(http(f'{server}/dlna/device.xml', headers={'Host': f'evil.test:{port}'})[0] == 403, 'A web page could reach the player by name')
     time.sleep(1)
@@ -681,11 +695,7 @@ def dlna_orders(ui):
 
 def phones_find_youtube_cast(ui):
     open_link('A')
-    node = open_setting(ui, 'Display', 'llYouTubeCastReceiver')
-    if lan_service('/ssdp/device-desc.xml') is None:
-        key('DPAD_CENTER')
-    key('BACK')
-    server = wait(lambda: lan_service('/ssdp/device-desc.xml'), 15, f'Cast did not start: {node.attrib}')
+    server = enable(ui, 'Display', 'llYouTubeCastReceiver', '/ssdp/device-desc.xml')
     expect('<state>running</state>' in http(f'{server}/apps/YouTube')[2], 'The phone finds no YouTube app')
     refused = http(f'{server}/apps/YouTube', 'pairingCode=x&theme=cl', {'Origin': 'https://evil.test', 'Content-Type': 'text/plain'})
     expect(refused[0] == 403, f'A web page could cast to the TV: {refused[0]}')
@@ -730,11 +740,12 @@ class Phone:
 def cast_orders_reach_only_their_tab(ui):
     """Needs YouTube's servers, so it is not part of CI."""
     open_link('A')
-    open_setting(ui, 'Display', 'llYouTubeCastReceiver')
-    if lan_service('/ssdp/device-desc.xml') is None:
-        key('DPAD_CENTER')
-    key('BACK')
-    phone = Phone(wait(lambda: lan_service('/ssdp/device-desc.xml'), 15, 'Cast did not start'))
+    server = enable(ui, 'Display', 'llYouTubeCastReceiver', '/ssdp/device-desc.xml')
+    try:
+        phone = Phone(server)
+    except AssertionError:
+        print(adb('logcat', '-d', '-s', 'LoungeSession', 'CastDialServer', check=False)[-3000:])
+        raise
     first, second = 'aqz-KE-bpKQ', 'eRsGyueVLvQ'
     phone.play(first)
     wait(lambda: first in ui.address(), 40, 'The video did not open')
@@ -778,13 +789,20 @@ def permissions_are_answered(ui):
         ui.wait_for('dialog_button_-2')
         ui.press('dialog_button_-2')
         wait(lambda: count(page, 'denied', since), 10, f'{page}: refusing gave the page no answer: {events[since:]}')
+        # Refusing may last as long as the page: reloading it is the way to be asked again.
+        since = len(events)
+        ui.capsule()
+        ui.press('refresh_button')
+        shown(page, since)
         time.sleep(1)
         since = len(events)
         ui.click_page(page, 'asked', since)
         ui.wait_for('dialog_button_-1')
         ui.press('dialog_button_-1')
         allow_in_android(ui)
-        wait(lambda: count(page, 'allowed', since) or count(page, 'denied', since), 20, f'{page}: allowing gave the page no answer')
+        wait(lambda: count(page, 'allowed', since) or count(page, 'denied', since), 20,
+             lambda: f'{page}: allowing gave the page no answer; asked {count(page, "asked", since)} times, '
+                     f'question on the screen again: {ui.find(ui.look(), "dialog_button_-1") is not None}')
         expect(not count(page, 'denied', since), f'{page}: allowed by the user and by Android, but refused')
 
 
