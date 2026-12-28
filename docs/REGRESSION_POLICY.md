@@ -548,6 +548,46 @@ Puntos de la auditoría que no se confirmaron o no compensan:
 - WebSocket no pasa por el filtro de red de WebView. En esas webs solo los abrieron el chat de Twitch y la propia prueba de Speedtest, y las
   listas tienen unas once reglas propias. No se sustituye `WebSocket` en todas las páginas por ello.
 
+## Velocidad de carga: conexión anticipada y caché (2026-12-28)
+
+Medido en GitHub Actions con un emulador API 37 (WebView 145, 40 ms de latencia añadida), versiones
+alternadas. Sirve para comparar versiones; no es una medida en TV. La ejecución es
+[52400314596](https://github.com/ReinierTutoriales/VireoBrowserTV/actions/runs/52400314596), de la rama
+`medicion/conexion-anticipada`.
+
+| Cambio | Motivo | Comprobación |
+|---|---|---|
+| Al enfocar una tarjeta de Inicio o una sugerencia durante 200 ms, y al empezar a escribir una búsqueda, se abre la conexión con ese servidor sin pedir la página (`ConnectionWarmup`) | Buscar el servidor y negociar TLS ocupa el tiempo en que el foco ya señala el destino | `ConnectionWarmupTest`, `AddressSuggestionsFocusTest`, `NativeHomeTest` y la medición de abajo |
+| Nunca en modo privado, que se comprueba al recibir el foco y otra vez justo antes de conectar; tampoco con nombres locales ni direcciones IP | Un destino que no se abre no debe saber que se miró, y la red de casa no se sondea | `ConnectionWarmupTest` |
+| La caché web pasa a 128 MB donde WebView permite elegirla (151 o posterior), con 1 GB libre además de lo que ocupará. Con menos espacio vuelve al tamaño de WebView, y nunca se reduce uno mayor. El proceso privado no la cambia (`WebViewNetwork.sizeCache`) | Con 20 MB, la segunda visita vuelve a descargar casi todo | `WebCacheSizeTest` y la medición de abajo |
+
+Conexión anticipada, `baecf01` frente a la 3.1.14: ocho webs abiertas con el mando desde Inicio, 48 cargas
+por versión, medianas. El foco estuvo más de un segundo en la tarjeta: si se pulsa OK al llegar, la ganancia es menor.
+
+| | 3.1.14 | Con conexión anticipada |
+|---|---|---|
+| Primera respuesta | 507 ms | 150 ms |
+| Primer contenido visible | 1026 ms | 630 ms |
+| Carga completa | 2410 ms | 2046 ms |
+
+Las ocho mejoran en las tres medidas.
+
+Caché, 13 webs visitadas dos veces, tres rondas por tamaño. El tamaño se fijó con una opción de Chromium,
+porque la WebView del emulador no tiene la API. Segunda visita, mínimo y máximo de las rondas:
+
+| | Tamaño de WebView | 128 MB |
+|---|---|---|
+| Descargado | 56–62 MB | 7–10 MB |
+| Peticiones a la red | 1132–1403 | 334–366 |
+| Primer contenido visible | 732–952 ms | 668–700 ms |
+| Documento listo | 1822–1894 ms | 1143–1245 ms |
+| Carga completa | 2663–2745 ms | 1997–2818 ms |
+
+La primera visita no mejora y la carga completa no muestra una ganancia clara. En disco, contando el código
+compilado, pasa de unos 38 MB a entre 158 y 189 MB.
+
+Pendiente: ejercitar la API de caché con WebView 151 o posterior, y medir memoria y tiempos en una TV.
+
 ## Segunda auditoría de código (2026-12-23)
 
 - Una página que asigna `document.adoptedStyleSheets` conserva la hoja que oculta anuncios

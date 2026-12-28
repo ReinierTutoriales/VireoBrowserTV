@@ -23,6 +23,7 @@ import com.reiniertutoriales.vireobrowsertv.utils.IncognitoWebViewData
 import com.reiniertutoriales.vireobrowsertv.utils.activemodel.ScreenModels
 import com.reiniertutoriales.vireobrowsertv.webengine.Engines
 import com.reiniertutoriales.vireobrowsertv.webengine.webview.MediaPolicy
+import com.reiniertutoriales.vireobrowsertv.webengine.webview.WebViewNetwork
 import com.reiniertutoriales.vireobrowsertv.webengine.webview.WebViewPageEngine
 import java.util.concurrent.Executors
 import kotlin.concurrent.thread
@@ -42,15 +43,15 @@ class VireoBrowserTVApp : Application() {
         instance = this
         keepLegacyDarkening()
         // The private process gets its own WebView data directory before any WebView exists.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && getProcessName().endsWith(PRIVATE_PROCESS_SUFFIX)) {
-            IncognitoWebViewData.configure(this)
-        }
+        val privateProcess = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && getProcessName().endsWith(PRIVATE_PROCESS_SUFFIX)
+        if (privateProcess) IncognitoWebViewData.configure(this)
         // Before Android 9, private mode moves WebView data when its window starts; do not
         // initialize the provider first in that process. Android 9+ has already set its suffix.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) try {
             WebViewCompat.startUpWebView(this, WebViewStartUpConfig.Builder(webViewStartupExecutor).build(),
                 object : WebViewOutcomeReceiver<WebViewStartUpResult, WebViewStartupException> {
                     override fun onResult(result: WebViewStartUpResult) {
+                        if (!privateProcess) WebViewNetwork.sizeCache(this@VireoBrowserTVApp)
                         if (!BuildConfig.DEBUG) return
                         Log.d(TAG, "WebView startup UI time=${result.totalTimeInUiThreadMillis} ms, " +
                             "largest task=${result.maxTimePerTaskInUiThreadMillis} ms, " +
