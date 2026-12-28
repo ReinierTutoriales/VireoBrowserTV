@@ -213,6 +213,11 @@ podía mostrar un `alert`, `confirm` o `prompt` encima de la pestaña abierta, i
 esa opción se consulta en la ventana de la página, que las ocultas no tienen. Ahora se cancelan.
 Prueba: `BackgroundPageBlockingTest`.
 
+**Ubicación preguntada dos veces.** La primera vez, tras permitir en el aviso del navegador y en el de Android,
+el navegador volvía a preguntar: el diálogo de Android oculta la página, Chromium descarta su petición y la repite al
+volver. Visto en el emulador con la 3.1.14. Ahora esa repetición, del mismo origen y en 5 segundos, se
+responde con lo que el usuario acaba de contestar, una sola vez. Pruebas: `PagePermissionsTest` y `permissions_are_answered`.
+
 **Resto del segundo plano (revisado, sin cambio).** Solo la pestaña abierta tiene ventana: al dejar de estarlo,
 `WebViewPageEngine.detach` la retira, y su progreso, visitas y permisos no llegan a la interfaz. Las demás no
 conservan WebView, salvo la que abrió una ventana emergente, que queda en pausa.

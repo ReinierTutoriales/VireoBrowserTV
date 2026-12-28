@@ -88,6 +88,35 @@ class PagePermissionsTest {
         assertEquals("", PagePermissions.originLabel(null))
     }
 
+    @Test fun locationAnsweredThroughAndroidIsNotAskedAgainWhenThePageComesBack() {
+        val answers = mutableListOf<Pair<String, Boolean>>()
+        val callback = android.webkit.GeolocationPermissions.Callback { origin, allowed, _ -> answers += origin to allowed }
+        fun askThroughAndroid(origin: String, result: Int) {
+            permissions.onLocationPrompt(origin, callback)
+            allow()
+            val owner = permissions.generation
+            // Android's dialog hides the page, whose request Chromium drops.
+            permissions.onLocationPromptHidden()
+            permissions.onAndroidPermissionsResult(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), intArrayOf(result), true, owner)
+            answers.clear()
+        }
+        askThroughAndroid("https://a.example/", PackageManager.PERMISSION_GRANTED)
+        permissions.onLocationPrompt("https://a.example/", callback)
+        assertEquals(listOf("https://a.example/" to true), answers)
+        permissions.onLocationPrompt("https://a.example/", callback)
+        assertEquals("Only the repeated question is answered", 1, answers.size)
+        askThroughAndroid("https://b.example/", PackageManager.PERMISSION_DENIED)
+        permissions.onLocationPrompt("https://b.example/", callback)
+        assertEquals("Android's refusal counts as well", listOf("https://b.example/" to false), answers)
+        askThroughAndroid("https://c.example/", PackageManager.PERMISSION_GRANTED)
+        permissions.onLocationPrompt("https://other.example/", callback)
+        assertTrue("Another site is asked about", answers.isEmpty())
+        askThroughAndroid("https://d.example/", PackageManager.PERMISSION_GRANTED)
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(6))
+        permissions.onLocationPrompt("https://d.example/", callback)
+        assertTrue("Later, it is a new question", answers.isEmpty())
+    }
+
     @Test fun withoutAWindowARequestIsDenied() {
         val request = Request(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE))
         PagePermissions({ null }, { _, _ -> }).onRequest(request)
