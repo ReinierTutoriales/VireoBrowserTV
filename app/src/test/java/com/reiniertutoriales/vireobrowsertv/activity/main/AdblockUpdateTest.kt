@@ -26,7 +26,7 @@ class AdblockUpdateTest {
         try {
             assertEquals(listOf("EasyList", "EasyPrivacy", "EasyList Spanish", "uBlock filters",
                 "uBlock Quick fixes", "uBlock Unbreak", "uBlock Badware risks", "uBlock Privacy",
-                "AdGuard Base", "AdGuard Spanish/Portuguese"),
+                "AdGuard Base", "AdGuard Spanish/Portuguese", "AdGuard Tracking Protection"),
                 model.configuredListNames(com.reiniertutoriales.vireobrowsertv.Config.DEFAULT_ADBLOCK_LIST_URL))
             assertEquals(listOf("Custom"), model.configuredListNames("https://example.com/custom.txt"))
         } finally {
@@ -433,7 +433,7 @@ class AdblockUpdateTest {
             release.countDown()
             finish(job)
             assertEquals(AdBlocker.UpdateResult.CACHED, model.updateResult.value)
-            assertEquals(10, model.unavailableLists.value.size)
+            assertEquals(11, model.unavailableLists.value.size)
             assertEquals(0L, model.config.blockListUpdatedAt)
             assertTrue(model.config.blockListRetryAt > System.currentTimeMillis())
             model.clear()
@@ -689,6 +689,7 @@ class AdblockUpdateTest {
             if (adguard && adguardFails) throw java.io.IOException("Unavailable")
             val title = when {
                 url.endsWith("/9.txt") -> "AdGuard Spanish/Portuguese filter"
+                url.endsWith("/3.txt") -> "AdGuard Tracking Protection filter"
                 adguard -> "AdGuard Base filter"
                 else -> "uBlock test"
             }
@@ -699,7 +700,7 @@ class AdblockUpdateTest {
             finish(model.loadBlockList(true))
             assertEquals(8, compiled.size)
             assertEquals(AdBlocker.UpdateResult.PARTIAL, model.updateResult.value)
-            assertEquals(listOf("AdGuard Base", "AdGuard Spanish/Portuguese"), model.unavailableLists.value)
+            assertEquals(listOf("AdGuard Base", "AdGuard Spanish/Portuguese", "AdGuard Tracking Protection"), model.unavailableLists.value)
             assertTrue("The missing lists are tried again", model.config.blockListRetryAt > System.currentTimeMillis())
 
             round = 1
@@ -709,7 +710,7 @@ class AdblockUpdateTest {
 
             adguardFails = false
             finish(model.loadBlockList(true))
-            assertEquals(10, compiled.size)
+            assertEquals(11, compiled.size)
             assertEquals(AdBlocker.UpdateResult.UPDATED, model.updateResult.value)
             assertTrue("The complete list is used", compiled[8].contains("##.hidden"))
         } finally {

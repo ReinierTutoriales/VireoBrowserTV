@@ -18,7 +18,7 @@ internal object AdblockCache {
     const val REVISION = "v11"
 
     const val MAX_LIST_CHARS = 8 * 1024 * 1024
-    const val MAX_GENERATION_CHARS = 16 * 1024 * 1024
+    const val MAX_GENERATION_CHARS = 24 * 1024 * 1024
     private val STAMP = Regex("[0-9a-f]{64}")
 
     private val HEX = "0123456789abcdef".toCharArray()

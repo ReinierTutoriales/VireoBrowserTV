@@ -461,7 +461,9 @@ class AdBlocker @JvmOverloads constructor(
             uboList("uBlock Privacy", "privacy.txt", optional = true),
             // Last, so the size limit never costs a rule of the lists above.
             adguardList("AdGuard Base", "2_without_easylist.txt", "AdGuard Base filter"),
-            adguardList("AdGuard Spanish/Portuguese", "9.txt", "AdGuard Spanish/Portuguese filter")
+            adguardList("AdGuard Spanish/Portuguese", "9.txt", "AdGuard Spanish/Portuguese filter"),
+            // Trackers that a site serves under its own name, which no other list here knows.
+            adguardList("AdGuard Tracking Protection", "3.txt", "AdGuard Tracking Protection filter")
         )
     }
 
