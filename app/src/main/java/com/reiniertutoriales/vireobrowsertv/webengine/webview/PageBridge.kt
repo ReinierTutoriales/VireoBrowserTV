@@ -36,7 +36,9 @@ internal open class FilterBridge(protected val engine: WebViewPageEngine) {
     @JavascriptInterface
     fun hiddenSelectors(url: String?, classes: String?, ids: String?): String {
         val found = classes.orEmpty().length + ids.orEmpty().length
-        if (!isFrameUrl(url) || found > MAX_SELECTOR_INPUT || !selectorInput.take(found)) return "[]"
+        // Keep one batch available for sendBeacon even during a burst of cosmetic lookups.
+        if (found == 0 || found > MAX_SELECTOR_INPUT || !isFrameUrl(url) ||
+            !selectorInput.take(found, reserve = MAX_SELECTOR_INPUT)) return "[]"
         return engine.hiddenSelectors(url!!, classes.orEmpty(), ids.orEmpty())
     }
 
@@ -72,14 +74,14 @@ internal class InputBudget(private val perSecond: Int, private val now: () -> Lo
     private var used = 0L
     private var started = false
 
-    @Synchronized fun take(amount: Int): Boolean {
+    @Synchronized fun take(amount: Int, reserve: Int = 0): Boolean {
         val time = now()
         if (!started || time - windowStart >= 1_000) {
             started = true
             windowStart = time
             used = 0
         }
-        if (used + amount > perSecond) return false
+        if (used + amount + reserve > perSecond) return false
         used += amount
         return true
     }
