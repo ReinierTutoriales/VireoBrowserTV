@@ -81,6 +81,40 @@ class PagePermissionsTest {
         assertEquals("A denial is not remembered either", Triple("https://maps.example/", false, false), answers.last())
     }
 
+    @Test fun aDeniedPageCannotRepeatItsQuestionUntilTheUserLoadsAgain() {
+        fun camera(from: String) = Request(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE), from)
+        permissions.onRequest(camera("https://page.test/a"))
+        val prompt = ShadowDialog.getLatestDialog()
+        deny()
+        val repeated = camera("https://page.test/b")
+        permissions.onRequest(repeated)
+        assertTrue(repeated.denied)
+        assertSame("No second prompt", prompt, ShadowDialog.getLatestDialog())
+        // Another origin, or another resource of the same one, is a different question.
+        permissions.onRequest(camera("https://other.test"))
+        assertNotSame(prompt, ShadowDialog.getLatestDialog())
+        val microphone = Request(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+        permissions.onRequest(microphone)
+        assertFalse(microphone.denied)
+        permissions.forgetDenials()
+        val afterReload = camera("https://page.test/a")
+        permissions.onRequest(afterReload)
+        assertFalse("Loading or reloading lets the page ask again", afterReload.denied)
+    }
+
+    @Test fun aDeniedLocationIsNotAskedAgainAlsoWhenAndroidRefusesIt() {
+        val answers = mutableListOf<Boolean>()
+        val callback = android.webkit.GeolocationPermissions.Callback { _, allowed, _ -> answers += allowed }
+        permissions.onLocationPrompt("https://maps.example/", callback)
+        allow()
+        permissions.onAndroidPermissionsResult(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION),
+            intArrayOf(PackageManager.PERMISSION_DENIED), true, permissions.generation)
+        val prompt = ShadowDialog.getLatestDialog()
+        permissions.onLocationPrompt("https://maps.example/", callback)
+        assertEquals(listOf(false, false), answers)
+        assertSame("No second prompt", prompt, ShadowDialog.getLatestDialog())
+    }
+
     @Test fun originLabelsKeepSchemeHostAndPortOnly() {
         assertEquals("https://page.test", PagePermissions.originLabel(Uri.parse("https://page.test/path?q=1")))
         assertEquals("http://page.test:8080", PagePermissions.originLabel(Uri.parse("http://page.test:8080/")))
