@@ -48,24 +48,6 @@ class BackgroundPageBlockingTest {
         }
     } as PageWindow
 
-    @Test fun anOpenerSetAsideForItsPopupIsStillFiltered() {
-        val app = RuntimeEnvironment.getApplication()
-        val engine = WebViewPageEngine(BrowserTab())
-        try {
-            val page = engine.createView(app) as BrowserWebView
-            val client = page.webViewClient
-            page.currentOriginalUrl = Uri.parse("https://site.test/")
-            engine.attach(window, PointerLayout(app))
-            engine.detach(destroyView = false)
-            assertTrue("The opener may not send its own tab to an ad",
-                client.shouldOverrideUrlLoading(page, Request("https://ads.test/go", mainFrame = true)))
-            assertFalse(client.shouldOverrideUrlLoading(page, Request("https://site.test/next", mainFrame = true)))
-            assertEquals(403, client.shouldInterceptRequest(page, Request("https://ads.test/tag.js", mainFrame = false))!!.statusCode)
-            assertNull(client.shouldInterceptRequest(page, Request("https://site.test/app.js", mainFrame = false)))
-        } finally { engine.detach(destroyView = true) }
-        assertNull("A destroyed page keeps no window", engine.blocking)
-    }
-
     @Test fun aPageThatIsNotShownCannotOpenDialogsOverTheOneThatIs() {
         val app = RuntimeEnvironment.getApplication()
         val engine = WebViewPageEngine(BrowserTab())
@@ -87,5 +69,23 @@ class BackgroundPageBlockingTest {
             engine.detach(destroyView = false)
             assertEquals("The opener behind its pop-up", listOf(true, true, true), allDialogs())
         } finally { engine.detach(destroyView = true) }
+    }
+
+    @Test fun anOpenerSetAsideForItsPopupIsStillFiltered() {
+        val app = RuntimeEnvironment.getApplication()
+        val engine = WebViewPageEngine(BrowserTab())
+        try {
+            val page = engine.createView(app) as BrowserWebView
+            val client = page.webViewClient
+            page.currentOriginalUrl = Uri.parse("https://site.test/")
+            engine.attach(window, PointerLayout(app))
+            engine.detach(destroyView = false)
+            assertTrue("The opener may not send its own tab to an ad",
+                client.shouldOverrideUrlLoading(page, Request("https://ads.test/go", mainFrame = true)))
+            assertFalse(client.shouldOverrideUrlLoading(page, Request("https://site.test/next", mainFrame = true)))
+            assertEquals(403, client.shouldInterceptRequest(page, Request("https://ads.test/tag.js", mainFrame = false))!!.statusCode)
+            assertNull(client.shouldInterceptRequest(page, Request("https://site.test/app.js", mainFrame = false)))
+        } finally { engine.detach(destroyView = true) }
+        assertNull("A destroyed page keeps no window", engine.blocking)
     }
 }
