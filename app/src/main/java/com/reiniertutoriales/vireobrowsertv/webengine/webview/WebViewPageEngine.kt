@@ -281,9 +281,12 @@ class WebViewPageEngine(val tab: BrowserTab) : PageEngine {
         val mainFrame = request.isForMainFrame
         val method = request.method ?: "GET"
         val headers = request.requestHeaders.orEmpty()
+        val type = AdblockRequestClassifier.classify(url, headers, mainFrame, method)
+        // <a ping> only reports which link was pressed; the link itself does not need it.
+        if (type == "ping") return AdVerdict.BLOCK
         return target.adVerdict(
             url,
-            AdblockRequestClassifier.classify(url, headers, mainFrame, method),
+            type,
             AdblockRequestClassifier.pageContext(url, page, mainFrame, headers),
             method,
         )
