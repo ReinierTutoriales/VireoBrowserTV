@@ -257,8 +257,8 @@ async function compare() {
     let planned = 0, completed = 0;
     for (let round = 0; round < 2; round++) for (const [name, apk, on] of round % 2 ? order.slice().reverse() : order) {
         shell(`pm uninstall ${PACKAGE}`); adb('install', '-g', apk);
-        shell('logcat -c'); shell(start); await sleep(75000);
-        print({ step: 'compile', name, round, peakKb: /VmHWM:\s+(\d+)/.exec(shell(`cat /proc/${pid()}/status`))?.[1], log: shell('logcat -d').split('\n').filter((l) => /adblock|filter list/i.test(l)).map((l) => l.slice(0, 260)).slice(0, 8) });
+        shell('logcat -G 8M'); shell('logcat -c'); shell(start); await sleep(75000);
+        print({ step: 'compile', name, round, peakKb: /VmHWM:\s+(\d+)/.exec(shell(`cat /proc/${pid()}/status`))?.[1], files: shell(`ls -l /data/data/${PACKAGE}/files`).split('\n').filter((l) => /adblock/.test(l)).map((l) => l.split(/\s+/).slice(4).filter((x) => !/:|-\d\d-/.test(x)).join(' ')), log: shell('logcat -d').split('\n').filter((l) => /AdBlocker|vireoadblock|OutOfMemory|Clamp target GC|lowmemorykiller/i.test(l) && !/Downloading|Downloaded valid|nativeloader/.test(l)).map((l) => l.slice(0, 300)).slice(0, 40) });
         shell(`am force-stop ${PACKAGE}`);
         const file = `/data/data/${PACKAGE}/shared_prefs/` + shell(`cd /data/data/${PACKAGE}/shared_prefs && grep -l minimal_home_search_migrated *.xml`).trim().split('\n')[0];
         const xml = shell(`cat ${file}`).replace('</map>', `<boolean name="web_engine_debug" value="true" /><boolean name="adblock_enabled" value="${on}" /></map>`);
