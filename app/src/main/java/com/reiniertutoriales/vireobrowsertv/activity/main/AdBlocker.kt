@@ -472,6 +472,7 @@ class AdBlocker @JvmOverloads constructor(
             adguardList("AdGuard Tracking Protection", "3.txt", "AdGuard Tracking Protection filter", listOf(
                 // ABC and the other Vocento papers load their menu, video and account scripts from here.
                 "@@||static.vocstatic.com/tag-manager/*/vtm.js\$script",
+                "@@||static.vocstatic.com/voonto2/*/voonto.js\$script",
                 // ESPN starts its sign-in and video session from here.
                 "@@||dcf.espn.com/*/prod/Bootstrap.js\$script"))
         )
