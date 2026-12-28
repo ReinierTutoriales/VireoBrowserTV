@@ -199,6 +199,24 @@ del disco, el comando espera: navegar antes lo descartaba. Atrás del mando, Aba
 simple previsualización siguen devolviendo a A. Límite: Atrás y Adelante se habilitan según el historial
 de A hasta que B se abre. Prueba: `BrowserNavigationTest`.
 
+**Teclas del mando configuradas.** Las teclas asignadas a Atrás, Inicio y Recargar actuaban sobre A con B
+previsualizada, y descartaban un historial que aún se leía. Siguen ya la misma regla que los botones de la
+cápsula. Reproducir, pausar y avanzar siguen en la página abierta, que es la que suena. Prueba: `BrowserNavigationTest`.
+
+**Ventana emergente mientras se previsualiza otra pestaña.** La tira guarda una posición, y cada pestaña
+que se abría o cerraba la devolvía a A: si una ventana emergente aparecía o se bloqueaba con B previsualizada,
+el siguiente comando iba a A. Ahora la tira busca la pestaña previsualizada y sigue en ella.
+Prueba: `BrowserNavigationTest`.
+
+**Diálogos de una página que no se ve.** Una ventana emergente aún en comprobación, o la página que la abrió,
+podía mostrar un `alert`, `confirm` o `prompt` encima de la pestaña abierta, incluso con los diálogos bloqueados:
+esa opción se consulta en la ventana de la página, que las ocultas no tienen. Ahora se cancelan.
+Prueba: `BackgroundPageBlockingTest`.
+
+**Resto del segundo plano (revisado, sin cambio).** Solo la pestaña abierta tiene ventana: al dejar de estarlo,
+`WebViewPageEngine.detach` la retira, y su progreso, visitas y permisos no llegan a la interfaz. Las demás no
+conservan WebView, salvo la que abrió una ventana emergente, que queda en pausa.
+
 **Descargas sin tamaño conocido.** El menú de enlaces y las webs que no indican el tamaño crean la
 descarga con 0 bytes, y 0 de 0 se leía como guardada: no se podía cancelar y, si el proceso moría,
 no se marcaba como fallida. Ahora empieza con tamaño desconocido. Prueba: `DownloadStateTest`.

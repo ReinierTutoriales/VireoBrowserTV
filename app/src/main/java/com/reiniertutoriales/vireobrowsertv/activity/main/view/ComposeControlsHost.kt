@@ -66,6 +66,9 @@ class ComposeControlsHost @JvmOverloads constructor(
         get() = selectedTab.intValue
         set(value) { selectedTab.intValue = value }
 
+    /** The selected tab as last published: while the list changes, [current] no longer points to it there. */
+    internal val selectedTabBeforeUpdate: BrowserTab? get() = tabs.getOrNull(current)?.tab
+
     init {
         val compose = ComposeView(context).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)

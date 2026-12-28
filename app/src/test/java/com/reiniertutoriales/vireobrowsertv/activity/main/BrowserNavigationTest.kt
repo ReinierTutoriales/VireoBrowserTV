@@ -104,6 +104,25 @@ class BrowserNavigationTest {
         assertSame(f.tab, f.tabs.currentTab.value)
     }
 
+    @Test fun aPopupThatComesAndGoesKeepsTheStripOnThePreviewedTab() = Fixture().use { f ->
+        f.tabs.workScope.cancel()
+        val previewed = BrowserTab(url = "https://previewed.test")
+        val popup = BrowserTab(url = "https://popup.test")
+        f.tabs.openTabs.observe({ f.activity.showTabsInStrip(it) })
+        f.tabs.openTabs.add(0, previewed)
+        assertSame("With the capsule closed it follows the shown tab", f.tab, f.activity.tabAtStripSelection())
+        f.activity.openCapsule()
+        tabCommand(f.activity, com.reiniertutoriales.vireobrowsertv.activity.main.view.tabs.TabCommand.Focus(0))
+        f.tabs.openTabs.add(popup)
+        assertSame(previewed, f.activity.tabAtStripSelection())
+        f.tabs.openTabs.remove(popup)
+        assertSame(previewed, f.activity.tabAtStripSelection())
+        f.tabs.openTabs.add(0, popup)
+        assertSame("Its position changed, not the tab", previewed, f.activity.tabAtStripSelection())
+        f.tabs.openTabs.remove(previewed)
+        assertSame("Without it, the shown tab", f.tab, f.activity.tabAtStripSelection())
+    }
+
     @Test fun livePageMetadataDoesNotReplaceTheTabUnderTheRemoteFocus() = Fixture().use { f ->
         f.tabs.workScope.cancel()
         val previewed = BrowserTab(url = "https://background.test")
@@ -179,6 +198,35 @@ class BrowserNavigationTest {
         Fixture().use { f ->
             assertEquals(listOf("load https://typed.test/"),
                 onPreviewedTab(f) { f.vb.controlsHost.onSubmitAddress!!.invoke("https://typed.test/") })
+        }
+    }
+
+    /** Runs a remote shortcut the way a key press does. */
+    private fun shortcut(f: Fixture, shortcut: com.reiniertutoriales.vireobrowsertv.singleton.shortcuts.RemoteShortcut) {
+        val shortcuts = com.reiniertutoriales.vireobrowsertv.singleton.shortcuts.Shortcuts(
+            f.activity.getSharedPreferences("shortcut-target-test", android.content.Context.MODE_PRIVATE))
+        shortcuts.set(shortcut, com.reiniertutoriales.vireobrowsertv.singleton.shortcuts.KeyBinding(KeyEvent.KEYCODE_F1))
+        for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+            shortcuts.handle(KeyEvent(action, KeyEvent.KEYCODE_F1), f.activity, f.tabs.currentTab.value)
+        }
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    @Test fun remoteShortcutsActOnThePreviewedTab() {
+        val remote = com.reiniertutoriales.vireobrowsertv.singleton.shortcuts.RemoteShortcut.REFRESH_PAGE
+        val back = com.reiniertutoriales.vireobrowsertv.singleton.shortcuts.RemoteShortcut.NAVIGATE_BACK
+        val home = com.reiniertutoriales.vireobrowsertv.singleton.shortcuts.RemoteShortcut.NAVIGATE_HOME
+        Fixture().use { f -> assertEquals(listOf("reload"), onPreviewedTab(f) { shortcut(f, remote) }) }
+        Fixture().use { f -> assertEquals(listOf("back"), onPreviewedTab(f) { shortcut(f, back) }) }
+        Fixture().use { f ->
+            assertEquals(listOf("load ${com.reiniertutoriales.vireobrowsertv.Config.HOME_URL_ALIAS}"),
+                onPreviewedTab(f) { shortcut(f, home) })
+        }
+        Fixture().use { f ->
+            f.activity.openCapsule()
+            shortcut(f, remote)
+            assertEquals("On the shown tab it runs with the capsule still open", 1, f.refreshed)
+            assertEquals(View.VISIBLE, f.vb.controlsOverlay.visibility)
         }
     }
 

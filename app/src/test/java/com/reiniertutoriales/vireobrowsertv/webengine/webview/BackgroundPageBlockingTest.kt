@@ -1,6 +1,8 @@
 package com.reiniertutoriales.vireobrowsertv.webengine.webview
 
 import android.net.Uri
+import android.webkit.JsPromptResult
+import android.webkit.JsResult
 import android.webkit.WebResourceRequest
 import com.reiniertutoriales.vireobrowsertv.VireoBrowserTVApp
 import com.reiniertutoriales.vireobrowsertv.adblock.AdVerdict
@@ -15,7 +17,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadow.api.Shadow
 import java.lang.reflect.Proxy
 
 /** A pop-up's opener runs on behind it; its requests and navigations are still filtered. */
@@ -37,12 +41,36 @@ class BackgroundPageBlockingTest {
     private val window = Proxy.newProxyInstance(PageWindow::class.java.classLoader, arrayOf(PageWindow::class.java)) { _, method, args ->
         when (method.name) {
             "getBlocksAds" -> true
+            "getBlocksDialogs" -> false
             "adVerdict" -> if (isAd(args[0])) AdVerdict.BLOCK else AdVerdict.ALLOW
             "isTabUnderAd" -> isAd(args[0])
             "interceptNavigation" -> false
             else -> null
         }
     } as PageWindow
+
+    @Test fun aPageThatIsNotShownCannotOpenDialogsOverTheOneThatIs() {
+        val app = RuntimeEnvironment.getApplication()
+        val engine = WebViewPageEngine(BrowserTab())
+        try {
+            val page = engine.createView(app) as BrowserWebView
+            val chrome = page.webChromeClient!!
+            fun answered(show: (JsPromptResult) -> Boolean): Boolean {
+                val result = Shadow.newInstanceOf(JsPromptResult::class.java)
+                return show(result).also { assertEquals("Cancelled, so its script goes on", it, shadowOf(result as JsResult).wasCancelled()) }
+            }
+            fun allDialogs() = listOf(
+                answered { chrome.onJsAlert(page, "https://site.test/", "text", it) },
+                answered { chrome.onJsConfirm(page, "https://site.test/", "text", it) },
+                answered { chrome.onJsPrompt(page, "https://site.test/", "text", "", it) },
+            )
+            assertEquals("A pop-up still being checked", listOf(true, true, true), allDialogs())
+            engine.attach(window, PointerLayout(app))
+            assertEquals("The shown page keeps its dialogs", listOf(false, false, false), allDialogs())
+            engine.detach(destroyView = false)
+            assertEquals("The opener behind its pop-up", listOf(true, true, true), allDialogs())
+        } finally { engine.detach(destroyView = true) }
+    }
 
     @Test fun anOpenerSetAsideForItsPopupIsStillFiltered() {
         val app = RuntimeEnvironment.getApplication()
