@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  CANDIDATE_RUN: ''
+  CANDIDATE_RUN: '52395145347'
 
 jobs:
   recorridos:
@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [publicada]
+        app: [candidata]
         part:
           - reload_on_previewed_tab home_on_previewed_tab address_on_previewed_tab menu_closes_previewed_tab
           - remote_key_on_previewed_tab background_tabs_are_silent hidden_window_shows_no_dialog
