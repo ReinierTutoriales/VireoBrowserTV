@@ -54,16 +54,9 @@ async function connect() {
     await send('Page.setLifecycleEventsEnabled', { enabled: true });
     return { send, on: (fn) => { listeners.add(fn); return () => listeners.delete(fn); }, close: () => socket.close() };
 }
-// Chromium logs the limit it chose. Without Android's quota at that moment it falls back to 20 MiB and
-// ignores the switch, so a run only counts once the log shows the size it is meant to measure.
-const cacheSize = () => Number(/HTTP Cache size is: (\d+)/.exec(shell("logcat -d | grep 'HTTP Cache size is' | tail -1"))?.[1] || 0);
-async function restartWithCache(expected) {
-    for (let i = 0; i < 8; i++) {
-        shell(`am force-stop ${PACKAGE}`); shell('logcat -c'); shell(`${START} -d https://example.com/`); await sleep(9000);
-        if (cacheSize() === expected) return print({ cacheSize: expected, tries: i + 1 });
-    }
-    throw new Error('HTTP cache size stayed at ' + cacheSize() + ', not ' + expected);
-}
+// Size in KB of the HTTP cache on disk. Chromium falls back to 20 MiB, ignoring the switch, when Android's
+// quota is not known yet: only a cache that grew past that limit proves the larger one was in effect.
+const cacheDisk = () => Math.max(0, ...shell(`find /data/data/${PACKAGE}/cache -type d -name '*Cache*' -exec du -sk {} +`).split('\n').filter((l) => /HTTP Cache/.test(l)).map((l) => parseInt(l, 10) || 0));
 async function prepare(flags, apk = process.argv[2]) {
     shell(`pm uninstall ${PACKAGE}`); print({ install: adb('install', '-g', apk).trim().slice(-60) });
     shell('rm -f /data/local/tmp/webview-command-line');
@@ -107,7 +100,7 @@ async function cache() {
             catch (error) { r = { failure: String(error).slice(0, 100) }; try { cdp.close(); } catch { } cdp = await revive(); }
             rows[pass].push(r); print({ pass, site, ...r });
         }
-        print({ pass, disk: shell(`find /data/data/${PACKAGE} -type d -name '*Cache*' -exec du -sk {} + ; true`).trim().split('\n') });
+        print({ pass, disk: cacheDisk() });
     }
     cdp.close();
     return rows;
@@ -116,9 +109,9 @@ async function cache() {
 function compareCache(results) {
     const valid = SITES.map((_, i) => i).filter((i) => results.every((r) => r.rows.every((pass) => pass[i] && !pass[i].failure)));
     print({ coverage: `${valid.length}/${SITES.length}`, excluded: SITES.filter((_, i) => !valid.includes(i)) });
-    for (const { name, round, rows } of results) rows.forEach((all, pass) => {
+    for (const { name, round, rows, disk } of results) rows.forEach((all, pass) => {
         const r = valid.map((i) => all[i]), sum = (key) => r.reduce((total, x) => total + x[key], 0);
-        print({ SUMMARY: 'cache', name, round, pass, kb: sum('kb'), net: sum('net'), cached: sum('cached'), fcp: median(r.map((x) => x.fcp)), dcl: median(r.map((x) => x.dcl)), load: median(r.map((x) => x.load)) });
+        print({ SUMMARY: 'cache', name, round, pass, disk, effective: name === 'normal' || disk > 25000, kb: sum('kb'), net: sum('net'), cached: sum('cached'), fcp: median(r.map((x) => x.fcp)), dcl: median(r.map((x) => x.dcl)), load: median(r.map((x) => x.load)) });
     });
     return valid.length;
 }
@@ -131,7 +124,18 @@ async function revive() {
 function focused() {
     shell('uiautomator dump /data/local/tmp/ui.xml');
     const node = shell('cat /data/local/tmp/ui.xml').match(/<node [^>]*>/g)?.find((n) => / focused="true"/.test(n));
-    return node ? /resource-id="([^"]*)"/.exec(node)[1] || /class="([^"]*)"/.exec(node)[1] : '';
+    return node ? idOf(node) || /class="([^"]*)"/.exec(node)[1] : '';
+}
+const idOf = (node) => /resource-id="([^"]*)"/.exec(node)?.[1] || '';
+/** The D-pad key that brings focus from its card toward [target], read from where both are drawn. */
+function keyToward(target) {
+    const nodes = shell('cat /data/local/tmp/ui.xml').match(/<node [^>]*>/g) || [];
+    const box = (node) => node && /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(node).slice(1).map(Number);
+    const from = box(nodes.find((n) => / focused="true"/.test(n))), to = box(nodes.find((n) => idOf(n) === target));
+    if (!from || !to) return 20;
+    if (to[1] >= from[3]) return 20;
+    if (to[3] <= from[1]) return 19;
+    return to[0] < from[0] ? 21 : 22;
 }
 const CARDS = [['https://es.wikipedia.org/', 'https://www.bbc.com/', 'https://www.marca.com/', 'https://github.com/'],
     ['https://www.infobae.com/', 'https://www.xataka.com/', 'https://www.lavanguardia.com/', 'https://www.speedtest.net/']];
@@ -153,7 +157,7 @@ async function cards() {
                 await openHome();
                 let at = focused();
                 for (let i = 0; i < 8 && !at.startsWith(HOME); i++) { shell('input keyevent 20'); await sleep(500); at = focused(); }
-                for (let i = 0; i < 6 && at !== HOME + 'shortcut:' + site; i++) { shell('input keyevent 22'); await sleep(500); at = focused(); }
+                for (let i = 0; i < 6 && at !== HOME + 'shortcut:' + site; i++) { shell('input keyevent ' + keyToward(HOME + 'shortcut:' + site)); await sleep(500); at = focused(); }
                 if (at !== HOME + 'shortcut:' + site) throw new Error('card not reached: ' + at);
                 await sleep(1000); shell('input keyevent 23'); await sleep(9000);
                 const page = await connect();
@@ -238,12 +242,11 @@ function compareBack(results) {
     print({ netem: nic, out: execSync(`sudo tc qdisc add dev ${nic} root netem delay 40ms limit 20000 2>&1; tc qdisc show dev ${nic}`, { encoding: 'utf8' }) });
     print({ webview: shell('dumpsys webviewupdate').split('\n').slice(0, 4).join(' '), storage: shell('df -h /data | tail -1').trim() });
     const names = Object.keys(VARIANTS), results = []; let complete = true;
-    for (let round = 0; round < 2; round++) for (const name of round % 2 ? names.slice().reverse() : names) {
+    for (let round = 0; round < (MODE === 'cache' ? 3 : 2); round++) for (const name of round % 2 ? names.slice().reverse() : names) {
         try {
             await prepare(VARIANTS[name], MODE === 'anticipo' && name === 'anticipo' ? process.argv[3] : process.argv[2]);
             if (MODE === 'cache') {
-                await restartWithCache(name === 'normal' ? 20971520 : 134217728);
-                results.push({ name, round, rows: await cache() });
+                const rows = await cache(); results.push({ name, round, rows, disk: cacheDisk() });
             } else if (MODE === 'anticipo') results.push({ name, round, rows: await cards() });
             else results.push({ name, round, rows: await back() });
         } catch (error) { complete = false; print({ name, round, failure: String(error.stack || error).slice(0, 400), log: shell('logcat -d -t 40 *:E').slice(-1500) }); }
