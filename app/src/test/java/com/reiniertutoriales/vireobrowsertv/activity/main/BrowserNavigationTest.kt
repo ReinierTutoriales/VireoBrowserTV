@@ -247,7 +247,7 @@ class BrowserNavigationTest {
 
     @Test fun aCommandWaitsForTheHistoryStillBeingRead() = Fixture().use { f ->
         val reading = kotlinx.coroutines.Job()
-        f.tabs.restoreJob = reading
+        TabStore::class.java.getDeclaredField("restoreJob").apply { isAccessible = true }.set(f.tabs, reading)
         f.activity.openCapsule()
         commands(f).reload()
         shadowOf(Looper.getMainLooper()).idle()
