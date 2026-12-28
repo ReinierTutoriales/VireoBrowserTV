@@ -282,32 +282,69 @@ async function leaks() {
     fs.writeFileSync('prefs.xml', shell(`cat ${file}`).replace('</map>', '<boolean name="web_engine_debug" value="true" /><boolean name="adblock_enabled" value="true" /></map>'));
     adb('push', 'prefs.xml', '/data/local/tmp/prefs.xml'); shell(`cat /data/local/tmp/prefs.xml > ${file}`);
     shell(start); await sleep(75000); // The lists download and compile here.
+    let completed = 0;
     for (const site of sites) {
+        let cdp;
         try {
-            const cdp = await connect(); const seen = new Map();
+            try { cdp = await connect(); }
+            catch {
+                // A dead debugging endpoint must not invalidate all remaining pages.
+                if (!pid()) shell(start);
+                await sleep(5000);
+                cdp = await connect();
+            }
+            const seen = new Map(), sent = [];
+            const source = (response) => response.fromDiskCache ? 'cache' : response.fromServiceWorker ?
+                'worker' : response.remoteIPAddress ? 'net' : response.status;
             cdp.on(({ method, params }) => {
-                if (method === 'Network.requestWillBeSent') seen.set(params.requestId, [params.type, params.request.method, params.request.url.slice(0, 260), 'none', 0]);
-                const q = seen.get(params.requestId); if (!q) return;
-                if (method === 'Network.responseReceived') q[3] = params.response.remoteIPAddress ? 'net' : params.response.status;
+                if (method === 'Network.requestWillBeSent') {
+                    const previous = seen.get(params.requestId);
+                    if (previous && params.redirectResponse) previous[3] = source(params.redirectResponse);
+                    let address;
+                    try { address = new URL(params.request.url); } catch { seen.delete(params.requestId); return; }
+                    if (!address || !["https:", "http:"].includes(address.protocol)) {
+                        seen.delete(params.requestId);
+                        return;
+                    }
+                    const entry = [params.type, params.request.method, address.origin + address.pathname, 'none', 0];
+                    seen.set(params.requestId, entry);
+                    sent.push(entry);
+                }
+                const q = seen.get(params.requestId);
+                if (!q) return;
+                if (method === 'Network.requestServedFromCache') q[3] = 'cache';
+                if (method === 'Network.responseReceived' && q[3] !== 'cache') q[3] = source(params.response);
+                if (method === 'Network.loadingFailed' && q[3] === 'none') q[3] = 'failed';
                 if (method === 'Network.loadingFinished') q[4] = Math.round(params.encodedDataLength / 1024);
             });
-            for (const domain of ['Network', 'Page']) await cdp.send(domain + '.enable');
-            await cdp.send('Page.navigate', { url: site }); await sleep(11000);
+            for (const domain of ['Network', 'Page']) {
+                const enabled = await cdp.send(domain + '.enable');
+                if (enabled.error) throw new Error(enabled.error);
+            }
+            const navigation = await cdp.send('Page.navigate', { url: site });
+            if (navigation.error || navigation.errorText) throw new Error(navigation.error || navigation.errorText);
+            await sleep(11000);
             await cdp.send('Runtime.evaluate', { expression: 'scrollTo(0, innerHeight * 2)' }); await sleep(4000);
-            const r = await cdp.send('Runtime.evaluate', { returnByValue: true, expression: "(() => { const t = document.body.innerText; const m = /.{0,120}(ad.?block|bloqueador|adblocker|ad blocker|werbeblocker|bloqueur).{0,160}/i.exec(t); return { url: location.href, text: t.length, title: document.title.slice(0, 60), notice: m && m[0], locked: getComputedStyle(document.body).overflow + '/' + getComputedStyle(document.documentElement).overflow }; })()" });
-            const sent = [...seen.values()]; for (const q of sent) { try { hosts.add(new URL(q[2]).hostname); } catch { } }
+            const r = await cdp.send('Runtime.evaluate', { returnByValue: true, expression: "(() => { const t = document.body.innerText; const m = /.{0,120}(ad.?block|bloqueador|adblocker|ad blocker|werbeblocker|bloqueur).{0,160}/i.exec(t); return { url: location.origin + location.pathname, text: t.length, title: document.title.slice(0, 60), notice: m && m[0], locked: getComputedStyle(document.body).overflow + '/' + getComputedStyle(document.documentElement).overflow }; })()" });
+            const net = sent.filter((q) => q[3] === 'net');
+            for (const q of net) hosts.add(new URL(q[2]).hostname);
             for (let i = 0; i < sent.length; i += 40) print({ step: 'log', name: 'nueva', round: 0, site, sent: sent.slice(i, i + 40) });
-            print({ step: 'leak', site, requests: sent.length, ...(r.result?.value || {}) });
-            shot(site.replace(/https:..(www.)?/, '').split('/')[0]); cdp.close();
+            if (!r.result?.value || !sent.some((q) => q[0] === 'Document')) throw new Error('Missing document or DOM capture');
+            print({ step: 'leak', site, requests: sent.length, networkResponses: net.length, ...r.result.value });
+            completed++;
+            shot(site.replace(/https:..(www.)?/, '').split('/')[0]);
         } catch (error) { print({ step: 'leak', site, failure: String(error).slice(0, 150) }); }
+        finally { cdp?.close(); }
     }
     const names = {};
     for (const host of hosts) { try { names[host] = await require('dns').promises.resolveCname(host); } catch { } }
+    print({ step: 'coverage', planned: sites.length, completed, missing: sites.length - completed });
     const list = Object.entries(names); for (let i = 0; i < list.length; i += 60) print({ step: 'cname', names: list.slice(i, i + 60) });
+    return completed > 0 && completed === sites.length;
 }
 (async () => {
     if (process.env.MODE === 'compare') { await compare(); process.exit(0); }
-    if (process.env.MODE === 'leaks') { await leaks(); process.exit(0); }
+    if (process.env.MODE === 'leaks') { process.exit((await leaks()) ? 0 : 1); }
     const start = `am start -W -n ${PACKAGE}/.activity.main.MainActivity`;
     print({ step: 'first start', out: shell(start).replace(/\s+/g, ' ') });
     await sleep(15000);
