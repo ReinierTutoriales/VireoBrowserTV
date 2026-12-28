@@ -799,7 +799,7 @@ mod tests {
     #[test]
     fn image_rules_for_a_whole_hostname_match_images_of_that_host_only() {
         let rules = "click.mail.shop.test$image\nview.gone.mail.test$image\n@@||free.click.mail.shop.test^\n\
-            my.ad.jpg$image\nbanner.gif$image\n-ad.jpg.pagespeed.$image";
+            one.mail.test$image\none.mail.test$image,badfilter\ntwo.mail.test$badfilter,image\ntwo.mail.test$image\nmy.ad.jpg$image\nbanner.gif$image\n-ad.jpg.pagespeed.$image";
         let engine = engine_for(rules);
         let restored = Blocker::deserialize(&engine.serialize(), NOOPJS).unwrap();
         let blocked = |url: &str, kind: &str| {
@@ -814,6 +814,8 @@ mod tests {
         assert!(!blocked("https://click.mail.shop.test/lib.js", "script"));
         assert!(!blocked("https://free.click.mail.shop.test/o", "image"));
         assert!(!blocked("https://news.test/?from=click.mail.shop.test", "image"));
+        assert!(!blocked("https://one.mail.test/open", "image"));
+        assert!(!blocked("https://two.mail.test/open", "image"));
         // File names stay text that is looked for in the whole URL.
         assert!(blocked("https://news.test/img/my.ad.jpg", "image"));
         assert!(blocked("https://news.test/img/banner.gif?1", "image"));

@@ -43,13 +43,17 @@ fn is_host(host: &str) -> bool {
 /// The engine would look for that text anywhere in the URL; here it has to be the hostname, which is
 /// what those rules mean. A file name (`ad.jpg$image`) has to stay in the engine: two dots
 /// and a last label of letters that is not an image format tell them apart.
-fn parse_image(line: &str) -> Option<&str> {
-    let host = line.strip_suffix("$image")?;
+fn parse_image(line: &str) -> Option<(&str, usize, bool)> {
+    let (host, disabled) = if let Some(host) = line.strip_suffix("$image") {
+        (host, false)
+    } else {
+        (line.strip_suffix("$image,badfilter").or_else(|| line.strip_suffix("$badfilter,image"))?, true)
+    };
     let (rest, last) = host.rsplit_once('.')?;
     let name = is_host(host) && !host.starts_with('-') && rest.contains('.') && last.len() > 1 &&
         last.bytes().all(|b| b.is_ascii_lowercase()) &&
         !["gif", "png", "jpg", "jpeg", "webp", "svg", "avif", "bmp", "ico", "php", "js", "html", "aspx"].contains(&last);
-    name.then_some(host)
+    name.then_some((host, IMAGE, disabled))
 }
 
 /// Hostname, table and whether the line is a `$badfilter` that disables that same rule.
@@ -82,11 +86,7 @@ fn hash(host: &str) -> u64 {
 impl HostsBuilder {
     /// Takes the line when it is one of these rules.
     pub fn take(&mut self, line: &str) -> bool {
-        if let Some(host) = parse_image(line) {
-            self.hosts.tables[IMAGE].push(hash(host));
-            return true;
-        }
-        let Some((host, table, disabled)) = parse(line) else { return false };
+        let Some((host, table, disabled)) = parse(line).or_else(|| parse_image(line)) else { return false };
         if disabled {
             self.disabled[table].insert(hash(host));
         } else {

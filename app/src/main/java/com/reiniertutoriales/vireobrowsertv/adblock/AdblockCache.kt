@@ -14,8 +14,9 @@ internal object AdblockCache {
      * v9: generic `#@#` exceptions, ignored options and unmatched scriptlet quotes are applied.
      * v10: whole-hostname rules live in their own table of the native container.
      * v11: so do the hostnames blocked only for images.
+     * v12: rebuild image tables with disabled rules removed.
      */
-    const val REVISION = "v11"
+    const val REVISION = "v12"
 
     const val MAX_LIST_CHARS = 8 * 1024 * 1024
     const val MAX_GENERATION_CHARS = 24 * 1024 * 1024
