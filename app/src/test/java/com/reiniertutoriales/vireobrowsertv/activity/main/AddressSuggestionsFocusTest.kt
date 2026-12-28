@@ -71,12 +71,16 @@ class AddressSuggestionsFocusTest {
 
     @Test fun refreshedSuggestionsKeepTheFocusedAddressAndDownStopsAtTheLast() {
         val view = suggestions()
+        val reported = mutableListOf<String>()
+        view.onFocusedUrl = { reported += it }
         show(view, listOf(first, second))
         compose.runOnUiThread { assertTrue(view.focusFirst()) }
         compose.waitForIdle()
         assertEquals("suggestion_${first.url}", focusedTag())
         compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionDown) }
         assertEquals("suggestion_${second.url}", focusedTag())
+        assertEquals("The focused address is reported so its connection can be opened",
+            listOf(first.url, second.url), reported)
         // Down on the last row stays there.
         compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionDown) }
         assertEquals("suggestion_${second.url}", focusedTag())

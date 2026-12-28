@@ -46,6 +46,8 @@ import com.reiniertutoriales.vireobrowsertv.model.BrowserTab
 import com.reiniertutoriales.vireobrowsertv.model.Favorite
 import com.reiniertutoriales.vireobrowsertv.singleton.AppDatabase
 import com.reiniertutoriales.vireobrowsertv.utils.activemodel.ScreenModels
+import com.reiniertutoriales.vireobrowsertv.webengine.EngineBackend
+import com.reiniertutoriales.vireobrowsertv.webengine.Engines
 import com.reiniertutoriales.vireobrowsertv.webengine.PageEngine
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
@@ -457,6 +459,35 @@ class NativeHomeTest {
         assertFalse(f.activity.isFinishing)
         assertEquals(View.INVISIBLE, f.vb.controlsOverlay.visibility)
         assertSame(f.tab, f.tabs.currentTab.value)
+    }
+
+    @Test fun aFocusedCardOpensItsConnectionOnceItKeepsTheFocusAndNeverInPrivateMode() {
+        val connected = mutableListOf<String>()
+        val restore = Engines.replaceForTest(object : EngineBackend {
+            override fun create(tab: BrowserTab): PageEngine = error("unused")
+            override suspend fun clearCache(context: android.content.Context) {}
+            override val version = "test"
+            override fun preconnect(origin: String) { connected += origin }
+        })
+        try {
+            Fixture().use { f ->
+                f.home.update(f.tab)
+                f.finishRead("{\"raw\":\"[\\\"https://one.test/path?q=1\\\"]\",\"hidden\":false}")
+                val card = compose.onNodeWithTag("home_tile_shortcut:https://one.test/path?q=1")
+                card.requestFocus()
+                f.drain()
+                shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(500))
+                assertEquals("Private mode contacts nothing ahead", emptyList<String>(), connected)
+                AppContext.config.privateBrowsing = false
+                compose.onNodeWithTag("home_tile_youtube").requestFocus()
+                compose.waitForIdle()
+                card.requestFocus()
+                compose.waitForIdle()
+                shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(500))
+                assertEquals("Only the origin of the card that kept the focus", "https://one.test/", connected.last())
+                assertNull("Focus never opens the page", f.loadedUrl)
+            }
+        } finally { restore() }
     }
 
     private inner class Fixture : AutoCloseable {

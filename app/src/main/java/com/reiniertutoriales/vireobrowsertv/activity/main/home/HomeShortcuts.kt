@@ -26,6 +26,7 @@ internal data class HomeShortcuts(val urls: List<String> = emptyList(), val yout
         const val HIDDEN_KEY = "vireo.home.youtube.hidden.v1"
         const val ORDER_KEY = "vireo.home.order.v1"
         const val YOUTUBE = "https://m.youtube.com/"
+        const val SEARCH = "https://duckduckgo.com/"
         /** YouTube, up to 48 favorites and [MAX] shortcuts. */
         private const val MAX_ORDER = 1 + 48 + MAX
 
@@ -63,7 +64,7 @@ internal data class HomeShortcuts(val urls: List<String> = emptyList(), val yout
         fun isYoutube(url: String) = url in setOf(YOUTUBE, "https://www.youtube.com/", "https://youtube.com/")
 
         fun search(query: String): String? = query.trim().takeIf { it.isNotEmpty() }?.let {
-            "https://duckduckgo.com/?q=${Uri.encode(it)}"
+            "$SEARCH?q=${Uri.encode(it)}"
         }
     }
 }

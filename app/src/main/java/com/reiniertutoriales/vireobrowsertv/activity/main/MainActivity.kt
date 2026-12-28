@@ -539,6 +539,8 @@ open class MainActivity : ComponentActivity() {
         vb.controlsHost.onCancelAddress = { onAddressInputCancelled() }
         vb.controlsHost.onAddressDraftChanged = { onAddressTyped(it) }
         vb.controlsHost.onFocusSuggestions = { focusSuggestions() }
+        vb.controlsHost.onAddressEditingChanged = { editing -> warmup.onFocus(config.searchAddress.value.takeIf { editing }) }
+        vb.vSuggestions.onFocusedUrl = { warmup.onFocus(it) }
         vb.vSuggestions.onPick = { vb.controlsHost.submit(it.url) }
         vb.vSuggestions.onExitUp = { vb.controlsHost.focusAddressEditor() }
         val actions = BrowserCommandActions(
@@ -706,6 +708,8 @@ open class MainActivity : ComponentActivity() {
     }
 
     // Navigation
+
+    internal val warmup = ConnectionWarmup({ lifecycleScope }, { !config.privateBrowsing }, Engines::preconnect)
 
     fun navigate(url: String) {
         val tab = tabStore.currentTab.value
