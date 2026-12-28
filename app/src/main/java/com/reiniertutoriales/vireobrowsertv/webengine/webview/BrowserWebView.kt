@@ -14,6 +14,8 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import android.view.MotionEvent
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
 import android.webkit.WebBackForwardList
 import android.webkit.WebView
 import androidx.core.graphics.createBitmap
@@ -23,6 +25,7 @@ import androidx.webkit.WebViewFeature
 import com.reiniertutoriales.vireobrowsertv.AppContext
 import com.reiniertutoriales.vireobrowsertv.Config
 import com.reiniertutoriales.vireobrowsertv.utils.RemoteInput
+import com.reiniertutoriales.vireobrowsertv.utils.forgetTyping
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -167,6 +170,10 @@ open class BrowserWebView(context: Context, internal val engine: WebViewPageEngi
     /** In pointer mode the stick and D-pad drive the pointer, not the page. */
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean =
         if (pointerMode && RemoteInput.isNavigationSource(event)) false else super.dispatchGenericMotionEvent(event)
+
+    /** What is typed in a private page must not teach the keyboard new words. */
+    override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? =
+        super.onCreateInputConnection(outAttrs).also { if (engine.tab.incognito) outAttrs.forgetTyping() }
 
     fun usePointer(enabled: Boolean) {
         pointerMode = enabled
