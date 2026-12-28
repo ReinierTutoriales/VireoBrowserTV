@@ -9,13 +9,10 @@ import android.os.Bundle
 import android.util.Log
 import android.view.View
 import android.view.ViewGroup
-import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import androidx.core.net.toUri
 import androidx.webkit.WebViewCompat
 import com.reiniertutoriales.vireobrowsertv.AppContext
-import com.reiniertutoriales.vireobrowsertv.adblock.AdVerdict
-import com.reiniertutoriales.vireobrowsertv.adblock.AdblockRequestClassifier
 import com.reiniertutoriales.vireobrowsertv.model.BrowserTab
 import com.reiniertutoriales.vireobrowsertv.utils.BundleBytes
 import com.reiniertutoriales.vireobrowsertv.webengine.PageEngine
@@ -272,21 +269,6 @@ class WebViewPageEngine(val tab: BrowserTab) : PageEngine {
         val generation = webView?.permissions?.generation ?: return
         val code = window?.requestPermissions(permissions) ?: return
         permissionRequests[code] = location to generation
-    }
-
-    /** The request classified once and matched once (or found in the decision cache). */
-    internal fun adVerdict(request: WebResourceRequest, page: Uri): AdVerdict {
-        val target = blocking ?: return AdVerdict.ALLOW
-        val url = request.url
-        val mainFrame = request.isForMainFrame
-        val method = request.method ?: "GET"
-        val headers = request.requestHeaders.orEmpty()
-        return target.adVerdict(
-            url,
-            AdblockRequestClassifier.classify(url, headers, mainFrame, method),
-            AdblockRequestClassifier.pageContext(url, page, mainFrame, headers),
-            method,
-        )
     }
 
     internal fun onCreateWindow(dialog: Boolean, userGesture: Boolean): BrowserWebView? =

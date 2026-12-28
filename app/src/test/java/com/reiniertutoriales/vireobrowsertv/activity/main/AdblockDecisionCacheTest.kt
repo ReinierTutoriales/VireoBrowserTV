@@ -59,6 +59,22 @@ class AdblockDecisionCacheTest {
         override fun serialize(file: File) = true
     }
 
+    @Test fun detectorReportsAndOtherSubdomainsStillReachTheLists() {
+        val model = AdBlocker(autoLoad = false)
+        val blocker = Blocker(true)
+        val page = Uri.parse("https://news.test/")
+        val marker = "https://www.adblockanalytics.com/google-adsense.js"
+        try {
+            install(model, blocker)
+            assertFalse(model.isAd(Uri.parse(marker), "script", page))
+            assertTrue(model.isAd(Uri.parse("$marker?id=1"), "script", page))
+            assertTrue(model.verdict(Uri.parse(marker), "ping", page, "POST").blocked)
+            assertTrue(model.isAd(Uri.parse("https://other.adblockanalytics.com/event"), "xhr", page))
+            assertTrue(model.isAd(Uri.parse("https://www.adblockanalytics.com/report"), "image", page))
+            assertEquals(4, blocker.calls)
+        } finally { model.clear() }
+    }
+
     @Test fun aNewRequestIsMatchedOnceAndARepeatedOneNotAtAllRedirectIncluded() {
         val model = AdBlocker(autoLoad = false)
         val noop = AdVerdict.redirect("data:application/javascript;base64,KGZ1bmN0aW9uKCl7fSkoKQ==")

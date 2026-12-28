@@ -22,13 +22,14 @@ import java.lang.reflect.Proxy
 @RunWith(RobolectricTestRunner::class)
 @Config(application = VireoBrowserTVApp::class, sdk = [28])
 class BackgroundPageBlockingTest {
-    private class Request(private val address: String, private val mainFrame: Boolean) : WebResourceRequest {
+    private class Request(private val address: String, private val mainFrame: Boolean,
+        private val headers: Map<String, String> = emptyMap(), private val verb: String = "GET") : WebResourceRequest {
         override fun getUrl(): Uri = Uri.parse(address)
         override fun isForMainFrame() = mainFrame
         override fun isRedirect() = false
         override fun hasGesture() = false
-        override fun getMethod() = "GET"
-        override fun getRequestHeaders() = emptyMap<String, String>()
+        override fun getMethod() = verb
+        override fun getRequestHeaders() = headers
     }
 
     private fun isAd(url: Any?) = (url as Uri).host == "ads.test"
@@ -59,5 +60,32 @@ class BackgroundPageBlockingTest {
             assertNull(client.shouldInterceptRequest(page, Request("https://site.test/app.js", mainFrame = false)))
         } finally { engine.detach(destroyView = true) }
         assertNull("A destroyed page keeps no window", engine.blocking)
+    }
+
+    @Test fun aLinkPingNeverLeavesEvenWhenNoListKnowsItsAddress() {
+        val app = RuntimeEnvironment.getApplication()
+        val engine = WebViewPageEngine(BrowserTab())
+        try {
+            val page = engine.createView(app) as BrowserWebView
+            page.currentOriginalUrl = Uri.parse("https://site.test/")
+            engine.attach(window, PointerLayout(app))
+            val ping = Request("https://site.test/click", mainFrame = false,
+                headers = mapOf("Ping-To" to "https://other.test/", "Content-Type" to "text/ping"), verb = "POST")
+            assertEquals(403, page.webViewClient.shouldInterceptRequest(page, ping)!!.statusCode)
+            assertNull(page.webViewClient.shouldInterceptRequest(page, Request("https://site.test/click", mainFrame = false, verb = "POST")))
+        } finally { engine.detach(destroyView = true) }
+    }
+
+    @Test fun aHeadProbeOfAReplacedLibraryReadsTheSizeOfTheRealOne() {
+        val app = RuntimeEnvironment.getApplication()
+        val url = Uri.parse("https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js")
+        fun size(method: String, address: Uri = url) = BlockedResponses
+            .answer(app, address, emptyMap(), "xhr", AdVerdict.BLOCK, method).responseHeaders?.get("Content-Length")
+        assertTrue(size("HEAD")!!.toInt() > 40_000)
+        val image = BlockedResponses.answer(app, Uri.parse("https://ads.test/t.gif"), emptyMap(), "image", AdVerdict.BLOCK, "HEAD")
+        assertNull(image.responseHeaders["Content-Length"])
+        assertEquals(-1, image.data.read())
+        assertNull("The body of a GET has its own size", size("GET"))
+        assertNull("A plain block stays a block", size("HEAD", Uri.parse("https://ads.test/a.js")))
     }
 }

@@ -2207,19 +2207,57 @@
     if (!youtube && !data.generichide && typeof bridge.hiddenSelectors === 'function') {
         var seenClasses = new Set(), seenIds = new Set(), seenClassTexts = new Set(), budget = 4000;
         var attributeOf = Element.prototype.getAttribute;
+        // FilterBridge rejects the entire call if classes and IDs together exceed 64 Ki characters.
+        var selectorLimit = 64 * 1024;
+        var takeNames = function (names, limit) {
+            var count = 0, size = 0;
+            while (count < names.length) {
+                size += names[count].length + (count ? 1 : 0);
+                if (size > limit) break;
+                count++;
+            }
+            if (count < names.length) return names.splice(0, count).join(' ');
+            var text = names.join(' ');
+            names.length = 0;
+            return text;
+        };
         var newClasses = [], newIds = [], queue = new Set(), scheduled = false, genericSheet = null, genericRules = 0, genericStyle = null;
         var genericWork = [], genericCursor = 0;
         var genericClock = typeof performance === 'object' && typeof performance.now === 'function' ?
             function () { return performance.now(); } : function () { return Date.now(); };
+        // "Ad blocker detected" checks add an empty block with an ad's name straight to the body and
+        // look whether it was hidden. An empty block shows nothing, so it can stay: it is read once
+        // something is put in it.
+        var emptyBlocks = new WeakSet();
+        var isEmptyBlock = function (el) {
+            return el.parentNode === document.body && el.nodeName === 'DIV' && !el.firstElementChild &&
+                !/\S/.test(el.textContent);
+        };
+        // The same check, out of sight: these places are never where a real ad is shown.
+        var unlessBait = [' -999', ' -1000', ' -2000', ' -3000', ' -5000', ':-999', ':-1000', ':-2000', ':-3000', ':-5000',
+            ' height: 1px', ' height:1px', ';height:1px'].map(function (text) { return ':not([style*="' + text + '"])'; }).join('');
         var collect = function (el) {
+            if (isEmptyBlock(el)) { emptyBlocks.add(el); return; }
             var id = attributeOf.call(el, 'id');
-            if (id && !seenIds.has(id) && seenIds.size < budget && !/\s/.test(id)) {
+            if (id && id.length <= selectorLimit && !seenIds.has(id) && seenIds.size < budget && !/\s/.test(id)) {
                 seenIds.add(id); newIds.push(id);
             }
             // Rows and cards repeat the same class text: it is split once, and no classList object
             // is created for each element of the page.
             var classes = attributeOf.call(el, 'class');
             if (!classes || seenClassTexts.has(classes)) return;
+            if (seenClasses.size >= budget) return;
+            if (classes.length > 1024) {
+                // A generated class attribute can contain thousands of tokens. Never retain the
+                // whole attribute in the text cache or allocate a split array for the unused tail.
+                var token = /\S+/g, match;
+                while (seenClasses.size < budget && (match = token.exec(classes))) {
+                    if (match[0].length <= selectorLimit && !seenClasses.has(match[0])) {
+                        seenClasses.add(match[0]); newClasses.push(match[0]);
+                    }
+                }
+                return;
+            }
             if (seenClassTexts.size < budget) seenClassTexts.add(classes);
             var list = classes.split(/\s+/);
             for (var i = 0; i < list.length && seenClasses.size < budget; i++) {
@@ -2235,7 +2273,7 @@
                 } catch (_) { genericSheet = null; }
             }
             for (var i = 0; i < selectors.length; i++) {
-                var rule = selectors[i] + '{display:none!important}';
+                var rule = selectors[i] + (/::/.test(selectors[i]) ? '' : unlessBait) + '{display:none!important}';
                 try {
                     if (genericSheet) { insertRule.call(genericSheet, rule, genericRules); genericRules++; continue; }
                 } catch (_) { continue; }
@@ -2290,8 +2328,13 @@
             }
             if (!newClasses.length && !newIds.length) return;
             var result = [];
-            try { result = parseJson(bridge.hiddenSelectors(href, newClasses.join(' '), newIds.join(' ')) || '[]'); } catch (_) {}
-            newClasses = []; newIds = [];
+            var ids = takeNames(newIds, selectorLimit);
+            var classes = takeNames(newClasses, selectorLimit - ids.length);
+            if (!scheduled && (newClasses.length || newIds.length)) {
+                scheduled = true;
+                setTimeout(flushGeneric, 16);
+            }
+            try { result = parseJson(bridge.hiddenSelectors(href, classes, ids) || '[]'); } catch (_) {}
             if (Array.isArray(result) && result.length) addGeneric(result);
         };
         var enqueue = function (node) {
@@ -2331,6 +2374,10 @@
                         }
                         collect(target);
                         continue;
+                    }
+                    if (emptyBlocks.has(mutation.target)) {
+                        emptyBlocks.delete(mutation.target);
+                        collect(mutation.target);
                     }
                     var added = mutation.addedNodes;
                     for (var a = 0; a < added.length; a++) enqueue(added[a]);

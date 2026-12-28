@@ -49,7 +49,7 @@ class AdBlocker @JvmOverloads constructor(
         // No server reached (TV started before Wi-Fi, DNS down): retry soon. Regaining the network
         // also retries immediately, see updateIfDue().
         private const val FAILURE_RETRY_MINUTES = 60
-        private const val BAIT_HOST = "adblockanalytics.com"
+        private const val BAIT_SCRIPT = "https://www.adblockanalytics.com/google-adsense.js"
         private const val EASY_PRIVACY_URL = "https://easylist.to/easylist/easyprivacy.txt"
         private const val EASY_LIST_SPANISH_URL = "https://easylist-downloads.adblockplus.org/easylistspanish.txt"
         private const val UBO_PRIMARY = "https://ublockorigin.github.io/uAssets/filters/"
@@ -461,7 +461,9 @@ class AdBlocker @JvmOverloads constructor(
             uboList("uBlock Privacy", "privacy.txt", optional = true),
             // Last, so the size limit never costs a rule of the lists above.
             adguardList("AdGuard Base", "2_without_easylist.txt", "AdGuard Base filter"),
-            adguardList("AdGuard Spanish/Portuguese", "9.txt", "AdGuard Spanish/Portuguese filter")
+            adguardList("AdGuard Spanish/Portuguese", "9.txt", "AdGuard Spanish/Portuguese filter"),
+            // Trackers that a site serves under its own name, which no other list here knows.
+            adguardList("AdGuard Tracking Protection", "3.txt", "AdGuard Tracking Protection filter")
         )
     }
 
@@ -687,9 +689,10 @@ class AdBlocker @JvmOverloads constructor(
         val baseHost = baseUri.host?.lowercase(Locale.ROOT)?.trimEnd('.')?.takeIf { it.isNotEmpty() }
             ?: return AdVerdict.ALLOW
         val current = installedClient ?: return AdVerdict.ALLOW
-        if (isDetectorBait(url)) return AdVerdict.ALLOW
         val text = url.toString()
         val normalizedMethod = method.trim().uppercase(Locale.ROOT).ifEmpty { "GET" }
+        // Only the known static probe bypasses matching. Other paths, queries and reports use the lists.
+        if (type == "script" && normalizedMethod == "GET" && text == BAIT_SCRIPT) return AdVerdict.ALLOW
         // Methods are short tokens; anything else is not cached.
         val key = if (text.length <= 2048 && baseHost.length <= 255 && normalizedMethod.length <= 16)
             DecisionKey(text, type, baseHost, normalizedMethod) else null
@@ -709,14 +712,6 @@ class AdBlocker @JvmOverloads constructor(
         if (key != null) current.decisions.put(key, result)
         return result
     }
-
-    /**
-     * Adblock Analytics' own server holds no ads: its files are named like ads only to see whether
-     * they are blocked, and the page then checks what they left behind.
-     */
-    private fun isDetectorBait(url: Uri): Boolean = url.host?.let {
-        it.equals(BAIT_HOST, ignoreCase = true) || it.endsWith(".$BAIT_HOST", ignoreCase = true)
-    } == true
 
     /** Memory pressure: decisions are rebuilt on demand, rules stay loaded. */
     fun trimMemory() {

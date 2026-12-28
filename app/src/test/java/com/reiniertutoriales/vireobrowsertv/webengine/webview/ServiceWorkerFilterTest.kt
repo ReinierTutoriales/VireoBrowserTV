@@ -19,12 +19,12 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])
 class ServiceWorkerFilterTest {
-    private class Request(private val address: String, private val headers: Map<String, String>) : WebResourceRequest {
+    private class Request(private val address: String, private val headers: Map<String, String>, private val verb: String = "GET") : WebResourceRequest {
         override fun getUrl(): Uri = Uri.parse(address)
         override fun isForMainFrame() = false
         override fun isRedirect() = false
         override fun hasGesture() = false
-        override fun getMethod() = "GET"
+        override fun getMethod() = verb
         override fun getRequestHeaders() = headers
     }
 
@@ -69,6 +69,20 @@ class ServiceWorkerFilterTest {
         assertEquals(200, response!!.statusCode)
         assertEquals("(function(){})()", response.data.readBytes().decodeToString())
         assertEquals(1, rules.asked.size)
+    }
+
+    @Test fun linkPingsRespectWorkerSitePolicyAndOrdinaryPostsStillPass() {
+        val rules = Rules()
+        val worker = filter(rules)
+        val site = mapOf("Origin" to "https://video.example")
+        val ping = site + mapOf("Content-Type" to "text/ping", "Ping-To" to "https://next.example/")
+        val url = "https://video.example/click"
+        assertEquals(403, worker.shouldInterceptRequest(Request(url, ping, "POST"))!!.statusCode)
+        assertTrue(rules.asked.isEmpty())
+        assertNull(worker.shouldInterceptRequest(Request(url, site, "POST")))
+        assertEquals(1, rules.asked.size)
+        rules.enabled = false
+        assertNull(worker.shouldInterceptRequest(Request(url, ping, "POST")))
     }
 
     @Test fun ordinaryWorkerRequestsPass() {
