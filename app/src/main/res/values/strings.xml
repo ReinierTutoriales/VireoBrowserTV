@@ -79,7 +79,9 @@
     <string name="cert_wrong_site">The certificate belongs to a different site</string>
     <string name="cert_bad_date">The certificate is not valid on this date</string>
     <string name="cert_invalid">The certificate is not valid</string>
-    <string name="page_keeps_crashing">This page has crashed several times in a row and is no longer reloaded automatically.</string>
+    <string name="page_keeps_crashing">This page crashed again and is no longer reloaded automatically.</string>
+    <string name="page_retry">Try again</string>
+    <string name="page_back_home">Back to Home</string>
     <string name="cert_untrusted">The certificate was not issued by a trusted authority</string>
     <string name="blocker_state_paused">Paused</string>
     <string name="blocker_state_loading">Loading rules</string>

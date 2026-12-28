@@ -844,17 +844,17 @@ open class MainActivity : ComponentActivity() {
     /** [tab]'s page keeps ending its renderer: loading it again is the user's choice, never automatic. */
     internal fun offerCrashedPage(tab: BrowserTab) {
         if (isFinishing || isDestroyed) return
-        fun reopen(home: Boolean) {
-            if (tab.closed || tabStore.currentTab.value !== tab) return
-            if (home) tab.url = Config.HOME_URL_ALIAS
-            changeTab(tab)
+        fun isShown() = !tab.closed && tabStore.currentTab.value === tab
+        // Home opens beside it: this tab keeps its address and stays unloaded until it is chosen again.
+        fun goHome() {
+            if (isShown()) openInNewTab(Config.HOME_URL_ALIAS, tabStore.openTabs.indexOf(tab) + 1, navigateImmediately = true)
         }
         TvDialog.Builder(this)
             .setTitle(R.string.warning_title)
             .setMessage(R.string.page_keeps_crashing)
-            .setNegativeButton(R.string.nav_home) { _, _ -> reopen(home = true) }
-            .setPositiveButton(R.string.nav_reload) { _, _ -> reopen(home = false) }
-            .setOnCancelListener { reopen(home = true) }
+            .setNegativeButton(R.string.page_back_home) { _, _ -> goHome() }
+            .setPositiveButton(R.string.page_retry) { _, _ -> if (isShown()) changeTab(tab) }
+            .setOnCancelListener { goHome() }
             .show()
     }
 

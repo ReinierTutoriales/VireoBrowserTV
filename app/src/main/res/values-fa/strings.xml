@@ -76,7 +76,9 @@
     <string name="cert_wrong_site">گواهی متعلق به سایت دیگری است</string>
     <string name="cert_bad_date">گواهی در این تاریخ معتبر نیست</string>
     <string name="cert_invalid">گواهی معتبر نیست</string>
-    <string name="page_keeps_crashing">این صفحه چند بار پیاپی از کار افتاده است و دیگر خودکار بارگذاری نمی‌شود.</string>
+    <string name="page_keeps_crashing">این صفحه دوباره از کار افتاد و دیگر خودکار بارگذاری نمی‌شود.</string>
+    <string name="page_retry">تلاش دوباره</string>
+    <string name="page_back_home">بازگشت به خانه</string>
     <string name="cert_untrusted">گواهی را مرجع مورد اعتمادی صادر نکرده است</string>
     <string name="blocker_state_paused">متوقف</string>
     <string name="blocker_state_loading">در حال بارگیری قوانین</string>

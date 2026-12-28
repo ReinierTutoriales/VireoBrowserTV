@@ -223,17 +223,26 @@ class BrowserNavigationTest {
             (org.robolectric.shadows.ShadowDialog.getLatestDialog() as com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvDialog).press(button)
         val page = "https://crash.test/"
         crash()
+        assertEquals("The first loss recovers by itself", listOf(page), loads)
         crash()
-        assertEquals("An isolated loss still recovers by itself", listOf(page, page), loads)
-        crash()
-        assertEquals("The third in a row waits for the user", listOf(page, page), loads)
+        assertEquals("The second in a row waits for the user", listOf(page), loads)
         answer(android.content.DialogInterface.BUTTON_POSITIVE)
-        assertEquals(listOf(page, page, page), loads)
+        assertEquals(listOf(page, page), loads)
         crash()
-        assertEquals(3, loads.size)
-        answer(android.content.DialogInterface.BUTTON_NEGATIVE)
-        assertEquals(com.reiniertutoriales.vireobrowsertv.Config.HOME_URL_ALIAS, loads.last())
-        assertEquals(4, loads.size)
+        assertEquals("A failed retry asks again", 2, loads.size)
+        val restore = com.reiniertutoriales.vireobrowsertv.webengine.Engines.replaceForTest(object :
+            com.reiniertutoriales.vireobrowsertv.webengine.EngineBackend {
+            override fun create(tab: BrowserTab): PageEngine = f.engine
+            override suspend fun clearCache(context: android.content.Context) {}
+            override val version = "test"
+        })
+        try { answer(android.content.DialogInterface.BUTTON_NEGATIVE) } finally { restore() }
+        assertEquals("Home opens in its own tab", com.reiniertutoriales.vireobrowsertv.Config.HOME_URL_ALIAS, f.loadedUrl)
+        assertEquals("The page is not loaded again", 2, loads.size)
+        assertEquals("It keeps its address", page, tab.url)
+        assertEquals(3, f.tabs.openTabs.size)
+        assertTrue(f.tab in f.tabs.openTabs && tab in f.tabs.openTabs)
+        assertNotSame(tab, f.tabs.currentTab.value)
     }
 
     @Test fun aCommandWaitsForTheHistoryStillBeingRead() = Fixture().use { f ->

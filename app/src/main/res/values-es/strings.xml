@@ -76,7 +76,9 @@
     <string name="cert_wrong_site">El certificado pertenece a otro sitio</string>
     <string name="cert_bad_date">El certificado no es válido en esta fecha</string>
     <string name="cert_invalid">El certificado no es válido</string>
-    <string name="page_keeps_crashing">Esta página ha fallado varias veces seguidas y ya no se recarga sola.</string>
+    <string name="page_keeps_crashing">Esta página ha vuelto a fallar y ya no se recarga sola.</string>
+    <string name="page_retry">Reintentar</string>
+    <string name="page_back_home">Volver a Inicio</string>
     <string name="cert_untrusted">El certificado no lo emitió una autoridad de confianza</string>
     <string name="blocker_state_paused">En pausa</string>
     <string name="blocker_state_loading">Cargando reglas</string>
