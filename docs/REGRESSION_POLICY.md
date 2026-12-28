@@ -199,6 +199,10 @@ del disco, el comando espera: navegar antes lo descartaba. Atrás del mando, Aba
 simple previsualización siguen devolviendo a A. Límite: Atrás y Adelante se habilitan según el historial
 de A hasta que B se abre. Prueba: `BrowserNavigationTest`.
 
+**Teclas del mando configuradas.** Las teclas asignadas a Atrás, Inicio y Recargar actuaban sobre A con B
+previsualizada, y descartaban un historial que aún se leía. Siguen ya la misma regla que los botones de la
+cápsula. Reproducir, pausar y avanzar siguen en la página abierta, que es la que suena. Prueba: `BrowserNavigationTest`.
+
 **Descargas sin tamaño conocido.** El menú de enlaces y las webs que no indican el tamaño crean la
 descarga con 0 bytes, y 0 de 0 se leía como guardada: no se podía cancelar y, si el proceso moría,
 no se marcaba como fallida. Ahora empieza con tamaño desconocido. Prueba: `DownloadStateTest`.

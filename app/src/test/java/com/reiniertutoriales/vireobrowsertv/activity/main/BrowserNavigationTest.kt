@@ -182,6 +182,35 @@ class BrowserNavigationTest {
         }
     }
 
+    /** Runs a remote shortcut the way a key press does. */
+    private fun shortcut(f: Fixture, shortcut: com.reiniertutoriales.vireobrowsertv.singleton.shortcuts.RemoteShortcut) {
+        val shortcuts = com.reiniertutoriales.vireobrowsertv.singleton.shortcuts.Shortcuts(
+            f.activity.getSharedPreferences("shortcut-target-test", android.content.Context.MODE_PRIVATE))
+        shortcuts.set(shortcut, com.reiniertutoriales.vireobrowsertv.singleton.shortcuts.KeyBinding(KeyEvent.KEYCODE_F1))
+        for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+            shortcuts.handle(KeyEvent(action, KeyEvent.KEYCODE_F1), f.activity, f.tabs.currentTab.value)
+        }
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    @Test fun remoteShortcutsActOnThePreviewedTab() {
+        val remote = com.reiniertutoriales.vireobrowsertv.singleton.shortcuts.RemoteShortcut.REFRESH_PAGE
+        val back = com.reiniertutoriales.vireobrowsertv.singleton.shortcuts.RemoteShortcut.NAVIGATE_BACK
+        val home = com.reiniertutoriales.vireobrowsertv.singleton.shortcuts.RemoteShortcut.NAVIGATE_HOME
+        Fixture().use { f -> assertEquals(listOf("reload"), onPreviewedTab(f) { shortcut(f, remote) }) }
+        Fixture().use { f -> assertEquals(listOf("back"), onPreviewedTab(f) { shortcut(f, back) }) }
+        Fixture().use { f ->
+            assertEquals(listOf("load ${com.reiniertutoriales.vireobrowsertv.Config.HOME_URL_ALIAS}"),
+                onPreviewedTab(f) { shortcut(f, home) })
+        }
+        Fixture().use { f ->
+            f.activity.openCapsule()
+            shortcut(f, remote)
+            assertEquals("On the shown tab it runs with the capsule still open", 1, f.refreshed)
+            assertEquals(View.VISIBLE, f.vb.controlsOverlay.visibility)
+        }
+    }
+
     @Test fun closeTabInTheMenuClosesThePreviewedTab() = Fixture().use { f ->
         f.tabs.workScope.cancel()
         val previewed = BrowserTab(url = "https://previewed.test")

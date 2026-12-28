@@ -563,6 +563,16 @@ open class MainActivity : ComponentActivity() {
         afterHistoryRestore(command)
     }
 
+    /**
+     * A remote shortcut for navigation. With another tab previewed it acts on that one, like the capsule's
+     * buttons (N06); otherwise on the shown tab, and an open capsule stays open.
+     */
+    internal fun runShortcut(command: () -> Unit) {
+        val previewed = tabAtStripSelection()
+        if (overlayVisible && previewed != null && previewed !== tabStore.currentTab.value) onStripTab(command)
+        else afterHistoryRestore(command)
+    }
+
     /** Runs [command] once the shown tab has its history: a navigation before that would discard it. */
     private fun afterHistoryRestore(command: () -> Unit) {
         val restoring = tabStore.restoreJob?.takeIf { it.isActive } ?: return command()
