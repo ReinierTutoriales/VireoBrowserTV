@@ -548,6 +548,36 @@ Puntos de la auditoría que no se confirmaron o no compensan:
 - WebSocket no pasa por el filtro de red de WebView. En esas webs solo los abrieron el chat de Twitch y la propia prueba de Speedtest, y las
   listas tienen unas once reglas propias. No se sustituye `WebSocket` en todas las páginas por ello.
 
+## Lo que aún salía y los detectores de bloqueadores (2026-12-28)
+
+Punto de partida: la 3.1.14 (`7bfa0e03`) en el emulador (API 36, x86_64), anotando cada petición que
+llega a la red en 48 webs (cuatro solo mostraron su comprobación de acceso). Las que quedan sin bloquear son
+sobre todo contenido, permisos de cookies y muros de pago.
+
+| Cambio | Motivo | Comprobación |
+|---|---|---|
+| Lista AdGuard Tracking Protection, opcional y fuera del APK | Conoce los rastreadores que una web sirve con su propio nombre. De las peticiones que salían habría parado 48 en 19 webs: Washington Post, Marca, El Mundo, Twitch, Pluto TV, Tubi, Fox News, NYT y otras. No deja pasar ninguna que hoy se bloquea. EasyPrivacy sigue: 28.917 de sus reglas no están en ella | `AdblockUpdateTest` y las listas reales sobre las peticiones anotadas |
+| Las reglas `servidor$image` van a la tabla de servidores (`hosts.rs`, contenedor `VIRO5`) | La lista trae 40.903, de rastreadores de correo, que en el motor ocupan 2 MB. Con la tabla, el motor pasa de 10.391 a 12.319 KB en vez de 14.409, y la memoria del proceso en x86 de 66 a 72 MB en vez de 82. Bloquean solo si el servidor de la imagen es ese, no si su nombre aparece en otra parte de la dirección. Los nombres de archivo (`ad.jpg$image`) siguen en el motor | `image_rules_for_a_whole_hostname_match_images_of_that_host_only` |
+| El límite conjunto de texto sube de 16 a 24 millones de caracteres | Las listas suman 17,6 MB. Con el límite anterior, la última se quedaba fuera | `AdblockUpdateTest` |
+| Las reglas genéricas de ocultación no tocan lo que está fuera de la pantalla o mide un píxel, y un bloque vacío puesto en `body` no se consulta hasta que recibe contenido | Es la trampa habitual: añadir un elemento con nombre de anuncio y mirar si desaparece. De 47 nombres habituales se delataban 18, en cada una de cuatro formas; ahora ninguno. Un anuncio real no está en esos sitios y un bloque vacío no muestra nada | `scripts/test-page-filters.cjs` y Chromium con el motor y las listas reales |
+| Una petición `HEAD` a una librería sustituida responde con el tamaño de la real | `adblock-checker` mira ese tamaño. De nueve librerías de detección publicadas en npm era la única que acertaba | `BackgroundPageBlockingTest` y Chromium |
+| Los avisos de `<a ping>` no salen nunca | Solo cuentan a un tercero qué enlace se pulsó. El enlace funciona igual. uBlock Origin también los desactiva por defecto. `sendBeacon` sigue dependiendo de las listas | `BackgroundPageBlockingTest` |
+
+Límites conocidos:
+
+- Las listas dejan pasar a propósito GPT, `apstag`, `prebid` o Google Tag Manager en webs que se rompen
+  sin ellos (37 webs para GPT en EasyList, 449 para Tag Manager). Se respetan.
+- Un detector que mida un bloque visible, con contenido y con nombre de anuncio sigue acertando: es
+  indistinguible de un anuncio.
+- Siguen saliendo telemetrías propias sin regla en ninguna lista, como el envío de datos de Braze en Tubi
+  (`sdk.iad-01.braze.com`) o la identidad de Fox (`prod.idgraph.dt.fox`).
+
+Descartado:
+
+- Responder vacío con 200 a todos los scripts bloqueados: una web puede tomarlo por cargado y fallar después.
+- Bloquear todos los `sendBeacon`: algunas webs guardan con ellos por dónde va un vídeo.
+- Una lista propia con las telemetrías sueltas: habría que mantenerla a mano y cambian sin aviso.
+
 ## Segunda auditoría de código (2026-12-23)
 
 - Una página que asigna `document.adoptedStyleSheets` conserva la hoja que oculta anuncios
