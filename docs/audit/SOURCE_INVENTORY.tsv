@@ -649,3 +649,5 @@ app/src/main/res/drawable/brand_icon_monochrome.xml	REGENERADO
 app/src/main/res/drawable/brand_lockup.xml	REGENERADO
 assets/brand/lettering.json	ELIMINADO
 assets/brand/vireobrowser-logo.svg	REGENERADO
+.github/workflows/velocidad-red.yml	PROPIO
+scripts/measure-network-speed.cjs	PROPIO

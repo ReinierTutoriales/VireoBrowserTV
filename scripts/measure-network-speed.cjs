@@ -18,7 +18,7 @@ const adb = (...args) => {
 };
 const shell = (command) => adb('shell', command);
 const print = (value) => console.log('@@J ' + JSON.stringify(value));
-const median = (list) => { const s = list.filter((v) => v > 0).sort((a, b) => a - b); return s.length ? Math.round(s[s.length >> 1]) : null; };
+const median = (list) => { const s = list.filter((v) => v > 0).sort((a, b) => a - b); return s.length ? Math.round((s[(s.length - 1) >> 1] + s[s.length >> 1]) / 2) : null; };
 
 function memory() {
     const out = {};
@@ -75,7 +75,7 @@ async function load(cdp, site) {
         const r = requests.get(params?.requestId);
         if (method === 'Network.requestServedFromCache' && r) r.cached = true;
         if (method === 'Network.responseReceived' && r) { r.ip = !!params.response.remoteIPAddress; r.cached ||= params.response.fromDiskCache; }
-        if (method === 'Network.loadingFinished') bytes += params.encodedDataLength;
+        if (method === 'Network.loadingFinished' && r) bytes += params.encodedDataLength;
     });
     const nav = await cdp.send('Page.navigate', { url: site }); await sleep(11000); off();
     if (nav.error || nav.errorText) return { failure: nav.error || nav.errorText };
@@ -87,7 +87,8 @@ async function load(cdp, site) {
 }
 async function cache() {
     let cdp = await connect(); const rows = [[], []];
-    await cdp.send('Network.clearBrowserCache');
+    const cleared = await cdp.send('Network.clearBrowserCache');
+    if (cleared.error) throw new Error(cleared.error);
     for (const pass of [0, 1]) {
         for (const site of SITES) {
             let r;
@@ -120,9 +121,15 @@ async function back() {
     for (const site of SITES.slice(0, 9)) {
         const first = await load(cdp, site);
         if (first.failure) { print({ site, ...first }); continue; }
-        const before = await cdp.send('Runtime.evaluate', { returnByValue: true, expression: 'window.__mark = 1; scrollTo(0, 900); scrollY' });
+        const before = await cdp.send('Runtime.evaluate', { returnByValue: true, expression: 'window.__mark = 1; scrollTo(0, 900); ({ y: scrollY, href: location.href })' });
         await sleep(500);
-        await cdp.send('Page.navigate', { url: 'https://example.com/' }); await sleep(3000);
+        const away = await cdp.send('Page.navigate', { url: 'https://example.com/' });
+        await sleep(3000);
+        const check = await cdp.send('Runtime.evaluate', { returnByValue: true, expression: 'location.hostname' });
+        if (!before.result?.value?.href || away.error || away.errorText || check.result?.value !== 'example.com') {
+            print({ site, failure: 'intermediate navigation failed' });
+            continue;
+        }
         const mem = memory(), seen = {}, reasons = new Set(), started = Date.now();
         const off = cdp.on(({ method, params }) => {
             const at = Date.now() - started;
@@ -132,12 +139,27 @@ async function back() {
             if (method === 'Page.backForwardCacheNotUsed') for (const e of params.notRestoredExplanations) reasons.add(e.reason);
         });
         shell('input keyevent 4'); await sleep(10000); off();
-        const after = await cdp.send('Runtime.evaluate', { returnByValue: true, expression: '({ kept: window.__mark === 1, y: Math.round(scrollY), url: location.href.slice(0, 60) })' });
-        const row = { site, wasAt: before.result?.value, ...seen, ...after.result?.value, mem, reasons: [...reasons] };
+        const after = await cdp.send('Runtime.evaluate', { returnByValue: true, expression: '({ kept: window.__mark === 1, y: Math.round(scrollY), href: location.href })' });
+        const restored = after.result?.value;
+        if (!restored || restored.href !== before.result.value.href || seen.commit == null) {
+            print({ site, failure: 'original page not restored' });
+            continue;
+        }
+        const row = { site, wasAt: before.result.value.y, ...seen, kept: restored.kept, y: restored.y, mem, reasons: [...reasons] };
         out.push(row); print(row);
     }
     cdp.close();
-    return { pages: out.length, commit: median(out.map((r) => r.commit)), fcp: median(out.map((r) => r.fcp)), load: median(out.map((r) => r.load)), kept: out.filter((r) => r.kept).length, page: median(out.map((r) => r.mem.page)), app: median(out.map((r) => r.mem.app)) };
+    return out;
+}
+function compareBack(results) {
+    const planned = SITES.slice(0, 9);
+    const valid = planned.filter(site => results.every(r => r.rows.some(row => row.site === site)));
+    print({ coverage: valid.length + '/' + planned.length, excluded: planned.filter(site => !valid.includes(site)) });
+    for (const { name, round, rows } of results) {
+        const out = rows.filter(row => valid.includes(row.site));
+        print({ SUMMARY: MODE, name, round, result: { pages: out.length, commit: median(out.map((r) => r.commit)), fcp: median(out.map((r) => r.fcp)), load: median(out.map((r) => r.load)), kept: out.filter((r) => r.kept).length, page: median(out.map((r) => r.mem.page)), app: median(out.map((r) => r.mem.app)) } });
+    }
+    return valid.length >= planned.length * 0.7;
 }
 (async () => {
     // A home connection: 40 ms more than the runner's own, on the interface the emulator goes out by.
@@ -149,9 +171,10 @@ async function back() {
         try {
             await prepare(VARIANTS[name]);
             if (MODE === 'cache') results.push({ name, round, rows: await cache() });
-            else print({ SUMMARY: MODE, name, round, result: await back() });
+            else results.push({ name, round, rows: await back() });
         } catch (error) { complete = false; print({ name, round, failure: String(error.stack || error).slice(0, 400), log: shell('logcat -d -t 40 *:E').slice(-1500) }); }
     }
     if (MODE === 'cache') complete = complete && compareCache(results) >= SITES.length * 0.7;
-    process.exit(complete ? 0 : 1);
+    else complete = complete && compareBack(results);
+    process.exitCode = complete ? 0 : 1;
 })();
