@@ -52,6 +52,7 @@ internal class ServiceWorkerFilter(context: Context, private val policy: () -> P
         if (!rules.blocksAds(site)) return null
         val method = request.method ?: "GET"
         val type = AdblockRequestClassifier.classify(url, headers, mainFrame = false, method = method)
+        if (type == "ping") return BlockedResponses.blocked()
         val verdict = rules.verdict(url, type, site, method)
         if (!verdict.blocked) return null
         return BlockedResponses.answer(appContext, url, headers, type, verdict, method)
