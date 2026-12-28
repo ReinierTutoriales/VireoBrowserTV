@@ -40,7 +40,7 @@ after eight hours. No fetch is scheduled in the background. Changing blocking
 globally applies to new requests immediately; reloading to clear an existing
 document's styles and scriptlets is an explicit choice.
 
-The VIRO4 container holds the generic exceptions and the hostname tables; its engine
+The VIRO5 container holds the generic exceptions and the hostname tables; its engine
 payload is DAT v11. Rules that block a whole hostname (`||host^`, alone or
 with `$third-party`, `$popup`, `$all` or `$document`) are more than half of the default network rules. `hosts.rs` keeps each one as a
 64-bit number and reports a match to the engine as an already matched rule, so

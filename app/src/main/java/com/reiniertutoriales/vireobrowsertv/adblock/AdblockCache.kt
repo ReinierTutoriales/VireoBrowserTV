@@ -13,8 +13,9 @@ internal object AdblockCache {
      * v8: `$popup` rules are matched by the main engine (adblock-rust 0.14 popup type).
      * v9: generic `#@#` exceptions, ignored options and unmatched scriptlet quotes are applied.
      * v10: whole-hostname rules live in their own table of the native container.
+     * v11: so do the hostnames blocked only for images.
      */
-    const val REVISION = "v10"
+    const val REVISION = "v11"
 
     const val MAX_LIST_CHARS = 8 * 1024 * 1024
     const val MAX_GENERATION_CHARS = 16 * 1024 * 1024

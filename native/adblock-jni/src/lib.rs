@@ -151,7 +151,7 @@ const PAGES: usize = 16;
 
 /// Serialized [Blocker]: magic, then main engine, main priority source and generic exceptions
 /// and hostname tables (each as length + bytes), then the scoped source.
-const MAGIC: &[u8; 5] = b"VIRO4";
+const MAGIC: &[u8; 5] = b"VIRO5";
 
 impl Blocker {
     fn new(engine: Engine, hosts: Hosts, scoped: Option<Scoped>, main_priorities: MainPriorities, unhide: HashSet<String>) -> Self {
@@ -794,6 +794,30 @@ mod tests {
             }
         }
         assert!(blocked > 0);
+    }
+
+    #[test]
+    fn image_rules_for_a_whole_hostname_match_images_of_that_host_only() {
+        let rules = "click.mail.shop.test$image\nview.gone.mail.test$image\n@@||free.click.mail.shop.test^\n\
+            my.ad.jpg$image\nbanner.gif$image\n-ad.jpg.pagespeed.$image";
+        let engine = engine_for(rules);
+        let restored = Blocker::deserialize(&engine.serialize(), NOOPJS).unwrap();
+        let blocked = |url: &str, kind: &str| {
+            let request = request(url, "https://mail.test/", kind, "GET").unwrap();
+            let answers = [&engine, &restored].map(|engine| engine.check(&request, "https://mail.test/").should_block());
+            assert_eq!(answers[0], answers[1], "{url}");
+            answers[0]
+        };
+        assert!(blocked("https://click.mail.shop.test/open?id=1", "image"));
+        assert!(blocked("https://a.click.mail.shop.test/open?id=1", "image"));
+        assert!(blocked("https://view.gone.mail.test/", "image"));
+        assert!(!blocked("https://click.mail.shop.test/lib.js", "script"));
+        assert!(!blocked("https://free.click.mail.shop.test/o", "image"));
+        assert!(!blocked("https://news.test/?from=click.mail.shop.test", "image"));
+        // File names stay text that is looked for in the whole URL.
+        assert!(blocked("https://news.test/img/my.ad.jpg", "image"));
+        assert!(blocked("https://news.test/img/banner.gif?1", "image"));
+        assert!(blocked("https://news.test/x-ad.jpg.pagespeed.ic.png", "image"));
     }
 
     #[test]

@@ -209,7 +209,7 @@ class AdblockUpdateTest {
             } else if (useV9) {
                 val dat = requireNotNull(javaClass.getResourceAsStream("/adblock/0.13.9.dat")).use { it.readBytes() }
                 val container = java.nio.ByteBuffer.allocate(5 + 48 + dat.size).order(java.nio.ByteOrder.LITTLE_ENDIAN)
-                container.put("VIRO4".toByteArray(Charsets.US_ASCII)).putLong(dat.size.toLong()).put(dat)
+                container.put("VIRO5".toByteArray(Charsets.US_ASCII)).putLong(dat.size.toLong()).put(dat)
                     .putLong(0L).putLong(0L)
                 // Two empty hostname tables: only the engine payload is out of date.
                 container.putLong(16L).putLong(0L).putLong(0L)
@@ -227,9 +227,9 @@ class AdblockUpdateTest {
             assertFalse(model.listLoading.value)
             assertEquals(AdBlocker.UpdateResult.CACHED, model.updateResult.value)
             assertEquals("||old-cache.test^", savedText.readText())
-            // The VIRO4 container retains the engine payload at the same offset as VIRO1.
+            // The VIRO5 container retains the engine payload at the same offset as VIRO1.
             val written = cache.readBytes()
-            assertEquals("The replacement cache uses the current container", "VIRO4", String(written, 0, 5, Charsets.US_ASCII))
+            assertEquals("The replacement cache uses the current container", "VIRO5", String(written, 0, 5, Charsets.US_ASCII))
             assertEquals("The replacement cache uses the current engine format", 11, written[5 + 8 + 4].toInt())
             val restored = requireNotNull(native.deserialize(cache))
             try {

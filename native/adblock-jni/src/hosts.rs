@@ -11,12 +11,16 @@ use std::collections::HashSet;
 
 /// Spellings of the only option of each table. An option is a table of its own because `$badfilter`
 /// disables the rule written with that same option and no other.
-const TABLES: [&[&str]; 5] = [&[""], &["third-party", "3p"], &["popup"], &["all"], &["document", "doc"]];
+///
+/// The last table has no option of that kind: it holds the lines that are only a hostname and
+/// `$image`, see [parse_image].
+const TABLES: [&[&str]; 6] = [&[""], &["third-party", "3p"], &["popup"], &["all"], &["document", "doc"], &[]];
 const ANY: usize = 0;
 const THIRD_PARTY: usize = 1;
 const POPUP: usize = 2;
 const ALL: usize = 3;
 const DOCUMENT: usize = 4;
+const IMAGE: usize = 5;
 
 /// One table per entry of [TABLES].
 #[derive(Default, PartialEq, Debug)]
@@ -30,12 +34,28 @@ pub struct HostsBuilder {
     disabled: [HashSet<u64>; TABLES.len()],
 }
 
+fn is_host(host: &str) -> bool {
+    !host.is_empty() && !host.starts_with('.') && !host.ends_with('.') &&
+        host.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'.' | b'-' | b'_'))
+}
+
+/// `click.mail.example.com$image`, as the AdGuard list of mail trackers writes 41,000 of its rules.
+/// The engine would look for that text anywhere in the URL; here it has to be the hostname, which is
+/// what those rules mean. A file name (`ad.jpg$image`) has to stay in the engine: two dots
+/// and a last label of letters that is not an image format tell them apart.
+fn parse_image(line: &str) -> Option<&str> {
+    let host = line.strip_suffix("$image")?;
+    let (rest, last) = host.rsplit_once('.')?;
+    let name = is_host(host) && !host.starts_with('-') && rest.contains('.') && last.len() > 1 &&
+        last.bytes().all(|b| b.is_ascii_lowercase()) &&
+        !["gif", "png", "jpg", "jpeg", "webp", "svg", "avif", "bmp", "ico", "php", "js", "html", "aspx"].contains(&last);
+    name.then_some(host)
+}
+
 /// Hostname, table and whether the line is a `$badfilter` that disables that same rule.
 fn parse(line: &str) -> Option<(&str, usize, bool)> {
     let (host, options) = line.strip_prefix("||")?.split_once('^')?;
-    if host.is_empty() || host.starts_with('.') || host.ends_with('.') ||
-        !host.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'.' | b'-' | b'_'))
-    {
+    if !is_host(host) {
         return None;
     }
     let (option, disabled) = match options {
@@ -62,6 +82,10 @@ fn hash(host: &str) -> u64 {
 impl HostsBuilder {
     /// Takes the line when it is one of these rules.
     pub fn take(&mut self, line: &str) -> bool {
+        if let Some(host) = parse_image(line) {
+            self.hosts.tables[IMAGE].push(hash(host));
+            return true;
+        }
         let Some((host, table, disabled)) = parse(line) else { return false };
         if disabled {
             self.disabled[table].insert(hash(host));
@@ -91,6 +115,8 @@ impl Hosts {
             (RequestType::Popup, _) => &[POPUP, ALL],
             (RequestType::Document, true) => &[ANY, THIRD_PARTY, ALL, DOCUMENT],
             (RequestType::Document, false) => &[ANY, ALL, DOCUMENT],
+            (RequestType::Image, true) => &[ANY, THIRD_PARTY, ALL, IMAGE],
+            (RequestType::Image, false) => &[ANY, ALL, IMAGE],
             (_, true) => &[ANY, THIRD_PARTY, ALL],
             (_, false) => &[ANY, ALL],
         };
