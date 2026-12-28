@@ -199,6 +199,10 @@ del disco, el comando espera: navegar antes lo descartaba. Atrás del mando, Aba
 simple previsualización siguen devolviendo a A. Límite: Atrás y Adelante se habilitan según el historial
 de A hasta que B se abre. Prueba: `BrowserNavigationTest`.
 
+**Descargas sin tamaño conocido.** El menú de enlaces y las webs que no indican el tamaño crean la
+descarga con 0 bytes, y 0 de 0 se leía como guardada: no se podía cancelar y, si el proceso moría,
+no se marcaba como fallida. Ahora empieza con tamaño desconocido. Prueba: `DownloadStateTest`.
+
 ## 3. Evidencia exigida y control de regresiones
 
 | Tipo de cambio | Evidencia antes de integrar/entregar |

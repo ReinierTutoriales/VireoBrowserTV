@@ -55,7 +55,8 @@ class Download {
         this.referer = referer
         this.userAgent = userAgent
         this.stream = stream
-        this.size = size
+        // Callers without a length pass 0 or less; zero bytes of zero would read as already saved.
+        this.size = if (size > 0) size else SIZE_UNKNOWN
     }
 
     /** Releases payloads which were rejected or abandoned before a worker took ownership. */
