@@ -123,7 +123,8 @@ async function revive() {
 /** Resource id (the Compose test tag) of the control with focus. */
 function focused() {
     shell('uiautomator dump /data/local/tmp/ui.xml');
-    const node = shell('cat /data/local/tmp/ui.xml').match(/<node [^>]*>/g)?.find((n) => / focused="true"/.test(n));
+    // A focused host view is listed before the control inside it that has the focus.
+    const node = shell('cat /data/local/tmp/ui.xml').match(/<node [^>]*>/g)?.findLast((n) => / focused="true"/.test(n));
     return node ? idOf(node) || /class="([^"]*)"/.exec(node)[1] : '';
 }
 const idOf = (node) => /resource-id="([^"]*)"/.exec(node)?.[1] || '';
@@ -131,7 +132,7 @@ const idOf = (node) => /resource-id="([^"]*)"/.exec(node)?.[1] || '';
 function keyToward(target) {
     const nodes = shell('cat /data/local/tmp/ui.xml').match(/<node [^>]*>/g) || [];
     const box = (node) => node && /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(node).slice(1).map(Number);
-    const from = box(nodes.find((n) => / focused="true"/.test(n))), to = box(nodes.find((n) => idOf(n) === target));
+    const from = box(nodes.findLast((n) => / focused="true"/.test(n))), to = box(nodes.find((n) => idOf(n) === target));
     if (!from || !to) return 20;
     if (to[1] >= from[3]) return 20;
     if (to[3] <= from[1]) return 19;
@@ -201,7 +202,7 @@ async function back() {
         // On a page the Back key opens the capsule (contract N08); its Back button, focused then, returns.
         shell('input keyevent 4'); await sleep(1500);
         const at = focused();
-        if (at !== 'back_button') { print({ site, failure: 'capsule Back not focused: ' + at }); continue; }
+        if (at !== 'back_button') { print({ site, failure: 'capsule Back not focused: ' + at, ids: [...new Set((shell('cat /data/local/tmp/ui.xml').match(/<node [^>]*>/g) || []).map((n) => (/ focused="true"/.test(n) ? '*' : '') + (idOf(n) || /class="([^"]*)"/.exec(n)[1])))].slice(0, 40) }); continue; }
         const seen = {}, reasons = new Set(), started = Date.now();
         const off = cdp.on(({ method, params }) => {
             const at = Date.now() - started;
