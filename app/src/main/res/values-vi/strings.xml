@@ -76,6 +76,7 @@
     <string name="cert_wrong_site">Chứng chỉ thuộc về một trang web khác</string>
     <string name="cert_bad_date">Chứng chỉ không hợp lệ vào ngày này</string>
     <string name="cert_invalid">Chứng chỉ không hợp lệ</string>
+    <string name="page_keeps_crashing">Trang này đã gặp sự cố nhiều lần liên tiếp và không còn được tự động tải lại.</string>
     <string name="cert_untrusted">Chứng chỉ không do tổ chức đáng tin cậy cấp</string>
     <string name="blocker_state_paused">Tạm dừng</string>
     <string name="blocker_state_loading">Đang tải quy tắc</string>

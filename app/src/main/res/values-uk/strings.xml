@@ -76,6 +76,7 @@
     <string name="cert_wrong_site">Сертифікат видано іншому сайту</string>
     <string name="cert_bad_date">Сертифікат недійсний на цю дату</string>
     <string name="cert_invalid">Сертифікат недійсний</string>
+    <string name="page_keeps_crashing">Ця сторінка кілька разів поспіль аварійно завершила роботу й більше не перезавантажується автоматично.</string>
     <string name="cert_untrusted">Сертифікат видано ненадійним центром</string>
     <string name="blocker_state_paused">Призупинено</string>
     <string name="blocker_state_loading">Завантаження правил</string>

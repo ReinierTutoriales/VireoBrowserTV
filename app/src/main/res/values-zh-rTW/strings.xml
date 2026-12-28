@@ -76,6 +76,7 @@
     <string name="cert_wrong_site">憑證屬於其他網站</string>
     <string name="cert_bad_date">憑證在這個日期無效</string>
     <string name="cert_invalid">憑證無效</string>
+    <string name="page_keeps_crashing">此網頁已連續多次當機，不再自動重新載入。</string>
     <string name="cert_untrusted">憑證並非由受信任的單位核發</string>
     <string name="blocker_state_paused">已暫停</string>
     <string name="blocker_state_loading">正在載入規則</string>
