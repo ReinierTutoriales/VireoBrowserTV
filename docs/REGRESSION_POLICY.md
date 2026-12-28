@@ -274,7 +274,7 @@ en un popup ni romper login/OAuth, pagos o enlaces target=_blank legítimos.
 | Reglas adblock | Actualización atómica; conservar última válida; resultados y fecha por fuente claros; reintento al recuperar conexión/primer plano con backoff y sin trabajos duplicados. Probar sesión larga y actualización manual durante carga. |
 | Ventanas emergentes | Bloquear aperturas automáticas y ráfagas; controlar ventanas originadas por clic según política del sitio. Contador comprensible y excepción deliberada; ninguna pestaña/vista huérfana. |
 | Descargas HTTP/blob/data/stream | Acción nativa Descargar o confirmación con origen, nombre y tipo; política decide antes de encolar. No generar un diálogo por cada anuncio: agrupar/rechazar ráfagas. Tokens de blob no sustituyen la política de todos los tipos de descarga. |
-| Instaladores/enlaces externos | No instalar ni abrir aplicaciones por anuncio automáticamente; preservar descarga/acción explícita del usuario y flujo Android de permisos. |
+| Instaladores/enlaces externos | No instalar ni abrir aplicaciones por anuncio automáticamente, ni preguntarlo sin una pulsación en la página; preservar descarga/acción explícita del usuario y flujo Android de permisos. |
 | Excepciones por sitio | Alcance claro y reversible; no desactivar TLS ni Safe Browsing; preservar login, archivos y reproducción legítimos. |
 | Certificados TLS de WebView | Cancelar siempre el error. El aviso de una navegación coincidente permite volver, no continuar. No reemplazar la página por un recurso con otra URL. [Contrato de Android](https://developer.android.com/reference/android/webkit/WebViewClient#onReceivedSslError(android.webkit.WebView,android.webkit.SslErrorHandler,android.net.http.SslError)). |
 
@@ -577,3 +577,18 @@ Puntos de la auditoría que no se confirmaron o no compensan:
   `LoungeSessionTest`, `YouTubeCastReceiverTest`, `DlnaPlayerDialogTest`.
 - La fila enfocada respeta el margen inferior seguro y borrar un favorito o una descarga deja el foco
   en el vecino. Pruebas: `SettingsTabsTest`, `FavoritesPanelTest`, `DownloadDeletionTest`.
+
+## Avisos, dirección visible y descargas sin cifrar (2026-12-28)
+
+| Contrato | Motivo | Prueba |
+| --- | --- | --- |
+| Una página solo puede pedir abrir otra aplicación si la navegación viene de una pulsación (`hasGesture`, que conserva las redirecciones). Sin ella se bloquea con el aviso de diálogo bloqueado | Un iframe publicitario o un temporizador repetía la pregunta tras cada respuesta y no dejaba usar el navegador. Una dirección escrita a mano que redirige a otra aplicación también se bloquea; desde un enlace sigue preguntando | `BrowserNavigationTest` |
+| Tras denegar cámara, micrófono o ubicación, el mismo origen no vuelve a preguntar en esa pestaña hasta que el usuario carga una dirección o pulsa Recargar. Cuenta también la denegación de Android | La página podía pedirlo en bucle y el diálogo no se cierra con Atrás. Una recarga hecha por la propia página no borra la denegación. No se guarda en disco | `PagePermissionsTest` |
+| La cápsula muestra el sitio (esquema, servidor y puerto) aparte de la ruta. Si no cabe pierde el principio, no el final, y se omite el usuario de `https://banco@otro.sitio` | Se recortaba por el final: un subdominio largo dejaba a la vista solo el nombre imitado. Al editar se ve la dirección completa | `CommandBarFocusTest` |
+| Una descarga `http://` desde una página `https://` pide confirmación, con el foco en Cancelar | Ya se rechazaba una redirección de https a http porque el archivo puede cambiarse en tránsito, pero no un enlace directo. Las páginas `http://`, como un NAS, descargan igual que antes | `DownloadTransferTest`, `BrowserNavigationTest` |
+| En incógnito el teclado recibe la petición de no aprender lo escrito, en páginas y en los campos del navegador, y Android 13+ no guarda la imagen de la ventana en Recientes | Ambos datos quedaban fuera del borrado de la sesión. El teclado puede ignorar la petición; antes de Android 13 la imagen sigue existiendo | Sin prueba automática: pendiente en dispositivo |
+
+Revisado sin cambios: errores TLS siempre cancelados, Safe Browsing, acceso a archivos, contenido mixto y cookies de
+terceros con los valores restrictivos de WebView, puente JavaScript de solo lectura, `intent:` sin componente ni
+permisos de URI, nombres de descarga, firma y suma de las actualizaciones, acciones de CI fijadas por SHA y
+receptores DIAL y DLNA frente a otras webs.
