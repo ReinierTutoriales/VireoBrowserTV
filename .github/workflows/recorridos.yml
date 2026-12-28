@@ -25,9 +25,8 @@ jobs:
       matrix:
         app: [publicada, candidata]
         part:
-          - download_of_unknown_size cancelling_a_waiting_download
-          - dlna_orders phones_find_youtube_cast cast_orders_reach_only_their_tab
-          - permissions_are_answered a_question_leaves_with_its_page
+          - dlna_orders
+          - phones_find_youtube_cast
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Get the app

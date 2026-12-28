@@ -303,11 +303,16 @@ def enable(ui, section, switch, description):
     if lan_service(description) is None:
         key('DPAD_CENTER')
     time.sleep(1)
-    key('BACK')  # Settings, then the capsule it was opened from.
-    time.sleep(1)
     key('BACK')
+    time.sleep(1)
+    # Down past the tabs closes the capsule; Back there would leave the app, as the page has no history.
+    for _ in range(3):
+        if ui.find(ui.look(), 'menu_button') is None:
+            break
+        key('DPAD_DOWN')
+        time.sleep(1)
     server = wait(lambda: lan_service(description), 15, f'{switch} did not start')
-    expect(ui.find(ui.look(), 'menu_button') is None, 'Two presses of Back did not return to the page')
+    expect(ui.find(ui.look(), 'menu_button') is None, 'The capsule did not close')
     return server
 
 
@@ -738,7 +743,7 @@ class Phone:
 
 
 def cast_orders_reach_only_their_tab(ui):
-    """Needs YouTube's servers, so it is not part of CI."""
+    """Needs YouTube's servers, which refuse GitHub's addresses (HTTP 403 to bc/bind): run it elsewhere."""
     open_link('A')
     server = enable(ui, 'Display', 'llYouTubeCastReceiver', '/ssdp/device-desc.xml')
     try:
