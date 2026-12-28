@@ -390,6 +390,8 @@ class WebViewPageEngine(val tab: BrowserTab) : PageEngine {
                     .onFailure { Log.w(TAG, "Page debugging could not be changed", it) }
             }
 
+            override fun preconnect(origin: String) = WebViewNetwork.preconnect(origin)
+
             override val version: String
                 get() {
                     val webViewPackage = WebViewCompat.getCurrentWebViewPackage(AppContext.context)

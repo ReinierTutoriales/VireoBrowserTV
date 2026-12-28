@@ -14,6 +14,8 @@ The reviewed application source does not include a developer-operated analytics 
 
 Websites and your selected search provider receive page requests, search queries and information transmitted by WebView, such as IP address, browser headers and applicable cookies. Their policies apply. HTTP pages may transmit information without transport encryption.
 
+To load pages sooner, the app opens a connection to a site while its Home card or address suggestion has focus, and to the search provider when you start typing in the address or search field. No page is requested, but that server (and your DNS resolver) receives your IP address even if you do not open it. This never happens in private mode.
+
 VireoBrowserTV downloads and caches filters from the configured ad-block provider. By default these are EasyList, EasyPrivacy, EasyList Spanish, the uBlock Origin lists (filters, quick fixes, unbreak, badware) and two AdGuard lists (Base, Spanish/Portuguese), fetched from easylist-downloads.adblockplus.org, easylist.to, ublockorigin.github.io, ublockorigin.pages.dev, cdn.jsdelivr.net, filters.adtidy.org and raw.githubusercontent.com. Those hosts receive connection information, including IP address, even when you are not visiting those websites. Automatic refresh decisions run at startup, on foreground/connectivity events and during long sessions; retry timing depends on the previous result. You can also request an update from settings.
 
 Site icons are requested from the websites you visit, the icon hosts they reference, and the sites of your bookmarks. The internal home page uses icons bundled with the app and does not contact a Google favicon service. These requests are separate from developer analytics.
