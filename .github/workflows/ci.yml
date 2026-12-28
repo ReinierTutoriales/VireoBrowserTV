@@ -277,7 +277,8 @@ jobs:
           - reload_on_previewed_tab home_on_previewed_tab address_on_previewed_tab menu_closes_previewed_tab
           - remote_key_on_previewed_tab background_tabs_are_silent hidden_window_shows_no_dialog leaving_and_process_death renderer_death
           - back_returns_only_from_the_capsule fullscreen_video download_of_unknown_size history
-          - favorites settings_survive_a_restart private_mode
+          - favorites settings_survive_a_restart private_mode cancelling_a_waiting_download
+          - dlna_orders phones_find_youtube_cast permissions_are_answered a_question_leaves_with_its_page
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
