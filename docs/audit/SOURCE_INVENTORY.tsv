@@ -584,6 +584,7 @@ scripts/test-memory-capture.py	PROPIO
 scripts/test-native-home-navigation.py	PROPIO
 scripts/test-page-filters.cjs	PROPIO
 scripts/test-private-startup.py	PROPIO
+scripts/test-remote-journeys.py	PROPIO
 scripts/test-release-startup.sh	PROPIO
 scripts/test-release-target.sh	PROPIO
 scripts/test-update-dependencies.py	PROPIO
