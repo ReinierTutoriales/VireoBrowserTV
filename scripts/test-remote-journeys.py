@@ -7,16 +7,21 @@ alone. Usage: test-remote-journeys.py REPORT_DIR [journey ...]
 """
 import base64
 import io
+import json
 import re
 import subprocess
 import sys
 import threading
 import time
 import traceback
+import urllib.error
+import urllib.request
+import uuid
+import wave
 import xml.etree.ElementTree as ET
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 from ui_control_contract import RemoteUi, adb, key
 
@@ -44,6 +49,12 @@ TICKS = "<script>setInterval(function(){say('tick')},500)</script>"
 HIDDEN_DIALOG = '''<script>document.body.onclick=function(){
 var w=window.open('');if(!w)return say('refused');say('opened');
 setTimeout(function(){w.alert('Aviso oculto');say('answered')},700)}</script>'''
+# Each press asks once; the page tells how the browser answered.
+LOCATION = '''<script>document.body.onclick=function(){say('asked');navigator.geolocation.getCurrentPosition(
+function(){say('allowed')},function(e){say(e.code==1?'denied':'allowed')},{timeout:8000})}</script>'''
+MICROPHONE = '''<script>document.body.onclick=function(){say('asked');navigator.mediaDevices.getUserMedia({audio:true}).then(
+function(){say('allowed')},function(e){say(e.name=='NotAllowedError'?'denied':'allowed')})}</script>'''
+TALL = '<div style="height:90vh"></div>'
 FILE_LINK = '<a id=f href="/file.bin" download style="position:fixed;inset:0;background:#363">Descargar</a>'
 
 
@@ -60,7 +71,7 @@ class Site(BaseHTTPRequestHandler):
             # The page's own request is answered at once: its headers are what makes it a download.
             events.append(('file', 'asked'))
             if count('file', 'asked') > 1:
-                answer_downloads.wait(90)  # The app gives up after 10 s without an answer and asks again.
+                answer_downloads.wait(90)  # As long as the journey needs, like a site that builds the file on request.
             self.send_response(200)
             self.send_header('Content-Type', 'application/octet-stream')
             self.send_header('Content-Disposition', 'attachment; filename="prueba.bin"')
@@ -72,10 +83,25 @@ class Site(BaseHTTPRequestHandler):
             except OSError:
                 return  # The page hands the request over to the download service.
             events.append(('file', 'sent'))
+        elif address.path == '/tone.wav':
+            data = tone()
+            start = int((re.match(r'bytes=(\d+)-', self.headers.get('Range', '')) or [0, 0])[1])
+            self.send_response(206 if start else 200)
+            if start:
+                self.send_header('Content-Range', f'bytes {start}-{len(data) - 1}/{len(data)}')
+            self.send_header('Accept-Ranges', 'bytes')
+            self.send_header('Content-Type', 'audio/wav')
+            self.send_header('Content-Length', str(len(data) - start))
+            self.end_headers()
+            try:
+                self.wfile.write(data[start:])
+            except OSError:
+                pass
         elif re.fullmatch(r'/[a-z]', address.path):
             name = address.path[1:].upper()
             cookies.append((name, self.headers.get('Cookie', '')))
-            body, script = {'V': (VIDEO, VIDEO_SCRIPT), 'D': (FILE_LINK, ''), 'T': ('', TICKS), 'W': ('<div style="height:90vh"></div>', HIDDEN_DIALOG)}.get(name, ('', ''))
+            body, script = {'V': (VIDEO, VIDEO_SCRIPT), 'D': (FILE_LINK, ''), 'T': ('', TICKS), 'W': (TALL, HIDDEN_DIALOG),
+                            'G': (TALL, LOCATION), 'M': (TALL, MICROPHONE)}.get(name, ('', ''))
             html = (PAGE % {'name': name, 'body': body, 'script': script}).encode()
             self.send_response(200)
             self.send_header('Content-Type', 'text/html')
@@ -88,6 +114,15 @@ class Site(BaseHTTPRequestHandler):
 
     def log_message(self, *args):
         pass
+
+
+def tone():
+    """Forty quiet seconds of sound."""
+    out = io.BytesIO()
+    with wave.open(out, 'wb') as sound:
+        sound.setnchannels(1), sound.setsampwidth(2), sound.setframerate(8000)
+        sound.writeframes(b''.join((200 if n // 10 % 2 else -200).to_bytes(2, 'little', signed=True) for n in range(320_000)))
+    return out.getvalue()
 
 
 def wait(condition, seconds, message):
@@ -234,6 +269,44 @@ def launch():
     adb('shell', 'am', 'start', '-W', '-a', 'android.intent.action.MAIN', '-c', 'android.intent.category.LAUNCHER', '-n', MAIN)
 
 
+def open_setting(ui, section, switch):
+    """Settings, on [switch], which is in [section]."""
+    ui.menu('settings')
+    ui.wait_for('general_page_tab')
+    ui.go(f'section_{section}')
+    key('DPAD_RIGHT')
+    for _ in range(14):
+        node = ui.find(ui.look(), switch)
+        if node is not None and node.get('focused') == 'true':
+            return node
+        key('DPAD_DOWN')
+    raise AssertionError(f'The D-pad did not reach {switch}')
+
+
+def http(address, body=None, headers=None):
+    """(status, headers, text) of a request from the local network."""
+    data = body.encode() if isinstance(body, str) else body
+    try:
+        with urllib.request.urlopen(urllib.request.Request(address, data, headers or {}), timeout=20) as answer:
+            return answer.status, answer.headers, answer.read().decode()
+    except urllib.error.HTTPError as error:
+        return error.code, error.headers, error.read().decode()
+    except OSError as error:
+        return 0, {}, str(error)
+
+
+def lan_service(description):
+    """Address of the app's server that serves [description], or None."""
+    uid = adb('shell', 'stat', '-c', '%u', f'/data/data/{PACKAGE}')
+    rows = [line.split() for line in adb('shell', 'cat', '/proc/net/tcp', '/proc/net/tcp6').splitlines()]
+    ports = {int(row[1].rsplit(':', 1)[1], 16) for row in rows if len(row) > 7 and row[3] == '0A' and row[7] == uid}
+    for port in ports:
+        local = adb('forward', 'tcp:0', f'tcp:{port}')
+        if http(f'http://127.0.0.1:{local}{description}')[0] == 200:
+            return f'http://127.0.0.1:{local}'
+    return None
+
+
 def end_renderer():
     adb('shell', 'pkill', '-9', '-f', 'sandboxed_process', check=False)
 
@@ -354,6 +427,7 @@ def download_of_unknown_size(ui):
     ui.go('download_row_*')
     adb('shell', 'input', 'keyevent', '--longpress', 'KEYCODE_DPAD_CENTER')
     root = ui.wait_for('dialog_item_0', 8)
+    expect(count('file', 'asked', since) == 2, 'The app gave up on a slow server and asked again')
     options = [text_of(n) for n in root.iter('node') if 'dialog_item_' in n.get('resource-id', '')]
     expect(not count('file', 'sent', since) and len(options) == 1, f'A download that has not started offers {options}')
     key('BACK')
@@ -527,10 +601,213 @@ def renderer_death(ui):
     expect('/a' in ui.address(), f'The tab lost its address: {ui.address()}')
 
 
+def cancelling_a_waiting_download(ui):
+    answer_downloads.clear()
+    open_link('D')
+    since = len(events)
+    ui.click_page('file', 'asked', since)
+    wait(lambda: count('file', 'asked', since) > 1, 15, 'The press on the link started no download')
+    ui.menu('downloads')
+    ui.wait_for('download_row_*')
+    ui.go('download_row_*')
+    adb('shell', 'input', 'keyevent', '--longpress', 'KEYCODE_DPAD_CENTER')
+    ui.wait_for('dialog_item_0', 8)
+    key('DPAD_CENTER')
+    try:
+        wait(lambda: PACKAGE not in adb('shell', 'dumpsys', 'activity', 'services', f'{PACKAGE}/.service.downloads.DownloadService')
+             or 'isForeground=true' not in adb('shell', 'dumpsys', 'activity', 'services', PACKAGE), 8,
+             'The cancelled download still waits for its server')
+    finally:
+        answer_downloads.set()
+
+
+def soap(server, service, action, arguments=''):
+    status, _, text = http(f'{server}/dlna/control/{service.lower()}',
+                           f'<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><u:{action} '
+                           f'xmlns:u="urn:schemas-upnp-org:service:{service}:1"><InstanceID>0</InstanceID>{arguments}'
+                           f'</u:{action}></s:Body></s:Envelope>',
+                           {'Content-Type': 'text/xml', 'SOAPACTION': f'"urn:schemas-upnp-org:service:{service}:1#{action}"'})
+    expect(status == 200, f'{action} was answered {status}: {text}')
+    return text
+
+
+def field(text, name):
+    return (re.search(f'<{name}>(.*?)</{name}>', text) or ['', ''])[1]
+
+
+def dlna_orders(ui):
+    open_link('A')
+    open_setting(ui, 'Display', 'llDlnaRenderer')
+    key('DPAD_CENTER')
+    time.sleep(1)
+    key('BACK')
+    server = wait(lambda: lan_service('/dlna/device.xml'), 15, 'The switch did not start the player for the network')
+    port = server.rsplit(':', 1)[1]
+    expect(http(f'{server}/dlna/device.xml', headers={'Host': f'evil.test:{port}'})[0] == 403, 'A web page could reach the player by name')
+    time.sleep(1)
+    since = len(events)
+    state = lambda: field(soap(server, 'AVTransport', 'GetTransportInfo'), 'CurrentTransportState')
+
+    def position():
+        hours, minutes, seconds = field(soap(server, 'AVTransport', 'GetPositionInfo'), 'RelTime').split(':')
+        return int(hours) * 3600 + int(minutes) * 60 + int(float(seconds))
+
+    def load():
+        soap(server, 'AVTransport', 'SetAVTransportURI', f'<CurrentURI>{SITE}/tone.wav</CurrentURI><CurrentURIMetaData></CurrentURIMetaData>')
+        soap(server, 'AVTransport', 'Play', '<Speed>1</Speed>')
+        wait(lambda: state() == 'PLAYING' and position() > 1, 25, f'It does not play: {state()} at {position()} s')
+    load()
+    soap(server, 'AVTransport', 'Pause')
+    wait(lambda: state() == 'PAUSED_PLAYBACK', 8, 'Pause had no effect')
+    paused = position()
+    time.sleep(3)
+    expect(position() - paused <= 1, 'It went on while paused')
+    soap(server, 'AVTransport', 'Seek', '<Unit>REL_TIME</Unit><Target>00:00:20</Target>')
+    soap(server, 'AVTransport', 'Play', '<Speed>1</Speed>')
+    wait(lambda: state() == 'PLAYING' and position() >= 20, 10, f'Seek had no effect: {position()} s')
+    soap(server, 'RenderingControl', 'SetVolume', '<Channel>Master</Channel><DesiredVolume>30</DesiredVolume>')
+    wait(lambda: field(soap(server, 'RenderingControl', 'GetVolume'), 'CurrentVolume') == '30', 5, 'The volume did not change')
+    soap(server, 'AVTransport', 'Stop')
+    wait(lambda: state() == 'STOPPED', 8, 'Stop had no effect')
+    load()
+    key('BACK')
+    wait(lambda: state() == 'STOPPED', 8, 'Back did not close the player')
+    time.sleep(1)
+    expect(ui.find(ui.look(), 'menu_button') is None, 'Closing the player opened the capsule')
+    expect('/a' in ui.address() and not count('A', since=since), f'The page behind the player changed: {ui.address()}')
+    key('HOME')
+    wait(lambda: http(f'{server}/dlna/device.xml')[0] == 0, 10, 'The player still answers with the app in the background')
+
+
+def phones_find_youtube_cast(ui):
+    open_link('A')
+    node = open_setting(ui, 'Display', 'llYouTubeCastReceiver')
+    if lan_service('/ssdp/device-desc.xml') is None:
+        key('DPAD_CENTER')
+    key('BACK')
+    server = wait(lambda: lan_service('/ssdp/device-desc.xml'), 15, f'Cast did not start: {node.attrib}')
+    expect('<state>running</state>' in http(f'{server}/apps/YouTube')[2], 'The phone finds no YouTube app')
+    refused = http(f'{server}/apps/YouTube', 'pairingCode=x&theme=cl', {'Origin': 'https://evil.test', 'Content-Type': 'text/plain'})
+    expect(refused[0] == 403, f'A web page could cast to the TV: {refused[0]}')
+    key('HOME')
+    wait(lambda: http(f'{server}/apps/YouTube')[0] == 0, 10, 'Cast still answers with the app in the background')
+    launch()
+    wait(lambda: lan_service('/ssdp/device-desc.xml'), 15, 'Cast did not come back with the app')
+
+
+class Phone:
+    """The sender's side of YouTube's lounge, through YouTube's own servers."""
+    API = 'https://www.youtube.com/api/lounge'
+
+    def __init__(self, dial):
+        code = str(uuid.uuid4())
+
+        def launched():
+            return http(f'{dial}/apps/YouTube', urlencode({'pairingCode': code, 'theme': 'cl'}))[1].get('LOCATION')
+        wait(launched, 60, 'The TV did not register the pairing code')
+        screen = json.loads(self.post('pairing/get_screen', {'pairing_code': code}))['screen']
+        self.common = {'device': 'REMOTE_CONTROL', 'id': str(uuid.uuid4()), 'name': 'Prueba', 'app': 'youtube-desktop',
+                       'loungeIdToken': screen['loungeToken'], 'VER': 8, 'v': 2, 't': 1, 'mdx-version': 3}
+        answer = self.post('bc/bind?' + urlencode({**self.common, 'RID': 1, 'CVER': 1}), {'count': 0})
+        self.session = {'SID': re.search(r'\["c","([^"]+)"', answer)[1], 'gsessionid': re.search(r'\["S","([^"]+)"', answer)[1]}
+        self.sent = 0
+
+    def post(self, path, form):
+        status, _, text = http(f'{self.API}/{path}', urlencode(form), {'Content-Type': 'application/x-www-form-urlencoded'})
+        expect(status == 200, f'YouTube answered {status} to {path.split("?")[0]}')
+        return text
+
+    def order(self, name, **arguments):
+        query = {**self.common, **self.session, 'RID': self.sent + 2, 'AID': 5}
+        self.post('bc/bind?' + urlencode(query), {'count': 1, 'ofs': self.sent, 'req0__sc': name,
+                                                  **{f'req0_{k}': v for k, v in arguments.items()}})
+        self.sent += 1
+
+    def play(self, video):
+        self.order('setPlaylist', videoId=video, videoIds=video, currentTime=0, currentIndex=0)
+
+
+def cast_orders_reach_only_their_tab(ui):
+    """Needs YouTube's servers, so it is not part of CI."""
+    open_link('A')
+    open_setting(ui, 'Display', 'llYouTubeCastReceiver')
+    if lan_service('/ssdp/device-desc.xml') is None:
+        key('DPAD_CENTER')
+    key('BACK')
+    phone = Phone(wait(lambda: lan_service('/ssdp/device-desc.xml'), 15, 'Cast did not start'))
+    first, second = 'aqz-KE-bpKQ', 'eRsGyueVLvQ'
+    phone.play(first)
+    wait(lambda: first in ui.address(), 40, 'The video did not open')
+    expect('Pagina A' in ' '.join(ui.titles()), f'The video replaced the page: {ui.titles()}')
+    tabs = len(ui.titles())
+    since = len(events)
+    open_link('B')
+    for order in ('pause', 'play', 'pause'):
+        phone.order(order)
+        time.sleep(3)
+    expect('/b' in ui.address(), f'An order from the phone left the page: {ui.address()}')
+    phone.play(second)
+    wait(lambda: second in ui.address(), 40, 'The second video did not open')
+    titles = ui.titles()
+    expect('Pagina A' in ' '.join(titles) and 'Pagina B' in ' '.join(titles) and len(titles) == tabs + 1,
+           f'Tabs after casting again: {titles}')
+    expect(count('B', since=since) == 1, 'Casting loaded another page again')
+
+
+def revoke_permissions():
+    for permission in ('ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION', 'RECORD_AUDIO', 'CAMERA'):
+        adb('shell', 'pm', 'revoke', PACKAGE, f'android.permission.{permission}', check=False)
+
+
+def allow_in_android(ui):
+    """Android's own dialog is not the app's: a tap is enough there."""
+    def button():
+        return ui.find(ui.look(), lambda node, tag: tag in ('permission_allow_foreground_only_button', 'permission_allow_button'))
+    wait(lambda: button() is not None, 15, 'Android did not ask')
+    x, y = middle(button())
+    adb('shell', 'input', 'tap', str(int(x)), str(int(y)))
+
+
+def permissions_are_answered(ui):
+    revoke_permissions()
+    adb('shell', 'cmd', 'location', 'set-location-enabled', 'true', check=False)
+    for page in 'GM':
+        open_link(page)
+        since = len(events)
+        ui.click_page(page, 'asked', since)
+        ui.wait_for('dialog_button_-2')
+        ui.press('dialog_button_-2')
+        wait(lambda: count(page, 'denied', since), 10, f'{page}: refusing gave the page no answer: {events[since:]}')
+        time.sleep(1)
+        since = len(events)
+        ui.click_page(page, 'asked', since)
+        ui.wait_for('dialog_button_-1')
+        ui.press('dialog_button_-1')
+        allow_in_android(ui)
+        wait(lambda: count(page, 'allowed', since) or count(page, 'denied', since), 20, f'{page}: allowing gave the page no answer')
+        expect(not count(page, 'denied', since), f'{page}: allowed by the user and by Android, but refused')
+
+
+def a_question_leaves_with_its_page(ui):
+    revoke_permissions()
+    open_link('M')
+    since = len(events)
+    ui.click_page('M', 'asked', since)
+    ui.wait_for('dialog_button_-1')
+    open_link('B')
+    root = ui.look()
+    expect(ui.find(root, 'dialog_button_-1') is None, 'The question of another tab stays over the page shown')
+    expect('/b' in ui.address(), f'The page shown is {ui.address()}')
+    expect(not count('M', 'allowed', since), 'The other tab got the microphone')
+
+
+ONLINE = [cast_orders_reach_only_their_tab]
 JOURNEYS = [reload_on_previewed_tab, home_on_previewed_tab, address_on_previewed_tab, menu_closes_previewed_tab,
             remote_key_on_previewed_tab, background_tabs_are_silent, hidden_window_shows_no_dialog,
             back_returns_only_from_the_capsule, fullscreen_video, download_of_unknown_size, history, favorites,
-            settings_survive_a_restart, private_mode, leaving_and_process_death, renderer_death]
+            settings_survive_a_restart, private_mode, leaving_and_process_death, renderer_death,
+            cancelling_a_waiting_download, dlna_orders, phones_find_youtube_cast, permissions_are_answered,
+            a_question_leaves_with_its_page]
 
 
 def screenshot(name):
@@ -555,7 +832,8 @@ def crashes():
 def main():
     report = Path(sys.argv[1])
     report.mkdir(parents=True, exist_ok=True)
-    chosen = [journey for journey in JOURNEYS if len(sys.argv) < 3 or journey.__name__ in sys.argv[2:]]
+    chosen = [j for j in JOURNEYS if len(sys.argv) < 3 or j.__name__ in sys.argv[2:]] + \
+        [j for j in ONLINE if j.__name__ in sys.argv[2:]]
     server = ThreadingHTTPServer(('127.0.0.1', PORT), Site)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     failed = []
