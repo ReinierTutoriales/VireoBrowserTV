@@ -70,8 +70,9 @@ internal class BrowserWebViewClient(private val view: BrowserWebView) : WebViewC
         if (!verdict.blocked) return super.shouldInterceptRequest(view, request)
         this.view.countBlockedAd()
         val headers = request.requestHeaders.orEmpty()
-        val type = AdblockRequestClassifier.classify(request.url, headers, request.isForMainFrame, request.method ?: "GET")
-        return BlockedResponses.answer(resourceContext, request.url, headers, type, verdict)
+        val method = request.method ?: "GET"
+        val type = AdblockRequestClassifier.classify(request.url, headers, request.isForMainFrame, method)
+        return BlockedResponses.answer(resourceContext, request.url, headers, type, verdict, method)
     }
 
     /** The packaged home page is served from assets/pages/home under its own https address. */

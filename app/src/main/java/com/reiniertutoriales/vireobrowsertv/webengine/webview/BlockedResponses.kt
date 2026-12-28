@@ -10,6 +10,9 @@ import com.reiniertutoriales.vireobrowsertv.adblock.AdblockSurrogates
 
 /** Answers for blocked requests, shared by page and service worker interception. */
 internal object BlockedResponses {
+    /** About what `adsbygoogle.js` weighs. */
+    private const val LIBRARY_SIZE = "160000"
+
     /** A transparent 1x1 GIF. */
     private const val EMPTY_IMAGE = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
 
@@ -18,11 +21,19 @@ internal object BlockedResponses {
      * image loads empty, since its error event is what "ad blocker detected" checks listen for; so
      * does one that a script fetches.
      */
-    fun answer(context: Context, url: Uri, headers: Map<String, String>, type: String, verdict: AdVerdict): WebResourceResponse =
-        verdict.redirect?.let { dataUrl(it, headers) }
+    fun answer(
+        context: Context, url: Uri, headers: Map<String, String>, type: String, verdict: AdVerdict, method: String = "GET",
+    ): WebResourceResponse {
+        val replacement = verdict.redirect?.let { dataUrl(it, headers) }
             ?: AdblockSurrogates.responseFor(context, url, headers)
             ?: (if (type == "image" || AdblockRequestClassifier.hasImageName(url)) dataUrl(EMPTY_IMAGE, headers) else null)
-            ?: blocked()
+            ?: return blocked()
+        // A HEAD request has no body, only its size: checks take a small ad script for a replaced one.
+        if (method.equals("HEAD", ignoreCase = true)) {
+            replacement.responseHeaders = replacement.responseHeaders + ("Content-Length" to LIBRARY_SIZE)
+        }
+        return replacement
+    }
 
     fun blocked() = WebResourceResponse("text/plain", "utf-8", "".byteInputStream()).apply {
         setStatusCodeAndReasonPhrase(403, "Blocked")

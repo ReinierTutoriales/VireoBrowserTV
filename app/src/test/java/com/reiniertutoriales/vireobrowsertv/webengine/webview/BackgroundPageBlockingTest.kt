@@ -75,4 +75,14 @@ class BackgroundPageBlockingTest {
             assertNull(page.webViewClient.shouldInterceptRequest(page, Request("https://site.test/click", mainFrame = false, verb = "POST")))
         } finally { engine.detach(destroyView = true) }
     }
+
+    @Test fun aHeadProbeOfAReplacedLibraryReadsTheSizeOfTheRealOne() {
+        val app = RuntimeEnvironment.getApplication()
+        val url = Uri.parse("https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js")
+        fun size(method: String, address: Uri = url) = BlockedResponses
+            .answer(app, address, emptyMap(), "xhr", AdVerdict.BLOCK, method).responseHeaders?.get("Content-Length")
+        assertTrue(size("HEAD")!!.toInt() > 40_000)
+        assertNull("The body of a GET has its own size", size("GET"))
+        assertNull("A plain block stays a block", size("HEAD", Uri.parse("https://ads.test/a.js")))
+    }
 }
