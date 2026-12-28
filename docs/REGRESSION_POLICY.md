@@ -189,6 +189,16 @@ para quitar el menú, los botones inferiores o hacer que Atrás navegue siempre*
 Antes del arreglo, definir estados y transición de salida; conservar N01–N10.
 La recomendación oficial de TV exige foco comprensible y salida por Atrás [O2].
 
+### Repaso general (2026-12-28)
+
+**N06 en todos los comandos.** Con la pestaña B previsualizada, Atrás, Adelante, Recargar, Inicio y
+la dirección escrita cerraban la cápsula primero y actuaban sobre A; Inicio y la dirección sustituían
+la página de A. Cerrar pestaña del menú cerraba A, y lo elegido en Historial o Favoritos se abría en A.
+Ahora abren antes la pestaña que muestra la tira (Cerrar pestaña cierra esa). Si su historial aún se lee
+del disco, el comando espera: navegar antes lo descartaba. Atrás del mando, Abajo o un toque desde una
+simple previsualización siguen devolviendo a A. Límite: Atrás y Adelante se habilitan según el historial
+de A hasta que B se abre. Prueba: `BrowserNavigationTest`.
+
 ## 3. Evidencia exigida y control de regresiones
 
 | Tipo de cambio | Evidencia antes de integrar/entregar |

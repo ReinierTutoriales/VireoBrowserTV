@@ -533,8 +533,8 @@ open class MainActivity : ComponentActivity() {
     @VisibleForTesting
     internal fun configureBrowserControls() {
         vb.controlsHost.onSubmitAddress = { target ->
-            onUrlInputDone()
-            search(target)
+            closeSuggestions()
+            onStripTab { search(target) }
         }
         vb.controlsHost.onCancelAddress = { onAddressInputCancelled() }
         vb.controlsHost.onAddressDraftChanged = { onAddressTyped(it) }
@@ -542,10 +542,10 @@ open class MainActivity : ComponentActivity() {
         vb.vSuggestions.onPick = { vb.controlsHost.submit(it.url) }
         vb.vSuggestions.onExitUp = { vb.controlsHost.focusAddressEditor() }
         val actions = BrowserCommandActions(
-            back = { closeCapsule(); navigateBack() },
-            forward = { closeCapsule(); tabStore.currentTab.value?.engine?.let { if (it.canGoForward) it.forward() } },
-            reload = { closeCapsule(); refresh() },
-            home = { closeCapsule(); navigate(browserSettings.homePage) },
+            back = { onStripTab { navigateBack() } },
+            forward = { onStripTab { tabStore.currentTab.value?.engine?.let { if (it.canGoForward) it.forward() } } },
+            reload = { onStripTab { refresh() } },
+            home = { onStripTab { navigate(browserSettings.homePage) } },
             shield = { commitStripSelection(); toggleBlockerForTab() },
             shieldDetails = { commitStripSelection(); showBlockerDetails() },
             menu = { showAppMenu() },
@@ -553,15 +553,36 @@ open class MainActivity : ComponentActivity() {
         vb.controlsHost.bindActions(actions)
     }
 
+    /**
+     * N06: a capsule command acts on the tab the strip shows, which may only be previewed. That tab is
+     * opened first and the capsule closes on it.
+     */
+    private fun onStripTab(command: () -> Unit) {
+        commitStripSelection()
+        closeCapsule()
+        afterHistoryRestore(command)
+    }
+
+    /** Runs [command] once the shown tab has its history: a navigation before that would discard it. */
+    private fun afterHistoryRestore(command: () -> Unit) {
+        val restoring = tabStore.restoreJob?.takeIf { it.isActive } ?: return command()
+        val tab = tabStore.currentTab.value
+        lifecycleScope.launch {
+            restoring.join()
+            if (tabStore.currentTab.value === tab) command()
+        }
+    }
+
     fun showAppMenu() = AppMenuPanel(this, appMenuEntries(), ::runAppMenuEntry).show()
 
     private fun runAppMenuEntry(entry: AppMenuEntry) = when (entry) {
-        AppMenuEntry.HISTORY -> showHistory()
-        AppMenuEntry.FAVORITES -> showFavorites()
+        // The page picked there opens in the tab the strip shows (N06).
+        AppMenuEntry.HISTORY -> { commitStripSelection(); showHistory() }
+        AppMenuEntry.FAVORITES -> { commitStripSelection(); showFavorites() }
         AppMenuEntry.DOWNLOADS -> showDownloads()
         AppMenuEntry.INCOGNITO -> togglePrivateMode()
         AppMenuEntry.SETTINGS -> showSettings()
-        AppMenuEntry.CLOSE_TAB -> closeTab(tabStore.currentTab.value)
+        AppMenuEntry.CLOSE_TAB -> closeTab(tabAtStripSelection() ?: tabStore.currentTab.value)
         AppMenuEntry.CLOSE_APPLICATION -> closeWindow()
     }
 
@@ -657,11 +678,6 @@ open class MainActivity : ComponentActivity() {
     // Address field
 
     fun search(text: String) = navigate(AddressInput.resolve(text, config.searchAddress.value))
-
-    fun onUrlInputDone() {
-        closeSuggestions()
-        closeCapsule()
-    }
 
     fun onAddressTyped(text: String) {
         suggestionsLookup?.cancel()
@@ -906,7 +922,11 @@ open class MainActivity : ComponentActivity() {
         when {
             tab == null -> openInNewTab(browserSettings.homePage, if (vb.controlsHost.current < 0) 0 else tabStore.openTabs.size,
                 closeCapsuleAfter = true, navigateImmediately = true)
-            !tab.selected -> changeTab(tab)
+            !tab.selected -> {
+                changeTab(tab)
+                // Behind a capsule that stays open, the live page replaces the picture of the preview.
+                lifecycleScope.launch { showPreview(tab) }
+            }
         }
     }
 
@@ -991,7 +1011,7 @@ open class MainActivity : ComponentActivity() {
         tab.engine.setAdBlocking(blocking)
         onPageViewChanged(tab)
         if (blocking && !adBlocker.hasActiveRules && !adBlocker.listLoading.value) adBlocker.loadBlockList(true)
-        refresh()
+        afterHistoryRestore { refresh() }
     }
 
     private suspend fun choosePopupPolicy() {

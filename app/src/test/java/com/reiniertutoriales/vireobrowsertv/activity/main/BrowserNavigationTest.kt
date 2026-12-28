@@ -134,6 +134,79 @@ class BrowserNavigationTest {
         assertSame(background, f.activity.tabAtStripSelection())
     }
 
+    private fun commands(f: Fixture) = (f.vb.controlsHost.javaClass.getDeclaredField("actions")
+        .apply { isAccessible = true }.get(f.vb.controlsHost) as androidx.compose.runtime.State<*>)
+        .value as com.reiniertutoriales.vireobrowsertv.activity.main.compose.BrowserCommandActions
+
+    /** Runs [command] with the capsule open and a second tab only previewed; returns what its engine did. */
+    private fun onPreviewedTab(f: Fixture, command: () -> Unit): List<String> {
+        f.tabs.workScope.cancel()
+        val done = mutableListOf<String>()
+        val view = View(f.activity)
+        val engine = Proxy.newProxyInstance(PageEngine::class.java.classLoader, arrayOf(PageEngine::class.java)) { _, method, args ->
+            when (method.name) {
+                "getView" -> view
+                "back", "forward", "reload" -> { done += method.name; null }
+                "load" -> { done += "load ${args!![0]}"; null }
+                "getCanGoBack", "getCanGoForward" -> true
+                "isVirtualCursorMode", "getShowsCertificateWarning" -> false
+                else -> null
+            }
+        } as PageEngine
+        val previewed = tabWith(engine, "https://previewed.test")
+        f.tabs.openTabs.add(previewed)
+        f.activity.openCapsule()
+        tabCommand(f.activity, com.reiniertutoriales.vireobrowsertv.activity.main.view.tabs.TabCommand.Focus(1))
+        assertSame(f.tab, f.tabs.currentTab.value)
+        command()
+        assertSame("The command opens the tab the strip shows", previewed, f.tabs.currentTab.value)
+        assertSame(previewed, f.activity.tabAtStripSelection())
+        assertEquals("The other tab is left alone", listOf(0, 0, null), listOf(f.wentBack, f.refreshed, f.loadedUrl))
+        return done
+    }
+
+    // N06: tab A shown, tab B previewed, then a capsule command: it belongs to B.
+    @Test fun capsuleCommandsActOnThePreviewedTab() {
+        Fixture().use { f -> assertEquals(listOf("back"), onPreviewedTab(f) { commands(f).back() }) }
+        Fixture().use { f -> assertEquals(listOf("forward"), onPreviewedTab(f) { commands(f).forward() }) }
+        Fixture().use { f ->
+            assertEquals(listOf("reload"), onPreviewedTab(f) { commands(f).reload() })
+            assertEquals(View.INVISIBLE, f.vb.controlsOverlay.visibility)
+        }
+        Fixture().use { f ->
+            assertEquals(listOf("load ${f.activity.browserSettings.homePage}"), onPreviewedTab(f) { commands(f).home() })
+        }
+        Fixture().use { f ->
+            assertEquals(listOf("load https://typed.test/"),
+                onPreviewedTab(f) { f.vb.controlsHost.onSubmitAddress!!.invoke("https://typed.test/") })
+        }
+    }
+
+    @Test fun closeTabInTheMenuClosesThePreviewedTab() = Fixture().use { f ->
+        f.tabs.workScope.cancel()
+        val previewed = BrowserTab(url = "https://previewed.test")
+        f.tabs.openTabs.add(previewed)
+        f.activity.openCapsule()
+        tabCommand(f.activity, com.reiniertutoriales.vireobrowsertv.activity.main.view.tabs.TabCommand.Focus(1))
+        MainActivity::class.java.getDeclaredMethod("runAppMenuEntry", AppMenuEntry::class.java)
+            .apply { isAccessible = true }.invoke(f.activity, AppMenuEntry.CLOSE_TAB)
+        assertTrue(previewed.closed)
+        assertEquals(listOf(f.tab), f.tabs.openTabs.toList())
+        assertSame(f.tab, f.tabs.currentTab.value)
+    }
+
+    @Test fun aCommandWaitsForTheHistoryStillBeingRead() = Fixture().use { f ->
+        val reading = kotlinx.coroutines.Job()
+        f.tabs.restoreJob = reading
+        f.activity.openCapsule()
+        commands(f).reload()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("Reloading now would discard the history", 0, f.refreshed)
+        reading.complete()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(1, f.refreshed)
+    }
+
     @Test fun closingABackgroundTabKeepsTheLivePageAndTheStripAndIgnoresStaleCloses() = Fixture().use { f ->
         f.tabs.workScope.cancel()
         val background = BrowserTab(url = "https://background.test")
