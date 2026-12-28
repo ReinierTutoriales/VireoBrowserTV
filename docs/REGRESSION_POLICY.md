@@ -597,8 +597,8 @@ Descartado:
 - Una ventana que su página escribe o genera (recibo, impresión, blob) se muestra, y una de pago o
   acceso dispone de 8 s para cargar; si sigue vacía se cierra. Pruebas: `BrowserNavigationTest`,
   `scripts/test-webview-controls.cjs`.
-- Los archivos cebo de `adblockanalytics.com` se cargan: no son anuncios y bloquearlos delata al
-  navegador. Prueba: `AdblockDecisionCacheTest`.
+- Solo la petición GET del script estático `https://www.adblockanalytics.com/google-adsense.js`
+  omite las reglas. Los informes, las variantes con parámetros y otros subdominios pasan por las listas. Prueba: `AdblockDecisionCacheTest`.
 - Las reglas de un reproductor incrustado se aplican a las peticiones de su propio iframe, y las
   excepciones genéricas `#@#` de las listas dejan visibles los elementos cebo. Pruebas:
   `AdblockRequestClassifierTest`, `RustAdBlockEngineTest` y las pruebas Rust del puente.
