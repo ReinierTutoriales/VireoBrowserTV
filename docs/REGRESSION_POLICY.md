@@ -221,6 +221,12 @@ conservan WebView, salvo la que abrió una ventana emergente, que queda en pausa
 descarga con 0 bytes, y 0 de 0 se leía como guardada: no se podía cancelar y, si el proceso moría,
 no se marcaba como fallida. Ahora empieza con tamaño desconocido. Prueba: `DownloadStateTest`.
 
+**Descargas de servidores lentos.** Si el servidor tardaba más de 10 segundos en empezar a responder, como al
+preparar una exportación o un zip, la descarga cortaba, volvía a pedir el archivo y fallaba tras cinco intentos. No
+había motivo anotado para ese límite. Ahora espera 60 segundos y cancelar cierra la conexión: antes se comprobaba al
+terminar la lectura, y con el nuevo plazo habría tardado hasta un minuto. A cambio, un corte sin aviso a mitad de
+descarga tarda más en detectarse y reanudarse. Pruebas: `DownloadBackoffCancellationTest` y `download_of_unknown_size`.
+
 **Descargas con la pantalla detrás de otra aplicación.** La lista solo atendía a los avisos estando
 delante, y cada aviso se da una vez: una descarga terminada mientras tanto seguía «en curso» y una
 página leída en ese momento se perdía. Ahora los atiende hasta que se cierra.

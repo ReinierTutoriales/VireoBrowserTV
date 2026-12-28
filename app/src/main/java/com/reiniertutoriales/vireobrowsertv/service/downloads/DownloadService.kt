@@ -207,7 +207,7 @@ open class DownloadService : Service() {
         return true
     }
 
-    private fun cancelAll() = board.transfers.forEach { it.job.cancelled = true }
+    private fun cancelAll() = board.transfers.forEach(Transfer::cancel)
 
     private fun onTransferEnded(task: Transfer) {
         val info = task.job
