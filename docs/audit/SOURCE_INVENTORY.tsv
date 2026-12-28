@@ -646,3 +646,17 @@ app/src/main/res/drawable/brand_icon_monochrome.xml	REGENERADO
 app/src/main/res/drawable/brand_lockup.xml	REGENERADO
 assets/brand/lettering.json	ELIMINADO
 assets/brand/vireobrowser-logo.svg	REGENERADO
+.github/workflows/auditoria-web.yml	PROPIO
+scripts/audit-data/elpais.json	REGENERADO
+scripts/audit-live-web.cjs	PROPIO
+scripts/audit-sites-0.txt	PROPIO
+scripts/audit-sites-1.txt	PROPIO
+scripts/audit-sites-2.txt	PROPIO
+scripts/audit-sites-3.txt	PROPIO
+scripts/audit-sites.txt	PROPIO
+scripts/sonda/AndroidManifest.xml	PROPIO
+scripts/sonda/Sonda.java	PROPIO
+scripts/sonda/build.sh	PROPIO
+scripts/sonda/run.cjs	PROPIO
+scripts/sonda/sites.txt	PROPIO
+scripts/sonda/start.sh	PROPIO

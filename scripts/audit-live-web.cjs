@@ -282,6 +282,10 @@ async function leaks() {
     fs.writeFileSync('prefs.xml', shell(`cat ${file}`).replace('</map>', '<boolean name="web_engine_debug" value="true" /><boolean name="adblock_enabled" value="true" /></map>'));
     adb('push', 'prefs.xml', '/data/local/tmp/prefs.xml'); shell(`cat /data/local/tmp/prefs.xml > ${file}`);
     shell(start); await sleep(75000); // The lists download and compile here.
+    // Replay rules against complete queries locally. The public CI log must not contain query values.
+    const dir = fs.mkdtempSync(require('path').join(require('os').tmpdir(), 'vireo-audit-'));
+    const replay = require('path').join(dir, 'requests.jsonl');
+    print({ step: 'local-replay', replay });
     let completed = 0;
     for (const site of sites) {
         let cdp;
@@ -306,7 +310,7 @@ async function leaks() {
                         seen.delete(params.requestId);
                         return;
                     }
-                    const entry = [params.type, params.request.method, address.origin + address.pathname, 'none', 0];
+                    const entry = [params.type, params.request.method, address.origin + address.pathname + address.search, 'none', 0];
                     seen.set(params.requestId, entry);
                     sent.push(entry);
                 }
@@ -326,10 +330,14 @@ async function leaks() {
             await sleep(11000);
             await cdp.send('Runtime.evaluate', { expression: 'scrollTo(0, innerHeight * 2)' }); await sleep(4000);
             const r = await cdp.send('Runtime.evaluate', { returnByValue: true, expression: "(() => { const t = document.body.innerText; const m = /.{0,120}(ad.?block|bloqueador|adblocker|ad blocker|werbeblocker|bloqueur).{0,160}/i.exec(t); return { url: location.origin + location.pathname, text: t.length, title: document.title.slice(0, 60), notice: m && m[0], locked: getComputedStyle(document.body).overflow + '/' + getComputedStyle(document.documentElement).overflow }; })()" });
+            const page = r.result?.value;
+            if (!page || !/^https?:/.test(page.url) || !page.text || !sent.some((q) => q[0] === 'Document' &&
+                ['net', 'worker', 'cache', 200].includes(q[3]))) throw new Error('Missing document response or DOM text');
+            fs.appendFileSync(replay, JSON.stringify({site, sent}) + '\n', {mode: 0o600});
+            for (const q of sent) q[2] = q[2].split('?', 1)[0];
             const net = sent.filter((q) => q[3] === 'net');
             for (const q of net) hosts.add(new URL(q[2]).hostname);
             for (let i = 0; i < sent.length; i += 40) print({ step: 'log', name: 'nueva', round: 0, site, sent: sent.slice(i, i + 40) });
-            if (!r.result?.value || !sent.some((q) => q[0] === 'Document')) throw new Error('Missing document or DOM capture');
             print({ step: 'leak', site, requests: sent.length, networkResponses: net.length, ...r.result.value });
             completed++;
             shot(site.replace(/https:..(www.)?/, '').split('/')[0]);
@@ -344,7 +352,7 @@ async function leaks() {
 }
 (async () => {
     if (process.env.MODE === 'compare') { await compare(); process.exit(0); }
-    if (process.env.MODE === 'leaks') { process.exit((await leaks()) ? 0 : 1); }
+    if (process.env.MODE === 'leaks') { process.exitCode = (await leaks()) ? 0 : 1; return; }
     const start = `am start -W -n ${PACKAGE}/.activity.main.MainActivity`;
     print({ step: 'first start', out: shell(start).replace(/\s+/g, ' ') });
     await sleep(15000);
