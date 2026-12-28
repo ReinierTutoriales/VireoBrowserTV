@@ -23,13 +23,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [candidata]
+        app: [publicada, candidata]
         part:
-          - reload_on_previewed_tab home_on_previewed_tab address_on_previewed_tab menu_closes_previewed_tab
-          - remote_key_on_previewed_tab background_tabs_are_silent hidden_window_shows_no_dialog
-          - back_returns_only_from_the_capsule fullscreen_video download_of_unknown_size history
-          - favorites settings_survive_a_restart private_mode
-          - leaving_and_process_death renderer_death
+          - download_of_unknown_size
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Get the app

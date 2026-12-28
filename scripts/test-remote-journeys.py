@@ -26,6 +26,7 @@ PORT = 8765
 SITE = f'http://localhost:{PORT}'
 events = []  # (page, what)
 cookies = []  # (page, Cookie header)
+answer_downloads = threading.Event()
 
 PAGE = '''<!doctype html><meta name=viewport content="width=device-width"><title>Pagina %(name)s</title>
 <body style="margin:0;background:#246;color:#fff;font:40px sans-serif">Pagina %(name)s%(body)s<script>
@@ -59,7 +60,7 @@ class Site(BaseHTTPRequestHandler):
             # The page's own request is answered at once: its headers are what makes it a download.
             events.append(('file', 'asked'))
             if count('file', 'asked') > 1:
-                time.sleep(25)
+                answer_downloads.wait(90)  # The app gives up after 10 s without an answer and asks again.
             self.send_response(200)
             self.send_header('Content-Type', 'application/octet-stream')
             self.send_header('Content-Disposition', 'attachment; filename="prueba.bin"')
@@ -343,6 +344,7 @@ def fullscreen_video(ui):
 
 
 def download_of_unknown_size(ui):
+    answer_downloads.clear()
     open_link('D')
     since = len(events)
     ui.click_page('file', 'asked', since)
@@ -357,6 +359,7 @@ def download_of_unknown_size(ui):
     key('BACK')
     # It ends while another app is in front.
     adb('shell', 'am', 'start', '-W', '-a', 'android.settings.SETTINGS')
+    answer_downloads.set()
     wait(lambda: count('file', 'sent', since), 60, 'The download did not end')
     time.sleep(4)
     key('BACK')
