@@ -104,6 +104,25 @@ class BrowserNavigationTest {
         assertSame(f.tab, f.tabs.currentTab.value)
     }
 
+    @Test fun aPopupThatComesAndGoesKeepsTheStripOnThePreviewedTab() = Fixture().use { f ->
+        f.tabs.workScope.cancel()
+        val previewed = BrowserTab(url = "https://previewed.test")
+        val popup = BrowserTab(url = "https://popup.test")
+        f.tabs.openTabs.observe({ f.activity.showTabsInStrip(it) })
+        f.tabs.openTabs.add(0, previewed)
+        assertSame("With the capsule closed it follows the shown tab", f.tab, f.activity.tabAtStripSelection())
+        f.activity.openCapsule()
+        tabCommand(f.activity, com.reiniertutoriales.vireobrowsertv.activity.main.view.tabs.TabCommand.Focus(0))
+        f.tabs.openTabs.add(popup)
+        assertSame(previewed, f.activity.tabAtStripSelection())
+        f.tabs.openTabs.remove(popup)
+        assertSame(previewed, f.activity.tabAtStripSelection())
+        f.tabs.openTabs.add(0, popup)
+        assertSame("Its position changed, not the tab", previewed, f.activity.tabAtStripSelection())
+        f.tabs.openTabs.remove(previewed)
+        assertSame("Without it, the shown tab", f.tab, f.activity.tabAtStripSelection())
+    }
+
     @Test fun livePageMetadataDoesNotReplaceTheTabUnderTheRemoteFocus() = Fixture().use { f ->
         f.tabs.workScope.cancel()
         val previewed = BrowserTab(url = "https://background.test")

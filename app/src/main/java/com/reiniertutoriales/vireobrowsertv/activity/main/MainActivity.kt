@@ -201,11 +201,19 @@ open class MainActivity : ComponentActivity() {
         }
         adBlocker.listLoading.observe(lifecycle) { tabStore.currentTab.value?.let(::updateAdblockStatus) }
         adBlocker.updateResult.observe(lifecycle) { tabStore.currentTab.value?.let(::updateAdblockStatus) }
-        tabStore.openTabs.observe(this, false) { tabs ->
-            if (tabs.isEmpty()) vb.pageContainer.removeAllViews()
-            val selected = tabs.indexOf(tabStore.currentTab.value).coerceAtLeast(0)
-            vb.controlsHost.setTabs(tabs.toList(), selected)
-        }
+        tabStore.openTabs.observe(this, false, ::showTabsInStrip)
+    }
+
+    /**
+     * The strip after a tab opened or closed. It stays on the tab being previewed, whatever its position
+     * is now: a pop-up that opens or closes meanwhile must not hand the next command to the shown tab (N06).
+     */
+    @VisibleForTesting
+    internal fun showTabsInStrip(tabs: List<BrowserTab>) {
+        if (tabs.isEmpty()) vb.pageContainer.removeAllViews()
+        val previewed = if (overlayVisible) vb.controlsHost.selectedTabBeforeUpdate?.takeIf { it in tabs } else null
+        val selected = tabs.indexOf(previewed ?: tabStore.currentTab.value).coerceAtLeast(0)
+        vb.controlsHost.setTabs(tabs.toList(), selected)
     }
 
     /** Reads the stored state, then shows the tab the intent asks for, or the selected one, or a new home tab. */
