@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.pm.PackageManager
 import android.media.MediaDrm
 import android.net.Uri
+import android.os.SystemClock
 import android.webkit.GeolocationPermissions
 import android.webkit.PermissionRequest
 import androidx.core.content.ContextCompat
@@ -47,6 +48,13 @@ internal class PagePermissions(
         refused.resources.filter { it in ANDROID_PERMISSION }.forEach { denied += originLabel(refused.origin) to it }
     }
     private var locationCallback: GeolocationPermissions.Callback? = null
+    /** The origin the user allowed while Android is being asked. */
+    private var locationWaitingForAndroid: String? = null
+    /**
+     * That origin, Android's answer and until when it serves the repeated question: Android's dialog hides
+     * the page, and Chromium then drops the request and asks again when the page is back.
+     */
+    private var repeatAnswer: Triple<String, Boolean, Long>? = null
 
     fun onRequest(newRequest: PermissionRequest) {
         invalidatePending()
@@ -114,6 +122,11 @@ internal class PagePermissions(
 
     fun onLocationPrompt(origin: String, callback: GeolocationPermissions.Callback) {
         invalidatePending()
+        val repeat = repeatAnswer
+        repeatAnswer = null
+        if (repeat != null && repeat.first == origin && SystemClock.elapsedRealtime() < repeat.third) {
+            return callback.invoke(origin, repeat.second, false)
+        }
         // The page waits for an answer, so one is always given.
         if ((originLabel(origin.toUri()) to LOCATION) in denied) return callback.invoke(origin, false, false)
         val activity = activity() ?: return callback.invoke(origin, false, false)
@@ -132,6 +145,7 @@ internal class PagePermissions(
                 if (ContextCompat.checkSelfPermission(activity, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
                     answerLocation(true)
                 } else {
+                    locationWaitingForAndroid = origin
                     requestAndroid(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), true)
                 }
             }
@@ -149,6 +163,15 @@ internal class PagePermissions(
 
     /** Android's answer to [requestAndroid]: grants what the user and the system allowed. */
     fun onAndroidPermissionsResult(permissions: Array<String>, results: IntArray, location: Boolean, ownerGeneration: Long) {
+        if (location) {
+            val origin = locationWaitingForAndroid
+            locationWaitingForAndroid = null
+            // Also when the page's request is gone, which is the usual case; see [repeatAnswer].
+            if (origin != null && results.isNotEmpty()) {
+                repeatAnswer = Triple(origin, results[0] == PackageManager.PERMISSION_GRANTED,
+                    SystemClock.elapsedRealtime() + REPEAT_MS)
+            }
+        }
         if (ownerGeneration != generation) return
         if (location) {
             // Empty results are an interrupted system dialog, not an answer.
@@ -180,7 +203,11 @@ internal class PagePermissions(
         locationOrigin = null
     }
 
-    fun destroy() = invalidatePending()
+    fun destroy() {
+        invalidatePending()
+        locationWaitingForAndroid = null
+        repeatAnswer = null
+    }
 
     private fun invalidatePending() {
         generation++
@@ -202,6 +229,8 @@ internal class PagePermissions(
             BidiFormatter.getInstance().unicodeWrap(originLabel(origin)), wanted.joinToString("\n"))
 
     internal companion object {
+        private const val REPEAT_MS = 5_000L
+
         /** `scheme://host[:port]` of the requesting content; its whole address when it has no host. */
         fun originLabel(origin: Uri?): String {
             val host = origin?.host?.takeIf { it.isNotEmpty() } ?: return origin?.toString().orEmpty()

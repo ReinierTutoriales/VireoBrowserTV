@@ -60,4 +60,48 @@ class DownloadBackoffCancellationTest {
             server.stop(0)
         }
     }
+
+    @Test fun cancellingDoesNotWaitForAServerThatHasNotAnswered() {
+        val asked = CountDownLatch(1)
+        val answer = CountDownLatch(1)
+        val requests = AtomicInteger()
+        val done = AtomicInteger()
+        val pool = java.util.concurrent.Executors.newCachedThreadPool()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply { executor = pool }
+        server.createContext("/") { exchange ->
+            requests.incrementAndGet()
+            asked.countDown()
+            answer.await(30, TimeUnit.SECONDS)
+            exchange.close()
+        }
+        server.start()
+        val download = Download().apply {
+            incognito = true
+            url = "http://127.0.0.1:${server.address.port}/export"
+            filename = "cancel-waiting.bin"
+            filepath = File(VireoBrowserTVApp.instance.cacheDir, filename).absolutePath
+        }
+        val transfer = FileTransfer(download, "network-test", object : Transfer.Callback {
+            override fun onProgress(task: Transfer) {}
+            override fun onError(task: Transfer, responseCode: Int, responseMessage: String) {}
+            override fun onDone(task: Transfer) { done.incrementAndGet() }
+        })
+        val worker = Thread(transfer)
+        try {
+            worker.start()
+            assertTrue(asked.await(5, TimeUnit.SECONDS))
+            transfer.cancel()
+            worker.join(5_000)
+            assertFalse("Cancelling must not wait for the read timeout", worker.isAlive)
+            assertEquals(1, requests.get())
+            assertEquals(1, done.get())
+            assertEquals(Download.SIZE_CANCELLED, download.size)
+        } finally {
+            answer.countDown()
+            worker.interrupt()
+            worker.join(1_000)
+            server.stop(0)
+            pool.shutdownNow()
+        }
+    }
 }

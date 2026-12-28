@@ -213,6 +213,11 @@ podía mostrar un `alert`, `confirm` o `prompt` encima de la pestaña abierta, i
 esa opción se consulta en la ventana de la página, que las ocultas no tienen. Ahora se cancelan.
 Prueba: `BackgroundPageBlockingTest`.
 
+**Ubicación preguntada dos veces.** La primera vez, tras permitir en el aviso del navegador y en el de Android,
+el navegador volvía a preguntar: el diálogo de Android oculta la página, Chromium descarta su petición y la repite al
+volver. Visto en el emulador con la 3.1.14. Ahora esa repetición, del mismo origen y en 5 segundos, se
+responde con lo que el usuario acaba de contestar, una sola vez. Pruebas: `PagePermissionsTest` y `permissions_are_answered`.
+
 **Resto del segundo plano (revisado, sin cambio).** Solo la pestaña abierta tiene ventana: al dejar de estarlo,
 `WebViewPageEngine.detach` la retira, y su progreso, visitas y permisos no llegan a la interfaz. Las demás no
 conservan WebView, salvo la que abrió una ventana emergente, que queda en pausa.
@@ -220,6 +225,12 @@ conservan WebView, salvo la que abrió una ventana emergente, que queda en pausa
 **Descargas sin tamaño conocido.** El menú de enlaces y las webs que no indican el tamaño crean la
 descarga con 0 bytes, y 0 de 0 se leía como guardada: no se podía cancelar y, si el proceso moría,
 no se marcaba como fallida. Ahora empieza con tamaño desconocido. Prueba: `DownloadStateTest`.
+
+**Descargas de servidores lentos.** Si el servidor tardaba más de 10 segundos en empezar a responder, como al
+preparar una exportación o un zip, la descarga cortaba, volvía a pedir el archivo y fallaba tras cinco intentos. No
+había motivo anotado para ese límite. Ahora espera 60 segundos y cancelar cierra la conexión: antes se comprobaba al
+terminar la lectura, y con el nuevo plazo habría tardado hasta un minuto. A cambio, un corte sin aviso a mitad de
+descarga tarda más en detectarse y reanudarse. Pruebas: `DownloadBackoffCancellationTest` y `download_of_unknown_size`.
 
 **Descargas con la pantalla detrás de otra aplicación.** La lista solo atendía a los avisos estando
 delante, y cada aviso se da una vez: una descarga terminada mientras tanto seguía «en curso» y una

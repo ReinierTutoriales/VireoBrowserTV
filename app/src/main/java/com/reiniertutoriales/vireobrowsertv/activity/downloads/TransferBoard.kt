@@ -17,7 +17,7 @@ class TransferBoard : ScreenModel() {
 
     /** Stops the task working on [download]; the task itself removes its partial output. */
     fun cancel(download: Download) {
-        transfers.firstOrNull { it.job.matches(download) }?.job?.cancelled = true
+        transfers.firstOrNull { it.job.matches(download) }?.cancel()
     }
 
     fun publish(task: Transfer) {
