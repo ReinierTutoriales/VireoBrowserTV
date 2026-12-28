@@ -49,7 +49,8 @@ class AdBlocker @JvmOverloads constructor(
         // No server reached (TV started before Wi-Fi, DNS down): retry soon. Regaining the network
         // also retries immediately, see updateIfDue().
         private const val FAILURE_RETRY_MINUTES = 60
-        private const val BAIT_SCRIPT = "https://www.adblockanalytics.com/google-adsense.js"
+        /** The last two are allowed by AdGuard Tracking Protection, but EasyList blocks them when that list is missing. */
+        private val BAIT_SCRIPTS = listOf("google-adsense.js", "ads.js", "wp-banners.js").map { "https://www.adblockanalytics.com/$it" }
         private const val EASY_PRIVACY_URL = "https://easylist.to/easylist/easyprivacy.txt"
         private const val EASY_LIST_SPANISH_URL = "https://easylist-downloads.adblockplus.org/easylistspanish.txt"
         private const val UBO_PRIMARY = "https://ublockorigin.github.io/uAssets/filters/"
@@ -691,8 +692,8 @@ class AdBlocker @JvmOverloads constructor(
         val current = installedClient ?: return AdVerdict.ALLOW
         val text = url.toString()
         val normalizedMethod = method.trim().uppercase(Locale.ROOT).ifEmpty { "GET" }
-        // Only the known static probe bypasses matching. Other paths, queries and reports use the lists.
-        if (type == "script" && normalizedMethod == "GET" && text == BAIT_SCRIPT) return AdVerdict.ALLOW
+        // Only the known static probes bypass matching. Other paths, queries and reports use the lists.
+        if (type == "script" && normalizedMethod == "GET" && text in BAIT_SCRIPTS) return AdVerdict.ALLOW
         // Methods are short tokens; anything else is not cached.
         val key = if (text.length <= 2048 && baseHost.length <= 255 && normalizedMethod.length <= 16)
             DecisionKey(text, type, baseHost, normalizedMethod) else null

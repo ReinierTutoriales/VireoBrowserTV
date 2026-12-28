@@ -67,6 +67,8 @@ class AdblockDecisionCacheTest {
         try {
             install(model, blocker)
             assertFalse(model.isAd(Uri.parse(marker), "script", page))
+            for (name in listOf("ads.js", "wp-banners.js"))
+                assertFalse(name, model.isAd(Uri.parse("https://www.adblockanalytics.com/$name"), "script", page))
             assertTrue(model.isAd(Uri.parse("$marker?id=1"), "script", page))
             assertTrue(model.verdict(Uri.parse(marker), "ping", page, "POST").blocked)
             assertTrue(model.isAd(Uri.parse("https://other.adblockanalytics.com/event"), "xhr", page))
