@@ -246,10 +246,12 @@ Pruebas: `RendererRecoveryTest`, `BrowserNavigationTest` y el recorrido `rendere
 
 **Recorridos con el mando.** Las auditorías leían código y se les escapaban fallos de uso. La CI abre ahora el
 APK minificado en un emulador (API 34), pulsa teclas reales y compara lo que pasa con lo que recibe un servidor
-local: `scripts/test-remote-journeys.py`, 16 recorridos de pestañas, cápsula, Atrás, pantalla completa, descargas,
-historial, favoritos, ajustes, incógnito, cierre del proceso y caída del motor web. Con la 3.1.14, 8 fallaban
-por los fallos de esta sección. No sustituyen la prueba en una TV física. Cada recorrido borra los datos de la
-aplicación: usarlo solo en emuladores desechables.
+local: `scripts/test-remote-journeys.py`, 21 recorridos de pestañas, cápsula, Atrás, pantalla completa, descargas,
+historial, favoritos, ajustes, incógnito, cierre del proceso, caída del motor web, permisos, DLNA y anuncio de la
+TV para Cast. Con la 3.1.14, 8 de los 16 primeros fallaban por los fallos de esta sección. No sustituyen la prueba
+en una TV física. Cada recorrido borra los datos de la aplicación: usarlo solo en emuladores desechables.
+Las órdenes de Cast (`cast_orders_reach_only_their_tab`) quedan fuera de la CI: YouTube responde 403 a la sesión
+abierta desde las máquinas de GitHub, así que hay que lanzarlo desde otra red.
 
 ## 3. Evidencia exigida y control de regresiones
 
