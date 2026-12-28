@@ -82,6 +82,9 @@ class BackgroundPageBlockingTest {
         fun size(method: String, address: Uri = url) = BlockedResponses
             .answer(app, address, emptyMap(), "xhr", AdVerdict.BLOCK, method).responseHeaders?.get("Content-Length")
         assertTrue(size("HEAD")!!.toInt() > 40_000)
+        val image = BlockedResponses.answer(app, Uri.parse("https://ads.test/t.gif"), emptyMap(), "image", AdVerdict.BLOCK, "HEAD")
+        assertNull(image.responseHeaders["Content-Length"])
+        assertEquals(-1, image.data.read())
         assertNull("The body of a GET has its own size", size("GET"))
         assertNull("A plain block stays a block", size("HEAD", Uri.parse("https://ads.test/a.js")))
     }

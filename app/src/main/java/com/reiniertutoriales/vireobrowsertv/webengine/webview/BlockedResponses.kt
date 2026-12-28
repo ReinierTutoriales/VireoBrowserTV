@@ -28,9 +28,13 @@ internal object BlockedResponses {
             ?: AdblockSurrogates.responseFor(context, url, headers)
             ?: (if (type == "image" || AdblockRequestClassifier.hasImageName(url)) dataUrl(EMPTY_IMAGE, headers) else null)
             ?: return blocked()
-        // A HEAD request has no body, only its size: checks take a small ad script for a replaced one.
+        // Keep the size hint specific to the library. A HEAD response never sends the replacement body.
         if (method.equals("HEAD", ignoreCase = true)) {
-            replacement.responseHeaders = replacement.responseHeaders + ("Content-Length" to LIBRARY_SIZE)
+            replacement.data.close()
+            replacement.data = "".byteInputStream()
+            if (AdblockSurrogates.assetFor(url) == "adsbygoogle.js" && replacement.mimeType == "application/javascript") {
+                replacement.responseHeaders = replacement.responseHeaders + ("Content-Length" to LIBRARY_SIZE)
+            }
         }
         return replacement
     }
