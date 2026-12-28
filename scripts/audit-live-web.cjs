@@ -105,6 +105,13 @@ const detect = async () => {
     const els = baits.map((c) => { const e = document.createElement('div'); e.className = c; e.innerHTML = '&nbsp;'; e.style.cssText = 'width:300px;height:250px;position:absolute;left:-9999px'; document.body.appendChild(e); return e; });
     await wait(1500);
     out.baits = baits.filter((_, i) => !els[i].offsetHeight || getComputedStyle(els[i]).display === 'none').map((b) => b.slice(0, 30));
+    const names = ['ad', 'ads', 'ad-banner', 'ad-slot', 'ad-unit', 'banner-ad', 'banner_ad', 'adbanner', 'ad-container', 'ad_box', 'adbox', 'ad-box', 'google-ad', 'google_ads', 'adsbygoogle', 'sponsored', 'ad-placement', 'ad-placeholder', 'ad-zone', 'ad-space', 'ads-banner', 'top-ads', 'adsense', 'ad300', 'pub_300x250', 'publicidad', 'textads', 'AdHeader', 'AdContainer', 'AD_Top', 'homead', 'ad-lead', 'carbonads', 'doubleclick', 'ad-text', 'adBanner', 'ad-top', 'adv', 'advert', 'advertisement', 'sidebar-ad', 'google-auto-placed', 'ad-header', 'adsBanner', 'ad-links', 'bottom_ad', 'wrapfabtest'];
+    out.hidden = {};
+    for (const [shape, attr, css, inner] of [['fuera', 'class', 'position:absolute;left:-9999px;width:300px;height:250px', '&nbsp;'], ['1px', 'class', 'position:absolute;width:1px;height:1px', ''], ['id', 'id', 'height:20px', '&nbsp;'], ['clase', 'class', 'height:20px', '&nbsp;']]) {
+        const made = names.map((n) => { const e = document.createElement('div'); e.setAttribute(attr, n); e.style.cssText = css; e.innerHTML = inner; document.body.appendChild(e); return e; });
+        await wait(1500); out.hidden[shape] = names.filter((n, i) => getComputedStyle(made[i]).display === 'none').join(' '); made.forEach((e) => e.remove());
+    }
+    try { out.head = (await fetch('https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js', { method: 'HEAD' })).headers.get('content-length'); } catch (e) { out.head = String(e); }
     for (const [name, src, ready] of [
         ['adsbygoogle', 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js', () => window.adsbygoogle && adsbygoogle.loaded],
         ['gpt', 'https://securepubads.g.doubleclick.net/tag/js/gpt.js', () => window.googletag && googletag.apiReady],
@@ -247,6 +254,7 @@ async function compare() {
     const start = `am start -W -n ${PACKAGE}/.activity.main.MainActivity`;
     const sites = fs.readFileSync(sitesFile, 'utf8').split('\n').map((l) => l.trim()).filter(Boolean);
     const order = [['nueva', 'app.apk', true], ['anterior', 'previous.apk', true]];
+    let planned = 0, completed = 0;
     for (let round = 0; round < 2; round++) for (const [name, apk, on] of round % 2 ? order.slice().reverse() : order) {
         shell(`pm uninstall ${PACKAGE}`); adb('install', '-g', apk);
         shell('logcat -c'); shell(start); await sleep(75000);
@@ -259,7 +267,7 @@ async function compare() {
         print({ step: 'cold', name, round, cold }); await sleep(15000);
         if (name !== 'apagado' && round === 0) { try { await detectors(name); } catch (error) { print({ step: 'detectors', name, failure: String(error).slice(0, 200) }); } }
         for (const site of sites) try {
-            const cdp = await connect(); let requests = 0, bytes = 0; const seen = new Map();
+            planned++; const cdp = await connect(); let requests = 0, bytes = 0; const seen = new Map();
             cdp.on(({ method, params }) => { if (method === 'Network.requestWillBeSent') seen.set(params.requestId, [params.type, params.request.method, params.request.url.slice(0, 220)]); if (method === 'Network.responseReceived') { const q = seen.get(params.requestId); if (params.response.remoteIPAddress) { requests++; if (q) q.push('net'); } else if (q) q.push(params.response.status); } if (method === 'Network.loadingFinished') bytes += params.encodedDataLength; });
             for (const domain of ['Network', 'Page', 'Performance']) await cdp.send(domain + '.enable');
             await cdp.send('Network.setBlockedURLs', { urls: ['mp4', 'm3u8', 'ts', 'webm', 'mpd', 'm4s'].map((e) => '*.' + e + '*') });
@@ -269,10 +277,12 @@ async function compare() {
             const sent = [...seen.values()]; for (let i = 0; i < sent.length; i += 40) print({ step: 'log', name, round, site, sent: sent.slice(i, i + 40) });
             if (!round) shot(name + '-' + site.replace(/https:..(www.)?/, '').split('/')[0]);
             print({ step: 'ab', name, round, site, memory: memory(), requests, kb: Math.round(bytes / 1024), script: Math.round(m.ScriptDuration * 1000), style: Math.round(m.RecalcStyleDuration * 1000), task: Math.round(m.TaskDuration * 1000), heap: Math.round(m.JSHeapUsedSize / 1048576), ...r.result?.value });
+            if (r.result?.value) completed++;
             cdp.close();
         } catch (error) { print({ step: 'ab', name, round, site, failure: String(error).slice(0, 150) }); if (!pid()) { shell(start); await sleep(12000); } }
         print({ step: 'memory', name, round, memory: memory() });
     }
+    print({ step: 'coverage', planned, completed });
 }
 // What still leaves the app on many sites: every request that reached the network, the CNAME of each
 // host, and whether the page talks about ad blockers.

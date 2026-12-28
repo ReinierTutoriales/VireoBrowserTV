@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  CANDIDATE_RUN: '52174950362'
+  CANDIDATE_RUN: '52382176980'
   PREVIOUS_RUN: '52174950362'
 
 jobs:
@@ -34,6 +34,7 @@ jobs:
           - {variant: compara5, api: 36, target: google_apis, blocking: 'on', mode: compare, turn: 5}
           - {variant: compara6, api: 36, target: google_apis, blocking: 'on', mode: compare, turn: 6}
           - {variant: compara7, api: 36, target: google_apis, blocking: 'on', mode: compare, turn: 7}
+          - {variant: pocaram, api: 30, target: google_apis, blocking: 'on', mode: compare, turn: 8, ram: 1536M, heap: 128M}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Get the app
@@ -70,7 +71,8 @@ jobs:
           target: ${{ matrix.target }}
           arch: x86_64
           profile: tv_1080p
-          ram-size: 3072M
+          ram-size: ${{ matrix.ram || '3072M' }}
+          heap-size: ${{ matrix.heap || '' }}
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
           script: adb root && sleep 5 && adb wait-for-device && bash scripts/sonda/start.sh ${{ matrix.variant }} ${{ matrix.blocking }}
