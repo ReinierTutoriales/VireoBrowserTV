@@ -76,7 +76,9 @@
     <string name="cert_wrong_site">האישור שייך לאתר אחר</string>
     <string name="cert_bad_date">האישור אינו תקף בתאריך הזה</string>
     <string name="cert_invalid">האישור אינו תקף</string>
-    <string name="page_keeps_crashing">הדף הזה קרס כמה פעמים ברצף ולא ייטען שוב באופן אוטומטי.</string>
+    <string name="page_keeps_crashing">הדף הזה קרס שוב ולא ייטען עוד באופן אוטומטי.</string>
+    <string name="page_retry">ניסיון חוזר</string>
+    <string name="page_back_home">חזרה לדף הבית</string>
     <string name="cert_untrusted">האישור לא הונפק על ידי רשות מהימנה</string>
     <string name="blocker_state_paused">מושהה</string>
     <string name="blocker_state_loading">טוען כללים</string>

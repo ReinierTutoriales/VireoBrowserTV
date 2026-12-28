@@ -208,11 +208,12 @@ delante, y cada aviso se da una vez: una descarga terminada mientras tanto segu�
 página leída en ese momento se perdía. Ahora los atiende hasta que se cierra.
 Prueba: `DownloadsBehindAnotherAppTest`.
 
-**Página que hace caer el motor web repetidamente.** Al morir el renderer, la pestaña recargaba su
-dirección siempre: una página que lo cierra en cada carga entraba en un bucle sin fin. Las dos primeras
-caídas se siguen recuperando solas; a la tercera, con menos de un minuto entre cada una, un aviso ofrece
-Recargar o Inicio (Atrás también va a Inicio) y no se carga nada hasta elegir. Se simula con dobles;
-queda pendiente con un renderer real. Pruebas: `RendererRecoveryTest`, `BrowserNavigationTest`.
+**Página que hace caer el motor web repetidamente (criterio del propietario).** Al morir el renderer,
+la pestaña recargaba su dirección siempre: una página que lo cierra en cada carga entraba en un bucle sin
+fin de CPU y memoria. La primera caída se recupera sola; si la siguiente llega antes de 60 segundos, no se
+recarga y un aviso ofrece Reintentar o Volver a Inicio (Atrás equivale a Inicio). Inicio se abre en otra
+pestaña, así la afectada conserva su dirección, sin cargar, junto a las demás. Se simula con dobles; queda
+pendiente con un renderer real. Pruebas: `RendererRecoveryTest`, `BrowserNavigationTest`.
 
 ## 3. Evidencia exigida y control de regresiones
 

@@ -76,7 +76,9 @@
     <string name="cert_wrong_site">证书属于其他网站</string>
     <string name="cert_bad_date">证书在此日期无效</string>
     <string name="cert_invalid">证书无效</string>
-    <string name="page_keeps_crashing">此网页已连续多次崩溃，不再自动重新加载。</string>
+    <string name="page_keeps_crashing">此网页再次崩溃，不再自动重新加载。</string>
+    <string name="page_retry">重试</string>
+    <string name="page_back_home">返回主页</string>
     <string name="cert_untrusted">证书不是由受信任的机构颁发的</string>
     <string name="blocker_state_paused">已暂停</string>
     <string name="blocker_state_loading">正在加载规则</string>

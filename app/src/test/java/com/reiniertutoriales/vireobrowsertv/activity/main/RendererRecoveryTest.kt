@@ -16,7 +16,7 @@ import java.lang.reflect.Proxy
 class RendererRecoveryTest {
     @Test fun onlyLossesInQuickSuccessionCountAsRepeated() {
         val tab = BrowserTab()
-        assertEquals(listOf(false, false, true, true), listOf(0L, 5_000L, 10_000L, 20_000L).map(tab::losesRendererRepeatedly))
+        assertEquals(listOf(false, true, true), listOf(0L, 5_000L, 20_000L).map(tab::losesRendererRepeatedly))
         assertFalse("A minute of use starts the count again", tab.losesRendererRepeatedly(80_000L))
         assertFalse(tab.losesRendererRepeatedly(140_000L))
     }

@@ -76,7 +76,9 @@
     <string name="cert_wrong_site">Certyfikat należy do innej witryny</string>
     <string name="cert_bad_date">Certyfikat nie jest ważny w tym dniu</string>
     <string name="cert_invalid">Certyfikat jest nieprawidłowy</string>
-    <string name="page_keeps_crashing">Ta strona uległa awarii kilka razy z rzędu i nie jest już automatycznie ładowana ponownie.</string>
+    <string name="page_keeps_crashing">Ta strona ponownie uległa awarii i nie jest już automatycznie ładowana.</string>
+    <string name="page_retry">Spróbuj ponownie</string>
+    <string name="page_back_home">Wróć do strony głównej</string>
     <string name="cert_untrusted">Certyfikat nie został wydany przez zaufany urząd</string>
     <string name="blocker_state_paused">Wstrzymane</string>
     <string name="blocker_state_loading">Wczytywanie reguł</string>

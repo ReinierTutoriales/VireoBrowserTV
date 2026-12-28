@@ -79,7 +79,7 @@ data class BrowserTab(
 
     override fun hashCode(): Int = System.identityHashCode(this)
 
-    /** Counts a dead renderer at [now]; true from the third one with less than a minute between them. */
+    /** Counts a dead renderer at [now]; true when the one before was less than a minute ago. */
     fun losesRendererRepeatedly(now: Long): Boolean {
         rendererLosses = if (rendererLosses > 0 && now - lastRendererLoss < RENDERER_LOSS_WINDOW_MS) rendererLosses + 1 else 1
         lastRendererLoss = now
@@ -225,7 +225,7 @@ data class BrowserTab(
     }
 
     companion object {
-        private const val MAX_RENDERER_LOSSES = 3
+        private const val MAX_RENDERER_LOSSES = 2
         private const val RENDERER_LOSS_WINDOW_MS = 60_000L
         private const val TAG = "BrowserTab"
         const val PREVIEW_DIR = "tabthumbs"

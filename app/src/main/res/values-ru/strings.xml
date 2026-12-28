@@ -76,7 +76,9 @@
     <string name="cert_wrong_site">Сертификат выдан другому сайту</string>
     <string name="cert_bad_date">Сертификат недействителен на эту дату</string>
     <string name="cert_invalid">Сертификат недействителен</string>
-    <string name="page_keeps_crashing">Эта страница несколько раз подряд завершилась сбоем и больше не перезагружается автоматически.</string>
+    <string name="page_keeps_crashing">На этой странице снова произошёл сбой, и она больше не перезагружается автоматически.</string>
+    <string name="page_retry">Повторить</string>
+    <string name="page_back_home">На главную</string>
     <string name="cert_untrusted">Сертификат выдан ненадёжным центром</string>
     <string name="blocker_state_paused">Приостановлена</string>
     <string name="blocker_state_loading">Загрузка правил</string>
