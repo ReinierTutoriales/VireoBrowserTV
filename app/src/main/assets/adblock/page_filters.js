@@ -2207,6 +2207,20 @@
     if (!youtube && !data.generichide && typeof bridge.hiddenSelectors === 'function') {
         var seenClasses = new Set(), seenIds = new Set(), seenClassTexts = new Set(), budget = 4000;
         var attributeOf = Element.prototype.getAttribute;
+        // FilterBridge rejects the entire call if classes and IDs together exceed 64 Ki characters.
+        var selectorLimit = 64 * 1024;
+        var takeNames = function (names, limit) {
+            var count = 0, size = 0;
+            while (count < names.length) {
+                size += names[count].length + (count ? 1 : 0);
+                if (size > limit) break;
+                count++;
+            }
+            if (count < names.length) return names.splice(0, count).join(' ');
+            var text = names.join(' ');
+            names.length = 0;
+            return text;
+        };
         var newClasses = [], newIds = [], queue = new Set(), scheduled = false, genericSheet = null, genericRules = 0, genericStyle = null;
         var genericWork = [], genericCursor = 0;
         var genericClock = typeof performance === 'object' && typeof performance.now === 'function' ?
@@ -2225,13 +2239,25 @@
         var collect = function (el) {
             if (isEmptyBlock(el)) { emptyBlocks.add(el); return; }
             var id = attributeOf.call(el, 'id');
-            if (id && !seenIds.has(id) && seenIds.size < budget && !/\s/.test(id)) {
+            if (id && id.length <= selectorLimit && !seenIds.has(id) && seenIds.size < budget && !/\s/.test(id)) {
                 seenIds.add(id); newIds.push(id);
             }
             // Rows and cards repeat the same class text: it is split once, and no classList object
             // is created for each element of the page.
             var classes = attributeOf.call(el, 'class');
             if (!classes || seenClassTexts.has(classes)) return;
+            if (seenClasses.size >= budget) return;
+            if (classes.length > 1024) {
+                // A generated class attribute can contain thousands of tokens. Never retain the
+                // whole attribute in the text cache or allocate a split array for the unused tail.
+                var token = /\S+/g, match;
+                while (seenClasses.size < budget && (match = token.exec(classes))) {
+                    if (match[0].length <= selectorLimit && !seenClasses.has(match[0])) {
+                        seenClasses.add(match[0]); newClasses.push(match[0]);
+                    }
+                }
+                return;
+            }
             if (seenClassTexts.size < budget) seenClassTexts.add(classes);
             var list = classes.split(/\s+/);
             for (var i = 0; i < list.length && seenClasses.size < budget; i++) {
@@ -2302,8 +2328,13 @@
             }
             if (!newClasses.length && !newIds.length) return;
             var result = [];
-            try { result = parseJson(bridge.hiddenSelectors(href, newClasses.join(' '), newIds.join(' ')) || '[]'); } catch (_) {}
-            newClasses = []; newIds = [];
+            var ids = takeNames(newIds, selectorLimit);
+            var classes = takeNames(newClasses, selectorLimit - ids.length);
+            if (!scheduled && (newClasses.length || newIds.length)) {
+                scheduled = true;
+                setTimeout(flushGeneric, 16);
+            }
+            try { result = parseJson(bridge.hiddenSelectors(href, classes, ids) || '[]'); } catch (_) {}
             if (Array.isArray(result) && result.length) addGeneric(result);
         };
         var enqueue = function (node) {

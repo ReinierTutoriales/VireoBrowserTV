@@ -463,6 +463,26 @@ function page(filters, host = 'stream.example', setup = '') {
     batched.flush();
     vm.runInContext(`assert.equal(lookups.length, 2); assert.equal(lookups[1].classes, 'new-ad');`, batched);
 
+    // A long class list must not make the bridge reject the whole batch, including ordinary names.
+    const dense = page({}, 'news.example', `
+        var queries = [];
+        var names = Array.from({length: 800}, (_, i) => 'x'.repeat(100) + i);
+        names.push('y'.repeat(65537), 'sponsor-box');
+        document.documentElement = {nodeType: 1, id: 'banner', classList: names};
+        document.readyState = 'complete';
+        VireoBrowserTVApp.hiddenSelectors = function (url, classes, ids) {
+            queries.push({classes, ids});
+            return '[]';
+        };
+    `);
+    dense.flush();
+    vm.runInContext(`
+        assert.equal(queries.length, 2);
+        assert.ok(queries.every(q => q.classes.length + q.ids.length <= 65536));
+        assert.equal(queries.map(q => q.ids).join(''), 'banner');
+        assert.deepEqual(queries.flatMap(q => q.classes.split(' ')), names.filter(n => n.length <= 65536));
+    `, dense);
+
     // Repeated attribute records expose only the current DOM value. Read each target once
     // per delivery and wake the browser only when there are names to look up.
     const attributeBurst = page({}, 'stream.example', `
