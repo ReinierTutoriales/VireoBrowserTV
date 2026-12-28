@@ -196,6 +196,7 @@
     </string-array>
     <string name="download_queue_full">Черга завантажень заповнена. Дочекайтеся завершення завантаження та спробуйте ще раз.</string>
     <string name="download_not_allowed">Android не дозволив почати завантаження. Спробуйте ще раз, коли браузер відкрито на екрані.</string>
+    <string name="download_unencrypted">Ця сторінка захищена, але файл надійде через незашифроване з\'єднання. Хтось у мережі може його підмінити.</string>
     <string name="download_time_limit">Android зупинив завантаження: досягнуто ліміту часу фонової роботи.</string>
     <string name="tab_action_new">Нова вкладка поруч</string>
     <string name="tab_action_close">Закрити цю вкладку</string>

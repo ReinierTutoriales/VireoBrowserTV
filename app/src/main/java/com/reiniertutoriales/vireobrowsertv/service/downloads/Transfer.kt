@@ -294,6 +294,10 @@ class FileTransfer internal constructor(
             return next.takeUnless { from.protocol == "https" && next.protocol == "http" }
         }
 
+        /** An https [page] offers a file over plain http: the same risk that [redirectTarget] refuses. */
+        internal fun losesEncryption(page: String?, file: String): Boolean =
+            page != null && page.startsWith("https://", ignoreCase = true) && file.startsWith("http://", ignoreCase = true)
+
         private val CONTENT_RANGE = Regex("""bytes\s+(\d+)-(\d+)/(\d+|\*)""", RegexOption.IGNORE_CASE)
 
         /** Safe default when the page's Referrer-Policy is unavailable: strict-origin-when-cross-origin. */

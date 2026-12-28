@@ -190,6 +190,7 @@
     </string-array>
     <string name="download_queue_full">Hàng đợi tải xuống đã đầy. Hãy chờ một lượt tải hoàn tất rồi thử lại.</string>
     <string name="download_not_allowed">Android không cho phép bắt đầu tải xuống lúc này. Hãy thử lại khi trình duyệt đang hiển thị.</string>
+    <string name="download_unencrypted">Trang này an toàn, nhưng tệp sẽ được tải qua kết nối không được mã hóa. Ai đó trong mạng có thể thay thế tệp.</string>
     <string name="download_time_limit">Android đã dừng tải xuống vì đã đạt giới hạn thời gian chạy nền.</string>
     <string name="tab_action_new">Thẻ mới bên cạnh</string>
     <string name="tab_action_close">Đóng thẻ này</string>

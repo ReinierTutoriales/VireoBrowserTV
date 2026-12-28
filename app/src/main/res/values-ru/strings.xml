@@ -196,6 +196,7 @@
     </string-array>
     <string name="download_queue_full">Очередь загрузок заполнена. Дождитесь завершения загрузки и повторите попытку.</string>
     <string name="download_not_allowed">Android не разрешил начать загрузку. Повторите попытку, когда браузер открыт на экране.</string>
+    <string name="download_unencrypted">Эта страница защищена, но файл будет передан по незашифрованному соединению. Кто-то в сети может его подменить.</string>
     <string name="download_time_limit">Android остановил загрузки: достигнут лимит времени фоновой работы.</string>
     <string name="tab_action_new">Новая вкладка рядом</string>
     <string name="tab_action_close">Закрыть эту вкладку</string>

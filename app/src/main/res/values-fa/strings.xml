@@ -192,6 +192,7 @@
     </string-array>
     <string name="download_queue_full">صف بارگیری پر است. منتظر بمانید تا یک بارگیری تمام شود و دوباره تلاش کنید.</string>
     <string name="download_not_allowed">اندروید اکنون اجازه شروع بارگیری را نداد. با باز بودن مرورگر روی صفحه دوباره تلاش کنید.</string>
+    <string name="download_unencrypted">این صفحه امن است، اما فایل از طریق اتصالی رمزگذاری‌نشده دریافت می‌شود. ممکن است کسی در شبکه آن را با فایل دیگری عوض کند.</string>
     <string name="download_time_limit">اندروید بارگیری‌ها را متوقف کرد: محدودیت زمانی پس‌زمینه به پایان رسید.</string>
     <string name="tab_action_new">زبانهٔ جدید در کنار آن</string>
     <string name="tab_action_close">بستن این زبانه</string>

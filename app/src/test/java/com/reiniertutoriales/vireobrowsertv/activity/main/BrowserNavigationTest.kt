@@ -295,6 +295,31 @@ class BrowserNavigationTest {
         assertNotNull("A pressed link still asks", org.robolectric.shadows.ShadowDialog.getLatestDialog())
     }
 
+    @Test fun anUnencryptedFileFromASecurePageWaitsForTheUser() = Fixture().use { f ->
+        val window = TabWindow(f.activity, f.tab)
+        val pending = f.activity.downloads.pending
+        f.activity.downloads.waitingForPermission = true
+        fun offer() {
+            UserActivation.onKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER))
+            window.onPageDownload("http://files.test/app.apk", null, "", "application/vnd.android.package-archive", 32L)
+            UserActivation.onKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER))
+        }
+        fun answer(button: Int) {
+            (org.robolectric.shadows.ShadowDialog.getLatestDialog() as
+                com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvDialog).press(button)
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        }
+        try {
+            offer()
+            assertEquals(0, pending.size)
+            answer(android.content.DialogInterface.BUTTON_NEGATIVE)
+            assertEquals("Refused: nothing is downloaded", 0, pending.size)
+            offer()
+            answer(android.content.DialogInterface.BUTTON_POSITIVE)
+            assertEquals("http://files.test/app.apk", pending.single().url)
+        } finally { UserActivation.consume() }
+    }
+
     @Test fun changedAddressRefreshesTheTabIconWithoutTitleOrChromiumIconCallbacks() = Fixture().use { f ->
         val callback = TabWindow(f.activity, f.tab)
         // Tab strip is now a Compose host; the old RecyclerView adapter observer no longer applies.
