@@ -50,7 +50,7 @@ internal class ServiceWorkerFilter(context: Context, private val policy: () -> P
         val headers = request.requestHeaders.orEmpty()
         total.incrementAndGet()
         val site = AdblockRequestClassifier.serviceWorkerContext(headers)
-        if (site == null) { unknown.incrementAndGet(); Log.w("Contadores", "sinsitio ${request.method} $url ${headers.keys}"); return null }
+        if (site == null) { unknown.incrementAndGet(); Log.w("Contadores", "sinsitio ${request.method} ${url.host} ${url.lastPathSegment?.substringAfterLast('.', "-")?.take(8)} ${headers.keys.sorted()}"); return null }
         if (!rules.blocksAds(site)) return null
         val method = request.method ?: "GET"
         val type = AdblockRequestClassifier.classify(url, headers, mainFrame = false, method = method)

@@ -23,6 +23,13 @@ class RaceAuditTest {
             while (!stop.get()) { asked.incrementAndGet(); if (!model.isAd(Uri.parse("https://ads.test/$t/${n++}"), "image", page)) passed.incrementAndGet() } } }
         repeat(20000) { model.installClient(native.compile("||ads.test^")!!, "test", null) }
         stop.set(true); threads.forEach { it.join() }; model.clear()
-        java.io.File("/tmp/race.txt").writeText("cambios=20000 peticiones=$asked anuncios que pasaron=$passed\n")
+        // Speed on its own: one thread, no replacements, always a new address.
+        val still = AdBlocker(autoLoad = false)
+        still.installClient(native.compile("||ads.test^\n||ads2.test^")!!, "test", null)
+        var n = 0
+        val cost = List(12) { val from = System.nanoTime(); repeat(100_000) { still.isAd(Uri.parse("https://ads.test/x/${n++}"), "image", page) }; (System.nanoTime() - from) / 100_000 }
+        val one = Uri.parse("https://ads.test/one")
+        val hit = List(12) { val from = System.nanoTime(); repeat(100_000) { still.isAd(one, "image", page) }; (System.nanoTime() - from) / 100_000 }
+        java.io.File("/tmp/race.txt").appendText("ns por consulta nueva=${cost.drop(4).sorted()[4]} repetida=${hit.drop(4).sorted()[4]} cambios=20000 peticiones=$asked anuncios que pasaron=$passed\n")
     }
 }

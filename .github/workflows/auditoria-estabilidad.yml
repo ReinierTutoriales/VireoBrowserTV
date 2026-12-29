@@ -10,14 +10,13 @@ permissions:
 concurrency:
   group: estabilidad-${{ github.ref }}
   cancel-in-progress: true
+defaults:
+  run:
+    shell: bash # With pipefail.
 jobs:
   carrera:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        code: [928ebc6c81b60ae971f2262bb4a891715ad3a4ae, 75d1d24c5fd1757c3e79a6c4a68c645d1acaa40c]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0 }
@@ -25,10 +24,12 @@ jobs:
         with: { java-version: '21', distribution: temurin }
       - run: |
           cp app/src/test/java/com/reiniertutoriales/vireobrowsertv/activity/main/RaceAuditTest.kt /tmp/
-          git checkout -q ${{ matrix.code }}
-          cp /tmp/RaceAuditTest.kt app/src/test/java/com/reiniertutoriales/vireobrowsertv/activity/main/
-          ./gradlew testGenericDebugUnitTest --tests '*RaceAuditTest' --stacktrace | tail -40
-          echo "@@ ${{ matrix.code }} $(cat /tmp/race.txt)"
+          for code in 928ebc6c d9107dacb2b3fc2b909413489e3002cdb3be5861 928ebc6c d9107dacb2b3fc2b909413489e3002cdb3be5861 928ebc6c d9107dacb2b3fc2b909413489e3002cdb3be5861; do
+            git checkout -q -f $code; rm -f /tmp/race.txt
+            cp /tmp/RaceAuditTest.kt app/src/test/java/com/reiniertutoriales/vireobrowsertv/activity/main/
+            ./gradlew testGenericDebugUnitTest --tests '*RaceAuditTest' --stacktrace | tail -5
+            echo "@@ $code $(cat /tmp/race.txt)"
+          done
   contadores:
     runs-on: ubuntu-latest
     timeout-minutes: 75
@@ -50,4 +51,4 @@ jobs:
           ram-size: 4096M
           emulator-options: -no-window -gpu swangle_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
-          script: bash scripts/contar.sh
+          script: node scripts/contar.cjs

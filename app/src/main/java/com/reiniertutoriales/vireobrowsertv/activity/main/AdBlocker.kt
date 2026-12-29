@@ -714,7 +714,8 @@ class AdBlocker @JvmOverloads constructor(
                 misses.incrementAndGet()
                 // adblock-rust is Sync: no lock here. It serializes checks internally, which the
                 // decision cache above keeps off the path of repeated requests.
-                current.blocker.verdict(url, type, baseUri, normalizedMethod)
+                val from = System.nanoTime()
+                current.blocker.verdict(url, type, baseUri, normalizedMethod).also { spent.addAndGet(System.nanoTime() - from) }
                     .also { if (key != null) current.decisions.put(key, it) }
             } catch (e: Exception) {
                 if (current.failureLogged.compareAndSet(false, true)) {
@@ -738,13 +739,14 @@ class AdBlocker @JvmOverloads constructor(
     }
 
     private val hits = java.util.concurrent.atomic.AtomicInteger()
+    private val spent = java.util.concurrent.atomic.AtomicLong()
     private val misses = java.util.concurrent.atomic.AtomicInteger()
     init {
         kotlin.concurrent.thread(isDaemon = true) {
             while (true) {
-                Thread.sleep(3000)
+                Thread.sleep(1000)
                 val cache = installedClient?.decisions
-                Log.w("Contadores", "hits=${hits.get()} misses=${misses.get()} bytes=${cache?.size()} evicted=${cache?.evictionCount()} " +
+                Log.w("Contadores", "hits=${hits.get()} misses=${misses.get()} us=${spent.get() / 1000} bytes=${cache?.size()} evicted=${cache?.evictionCount()} " +
                     com.reiniertutoriales.vireobrowsertv.webengine.webview.ServiceWorkerFilter.report())
             }
         }
