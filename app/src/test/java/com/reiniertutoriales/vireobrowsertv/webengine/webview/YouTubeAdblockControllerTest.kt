@@ -88,7 +88,7 @@ class YouTubeAdblockControllerTest {
 
     @Test fun compactedInjectedAssetsStayValidForLineCompaction() {
         val assets = RuntimeEnvironment.getApplication().assets
-        for (name in listOf("generic_injects.js", "youtube_adblock.js", "media_policy.js", "video_ahead.js",
+        for (name in listOf("generic_injects.js", "youtube_adblock.js", "media_policy.js", "video_ahead.js", "video_rate.js", "fullscreen_quiet.js",
             "window_open_decoy.js", "adblock/page_filters.js", "surrogates/gpt.js", "surrogates/google-ima.js",
             "surrogates/adsbygoogle.js", "surrogates/analytics.js", "surrogates/gtm.js")) {
             val raw = assets.open(name).bufferedReader().use { it.readText() }

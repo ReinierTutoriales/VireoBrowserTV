@@ -450,7 +450,7 @@ perder 18 y 23 fotogramas en 10 s a ninguno. video.js 8 ya elegía 360p en esa p
 
 **Vídeo guardado por adelantado (2026-12-29):** hay servidores que envían rápido a ratos y después más
 despacio de lo que el vídeo necesita. video.js 8 guarda poco por delante y se para en ese tramo.
-`video_ahead.js` (lo instala `VideoAhead`) lee los segmentos siguientes de la lista que se reproduce y los
+`video_ahead.js` (lo instala `VideoScripts`) lee los segmentos siguientes de la lista que se reproduce y los
 deja en la caché de disco de WebView, donde los encuentra el reproductor. Límites deliberados: 12 MB por
 delante, porque la caché mínima de WebView es de 20 MB; una petición cada vez, con las mismas cabeceras
 del reproductor y solo mientras este no descarga; cede en cuanto pide otro segmento. Solo vídeo terminado
@@ -468,7 +468,33 @@ Coste: unos 19 MB más de memoria en la página de media y, si se abandona el v�
 descargados sin usar. hls.js 1.7 ya guardaba unos 180 s y no cambia. No ayuda si el servidor va siempre
 por debajo de lo que pide el vídeo, si prohíbe almacenar (`no-store`), en directos, ni con
 reproductores que no usan XMLHttpRequest. No medido en las webs que motivaron el cambio ni en una TV física.
-Prueba: `scripts/test-video-ahead.cjs`. Reversión: quitar la llamada a `VideoAhead.install`.
+Prueba: `scripts/test-video-ahead.cjs`. Reversión: quitar la instalación de `video_ahead.js` en `BrowserWebView`.
+
+**Página oculta detrás del vídeo (2026-12-29):** en la TV del propietario (Android 14, WebView 159, la 3.1.14)
+la ventana se redibujaba a 60 por segundo durante el vídeo y la app usaba cerca de un núcleo. En el emulador
+una página quieta no redibuja nada y un vídeo de 24 redibuja 24; lo que mantiene los 60 es cualquier elemento
+de la web que se mueva, aunque el vídeo a pantalla completa lo tape. `fullscreen_quiet.js` oculta la página
+con `visibility` mientras dura la pantalla completa: no cambia tamaños ni posiciones, no toca lo que hay
+dentro del reproductor y deja visibles los diálogos y menús que se abren encima.
+
+| Emulador, vídeo de 24 a pantalla completa y algo moviéndose detrás, dos rondas alternadas | 3.1.14 | Compilación de 5318cfc5 |
+|---|---|---|
+| Redibujados por segundo, API 34 | 59-60 | 24 (34 si lo mueve JavaScript) |
+| Redibujados por segundo, API 36 | 59-60 | 24 |
+| Procesador de la app, de un núcleo | 22-34 % | 10-13 % |
+
+No actúa si el vídeo no está a pantalla completa ni sobre lo que se mueve dentro del propio reproductor.
+Prueba: `scripts/test-fullscreen-quiet.cjs`.
+
+**Pantalla a los fotogramas del vídeo (2026-12-29):** una película de 24 en una pantalla de 60 Hz repite unos
+fotogramas dos veces y otros tres, y los movimientos lentos se ven a tirones. `video_rate.js` mide los
+fotogramas de los vídeos de diez minutos o más y `VideoFrameRate` pide, solo a pantalla completa, el modo de
+la misma resolución que los muestra por igual (24 a 24 Hz, 25 a 50 Hz; 30 y 60 se quedan en 60). Al salir se
+vuelve al modo normal. Se usa `preferredDisplayModeId`, la vía que Android indica para cambios de modo
+visibles en TV: la pantalla puede quedar en negro uno o dos segundos. Se apaga en Ajustes y no actúa si la
+TV tiene «Igualar frecuencia de fotogramas» en «Nunca». El cambio de modo no está probado en una TV física.
+Pruebas: `VideoFrameRateTest` y `scripts/test-video-rate.cjs`.
+Fuente: https://developer.android.com/media/optimize/performance/frame-rate
 
 Para vídeo de 10 bits, el límite de resolución y fotogramas debe venir del mismo
 decodificador que declara el perfil de 10 bits; no combinar capacidades de dos

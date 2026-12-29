@@ -29,6 +29,7 @@ import com.reiniertutoriales.vireobrowsertv.model.BrowserTab
 import com.reiniertutoriales.vireobrowsertv.service.downloads.FileTransfer
 import com.reiniertutoriales.vireobrowsertv.utils.FileNames
 import com.reiniertutoriales.vireobrowsertv.utils.FullscreenBack
+import com.reiniertutoriales.vireobrowsertv.utils.VideoFrameRate
 import com.reiniertutoriales.vireobrowsertv.utils.toast
 import com.reiniertutoriales.vireobrowsertv.webengine.PageEngine
 import com.reiniertutoriales.vireobrowsertv.webengine.PagePoint
@@ -373,8 +374,13 @@ internal class TabWindow(private val browser: MainActivity, private val tab: Bro
         browser.isFullscreen = true
     }
 
+    override fun onVideoFrameRate(rate: Float) {
+        if (isShownTab && browser.config.matchVideoFrameRate) VideoFrameRate.match(browser, rate)
+    }
+
     override fun onExitFullscreen(restoreControls: Boolean) {
         val window = browser.window
+        VideoFrameRate.restore(browser)
         if (!keepScreenOnBeforeFullscreen && !browser.config.keepScreenOn) {
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }

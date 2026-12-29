@@ -144,6 +144,7 @@
     <string name="settings_search_engine_address">Адреса пошуку ([query] замінюється запитом)</string>
     <string name="settings_home_page">Домашня сторінка</string>
     <string name="settings_home_page_address">Адреса домашньої сторінки</string>
+    <string name="settings_match_frame_rate">Підлаштовувати частоту екрана під відео</string>
     <string name="settings_keep_screen_on">Не вимикати екран</string>
     <string name="settings_stick_moves_pointer">Рухати вказівник стиком</string>
     <string name="settings_pointer_speed">Максимальна швидкість вказівника</string>
