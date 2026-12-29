@@ -464,6 +464,8 @@ def download_of_unknown_size(ui):
     open_link(download_page())
     since = len(events)
     ui.click_page('file', 'asked', since)
+    if android_api() < 30:
+        allow_in_android(ui)  # Saving to the shared folder needs its permission there.
     wait(lambda: count('file', 'asked', since) > 1, 15, 'The press on the link started no download')
     ui.menu('downloads')
     ui.wait_for('download_row_*')
@@ -657,6 +659,8 @@ def cancelling_a_waiting_download(ui):
     open_link(download_page())
     since = len(events)
     ui.click_page('file', 'asked', since)
+    if android_api() < 30:
+        allow_in_android(ui)  # Saving to the shared folder needs its permission there.
     wait(lambda: count('file', 'asked', since) > 1, 15, 'The press on the link started no download')
     ui.menu('downloads')
     ui.wait_for('download_row_*')
