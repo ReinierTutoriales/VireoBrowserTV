@@ -32,14 +32,18 @@ let visits = 0;
 /** A visit in a new process: how many of the files had to be downloaded, and the size of the cache afterwards. */
 async function visit(name, activity = MAIN) {
     shell(`am force-stop ${PACKAGE}`); await sleep(1500);
-    served = 0;
+    shell('logcat -c'); served = 0;
     const finished = new Promise((ok) => { done = ok; });
     const start = shell(`am start -W -n ${PACKAGE}/${activity} -d http://127.0.0.1:${PORT}/page?${++visits}`);
-    const failed = await Promise.race([finished, sleep(120000).then(() => 'timeout')]);
+    const failed = await Promise.race([finished, sleep(60000).then(() => 'timeout')]);
     await sleep(12000); // Evictions and the cache index are written in the background.
     const row = { name, downloaded: served, failed, caches: caches(), freeMb: freeMb(), settings: settings() };
-    if (failed) row.start = start.slice(-300);
     print(row);
+    if (failed) {
+        shell('uiautomator dump /data/local/tmp/ui.xml');
+        print({ screen: (shell('cat /data/local/tmp/ui.xml').match(/(text|resource-id)="[^"]+"/g) || []).slice(0, 40) });
+        for (const line of shell("logcat -d -v time | grep -iE 'chromium|cr_|AndroidRuntime|DEBUG|ANR|VireoBrowser|WebViewNetwork|WebViewFactory' | tail -60").split('\n')) console.log('LOG ' + line.slice(0, 300));
+    }
     return row;
 }
 async function install(apk) {
