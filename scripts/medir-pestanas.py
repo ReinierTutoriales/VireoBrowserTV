@@ -17,13 +17,12 @@ spec = importlib.util.spec_from_file_location('journeys', Path(__file__).parent 
 j = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(j)
 seen = []  # (time, page, what, details)
-loads = {}
 SWITCHES = 5
 HTML = '''<!doctype html><meta name=viewport content="width=device-width"><title>Pagina %(n)s</title>
 <body style="margin:0;font:30px sans-serif">Pagina %(n)s<br><input id=i value="">%(body)s<script>
 function say(w,d){fetch('/dato?p=%(n)s&w='+w+(d||''),{cache:'no-store'})}
 addEventListener('pageshow',function(){requestAnimationFrame(function(){requestAnimationFrame(function(){say('pintada')})});
-if(%(first)s)setTimeout(function(){scrollTo(0,2400);i.value='escrito';say('preparada')},1500);
+if(!localStorage['%(n)s'])setTimeout(function(){localStorage['%(n)s']=1;scrollTo(0,2400);i.value='escrito';say('preparada')},1500);
 else setTimeout(function(){say('estado','&y='+Math.round(scrollY)+'&v='+i.value+'&h='+history.length)},2500)});
 for(var k=0;k<24;k++){var c=document.createElement('canvas');c.width=960;c.height=540;var g=c.getContext('2d');
 g.fillStyle='hsl('+k*15+',70%%,50%%)';g.fillRect(0,0,960,540);document.body.append(c)}</script>'''
@@ -40,9 +39,8 @@ class Pages(j.Site):
             self.end_headers()
         elif address.path in ('/p', '/q', '/r'):
             n = address.path[1:].upper()
-            loads[n] = loads.get(n, 0) + 1
             seen.append((now, n, 'pedida', {}))
-            html = (HTML % {'n': n, 'first': 'true' if loads[n] == 1 else 'false', 'body': '<p>Texto de prueba.' * 400}).encode()
+            html = (HTML % {'n': n, 'body': '<p>Texto de prueba.' * 400}).encode()
             self.send_response(200)
             self.send_header('Content-Type', 'text/html')
             self.send_header('Content-Length', str(len(html)))
@@ -82,11 +80,18 @@ def open_page(page):
 
 
 def measure(name, turn, report):
-    loads.clear()
     j.adb('shell', 'pm', 'clear', j.PACKAGE)
     j.adb('shell', 'pm', 'grant', j.PACKAGE, 'android.permission.POST_NOTIFICATIONS', check=False)
     j.adb('logcat', '-b', 'all', '-c', check=False)
     ui = j.Remote(report, j.PACKAGE, 'pestanas')
+    first = ui.capsule
+
+    def capsule():
+        try:
+            return first()
+        except AssertionError:
+            return first()  # The first Back after an outside link can be lost.
+    ui.capsule = capsule
     j.launch()
     time.sleep(40)  # The lists compile on the first start.
     open_page('P')

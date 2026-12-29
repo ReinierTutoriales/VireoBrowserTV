@@ -11,7 +11,7 @@ concurrency:
   group: pestanas
   cancel-in-progress: true
 env:
-  CANDIDATE_RUN: ''
+  CANDIDATE_RUN: '52551953886'
 defaults:
   run:
     shell: bash # With pipefail.
