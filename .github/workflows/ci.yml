@@ -250,6 +250,8 @@ jobs:
           rm -rf "$ANDROID_HOME/cmdline-tools/latest"
           ln -s 24.0 "$ANDROID_HOME/cmdline-tools/latest"
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --version
+      - name: Download the emulator image
+        run: bash scripts/install-emulator-image.sh ${{ matrix.api }} google_apis
       - name: Start minified APK and preserve installed data
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
@@ -313,6 +315,8 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - name: Download the emulator image
+        run: bash scripts/install-emulator-image.sh ${{ matrix.api }} ${{ matrix.target }}
       - name: Use the app with the remote
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
