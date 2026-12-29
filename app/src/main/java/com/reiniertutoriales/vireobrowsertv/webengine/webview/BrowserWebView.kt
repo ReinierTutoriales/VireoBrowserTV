@@ -84,6 +84,7 @@ open class BrowserWebView(context: Context, internal val engine: WebViewPageEngi
             installVideoRateListener()
         }
         VideoScripts.install(this, "video_ahead.js")
+        VideoScripts.install(this, "fullscreen_quiet.js")
         // Before the first navigation, so the first page already sees the codec policy.
         mediaPolicy.refresh()
     }

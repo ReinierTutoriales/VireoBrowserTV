@@ -661,3 +661,5 @@ app/src/main/assets/video_rate.js	PROPIO
 app/src/main/java/com/reiniertutoriales/vireobrowsertv/utils/VideoFrameRate.kt	PROPIO
 scripts/test-video-rate.cjs	PROPIO
 app/src/test/java/com/reiniertutoriales/vireobrowsertv/utils/VideoFrameRateTest.kt	PROPIO
+app/src/main/assets/fullscreen_quiet.js	PROPIO
+scripts/test-fullscreen-quiet.cjs	PROPIO
