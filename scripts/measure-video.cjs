@@ -25,13 +25,40 @@ const PLAYERS = {
 const BUSY = `const side=document.createElement('div');side.style.cssText='position:absolute;right:0;top:0;width:25vw;height:100vh;overflow:hidden;color:#fff';document.body.append(side);
 let n=0;setInterval(()=>{n++;bar.style.width=n%100+'%';clock.textContent=new Date().toISOString();v.parentNode.className='player state-'+n%7;
 const line=document.createElement('div');line.className='chat-line user-'+n+' badge-'+n%50;line.innerHTML='<span class="name n'+n+'">user</span><span class="msg">message '+n+'</span>';side.prepend(line);if(side.children.length>150)side.lastChild.remove()},100);`;
+// A server that sends in bursts: 20 s fast and then 70 s well below what the video needs.
+const visits = {};
+async function slowServer(url, response) {
+    const [, , id, list, file] = url.pathname.split('/');
+    const visit = visits[id] ??= { start: Date.now(), free: 0, bytes: 0 };
+    const body = fs.readFileSync(path.join('streams', path.basename(list), path.basename(file))), video = /m4s|mp4/.test(file);
+    response.writeHead(200, { 'content-type': video ? 'video/mp4' : TYPES['.m3u8'], 'cache-control': video ? 'max-age=600' : 'no-store', 'content-length': body.length });
+    if (!video) return response.end(body);
+    for (let i = 0; i < body.length && !response.destroyed; i += 8192) {
+        const part = body.subarray(i, i + 8192), now = Date.now(), rate = ((now - visit.start) / 1000) % 90 < 20 ? 40e6 : 3e5;
+        visit.free = Math.max(visit.free, now) + part.length * 8000 / rate; visit.bytes += part.length;
+        response.write(part);
+        const wait = visit.free - Date.now(); if (wait > 2) await sleep(wait);
+    }
+    response.end();
+}
+function memory() {
+    const out = {};
+    for (const line of shell('ps -A -o PID,NAME').split('\n')) {
+        const [id, name] = line.trim().split(/\s+/);
+        if (!name || !(name.startsWith(PACKAGE) || name.includes('sandboxed_process'))) continue;
+        const total = /TOTAL PSS:\s+(\d+)/.exec(shell(`dumpsys meminfo ${id}`)), kind = name.startsWith(PACKAGE) ? 'app' : 'page';
+        out[kind] = (out[kind] || 0) + (total ? Math.round(total[1] / 1024) : 0);
+    }
+    return out;
+}
 http.createServer((request, response) => {
     const url = new URL(request.url, 'http://x');
+    if (url.pathname.startsWith('/slow/')) return slowServer(url, response);
     if (url.pathname === '/play') {
         const [library, run] = PLAYERS[url.searchParams.get('player')];
         return response.writeHead(200, { 'content-type': 'text/html', 'cache-control': 'no-store' }).end(`<!doctype html><meta name=viewport content="width=device-width"><body style="margin:0;background:#000">
 <div><video id=v muted autoplay playsinline style="width:100vw;height:100vh"></video></div><div id=bar style="position:absolute;bottom:0;height:6px;background:red"></div><div id=clock style="position:absolute;bottom:9px;color:#fff"></div>
-<script>window.S={waits:0};let h;const v=document.getElementById('v'),src='/s/${url.searchParams.get('list')}.m3u8';v.addEventListener('waiting',()=>S.waits++)</script>
+<script>window.S={waits:0};let h;const v=document.getElementById('v'),src='${url.searchParams.get('src') || '/s/' + url.searchParams.get('list') + '.m3u8'}';v.addEventListener('waiting',()=>S.waits++)</script>
 <script src="/n/${library}"></script><script>${run};${url.searchParams.get('busy') ? BUSY : ''}</script>`);
     }
     const file = path.normalize(url.pathname.startsWith('/n/') ? 'node_modules/' + url.pathname.slice(3) : 'streams/' + url.pathname.slice(3));
@@ -91,9 +118,49 @@ async function configure(on, height = 0) {
     shell(START); await sleep(9000);
 }
 const local = (player, list, busy) => `http://127.0.0.1:${PORT}/play?player=${encodeURIComponent(player)}&list=${list}${busy ? '&busy=1' : ''}`;
+async function slow(list) {
+    let id = 0; const ready = new Set();
+    for (let round = 0; round < 2; round++) for (const app of round % 2 ? [...apps].reverse() : apps) {
+        const [name, apk] = app.split('=');
+        shell(`pm uninstall ${PACKAGE}`); adb('install', '-g', apk); shell(START); await sleep(45000); await configure(true);
+        for (const player of ['video.js 8', 'hls.js 1.7']) try {
+            const visit = `v${id++}`, cdp = await connect();
+            await cdp.send('Page.navigate', { url: `http://127.0.0.1:${PORT}/play?player=${encodeURIComponent(player)}&src=/slow/${visit}/${list}/master.m3u8` });
+            const begin = Date.now(); let deepest = 0, peak = { page: 0, app: 0 }, last, stops = 0, stopped = 0, first = 0;
+            while (Date.now() - begin < 92000) {
+                await sleep(1000); const s = await cdp.eval(SAMPLE); if (!s || s.error) continue;
+                deepest = Math.max(deepest, s.ahead);
+                if (s.t > 0.2 && !first) first = Date.now() - begin;
+                if (last && last.t > 0.2 && s.t - last.t < (s.now - last.now) / 2000) { stopped += (s.now - last.now) / 1000 - (s.t - last.t); if (!last.stuck) stops++; s.stuck = true; }
+                last = s;
+                if (Math.round((Date.now() - begin) / 1000) % 15 === 0) { const m = memory(); peak = { page: Math.max(peak.page, m.page || 0), app: Math.max(peak.app, m.app || 0) }; }
+            }
+            print({ test: 'lenta', list, name, round, player, played: Math.round(last?.t || 0), stops, stoppedS: Math.round(stopped), startMs: first, size: last?.size, dropped: last?.dropped, bufferS: deepest, mb: +(visits[visit].bytes / 1e6).toFixed(1), peak, cacheMb: shell(`find /data/data/${PACKAGE} -type d -name 'HTTP Cache' -exec du -sm {} +`).trim().split(/\s/)[0] });
+            await cdp.send('Page.navigate', { url: 'about:blank' }); cdp.close(); await sleep(1500);
+        } catch (error) { print({ test: 'lenta', name, player, failure: String(error).slice(0, 150) }); }
+    }
+    process.exit(0);
+}
 (async () => {
     adb('reverse', `tcp:${PORT}`, `tcp:${PORT}`);
     print({ codecs: shell('dumpsys media.player | grep -iE "^ *Decoder|hardware-accelerated|c2.goldfish" | head -20').slice(0, 900), webview: /Current WebView package.*/.exec(shell('dumpsys webviewupdate'))?.[0] });
+    if (mode === 'diag') {
+        const [name, apk] = apps.at(-1).split('=');
+        shell(`pm uninstall ${PACKAGE}`); adb('install', '-g', apk); shell(START); await sleep(20000);
+        await configure(true, 720);
+        print({ prefs: shell(`grep -rl video_max_height /data/data/${PACKAGE}/shared_prefs; grep -rh video_max_height /data/data/${PACKAGE}/shared_prefs`) });
+        for (const player of ['hls.js 1.4', 'hls.js 1.7']) {
+            const cdp = await connect();
+            await cdp.send('Page.navigate', { url: local(player, 'master') }); await sleep(8000);
+            print({ name, player, result: await cdp.eval(`(async () => { const get = () => new Promise((ok) => { const x = new XMLHttpRequest(); x.open('GET', '/s/master.m3u8'); x.onload = () => ok(x.responseText); x.send(); });
+                const d = Object.getOwnPropertyDescriptor(XMLHttpRequest.prototype, 'responseText'); const text = await get();
+                return { agent: navigator.userAgent, text, fetched: await (await fetch('/s/master.m3u8')).text(), size1080: MediaSource.isTypeSupported('video/mp4; codecs="avc1.42c01f"; width=1920; height=1080'), vp8: MediaSource.isTypeSupported('video/webm; codecs="vp8"'),
+                    getter: String(d.get), levels: h.levels && h.levels.map((l) => l.width + 'x' + l.height + ' ' + (l.url[0] || l.url)), playing: v.videoWidth + 'x' + v.videoHeight }; })()`) });
+            cdp.close();
+        }
+        process.exit(0);
+    }
+    if (/^t\d/.test(mode)) return slow(mode);
     for (const app of apps) {
         const [name, apk] = app.split('=');
         shell(`pm uninstall ${PACKAGE}`); print({ name, install: adb('install', '-g', apk).trim().slice(-60) });

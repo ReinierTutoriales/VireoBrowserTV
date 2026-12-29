@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [local]
+        mode: [diag]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Get the apps
@@ -39,6 +39,7 @@ jobs:
             "$signer" sign --ks k.jks --ks-pass pass:android --out "$name.apk" "$(find "$name" -name '*x86_64*.apk')"
             printf ' %s=%s' "$name" "$name.apk" >> apps.txt
           done
+          for f in *.apk; do echo "$f $(unzip -p $f assets/media_policy.js | grep -c limitPlaylist)"; done
           npm install --no-save hls.js@1.7.5 hls14@npm:hls.js@1.4 videojs8@npm:video.js@8
           pip install --user --break-system-packages imageio-ffmpeg
           [ "${{ matrix.mode }}" = real ] || sh scripts/make-video-streams.sh
