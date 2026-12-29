@@ -199,10 +199,10 @@ async function slow(list) {
         };
         const drawn = () => Number(/Total frames rendered: (\d+)/.exec(shell(`dumpsys gfxinfo ${PACKAGE}`))?.[1]);
         const HIDE = "(() => { const s = document.createElement('style'); s.textContent = 'html{visibility:hidden!important}:fullscreen{visibility:visible!important}'; document.head.append(s); })()";
-        for (const app of apps) {
+        for (const app of [...apps, ...[...apps].reverse()]) {
             const [name, apk] = app.split('=');
             shell(`pm uninstall ${PACKAGE}`); adb('install', '-g', apk); shell(START); await sleep(45000); await configure(true);
-            for (const [label, query, full, pause] of [['giro', 't', 1, 1], ['color', 'p', 1, 1], ['js', 'js', 1, 1], ['marco detras', 'marco', 1], ['marco', 'marco', 1, 1], ['animate detras', 'waapi', 1], ['animate', 'waapi', 1, 1], ['pseudo', 'before', 1, 1]].map(([l, q, ...r]) => [l + (r[1] ? ' oculto' : ''), 'video=1&move=' + q, ...r])) try {
+            for (const [label, query, full, pause] of [['solo video', '', 1], ['giro', 't', 1], ['color', 'p', 1], ['js', 'js', 1], ['marco', 'marco', 1], ['animate', 'waapi', 1]].map(([l, q, ...r]) => [l, 'video=1&move=' + q, ...r])) try {
                 const cdp = await connect(); await cdp.send('Page.navigate', { url: `http://127.0.0.1:${PORT}/site?${query}` }); await sleep(7000);
                 
                 const state = full ? await cdp.eval("document.getElementById('f').requestFullscreen().then(() => 'dentro', (e) => String(e))") : '';
