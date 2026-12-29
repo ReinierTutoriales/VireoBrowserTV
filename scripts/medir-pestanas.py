@@ -98,6 +98,7 @@ def measure(name, turn, report):
     start = time.monotonic()
     ui.write_address(f'{j.SITE}/q')
     event('Q', 'preparada', start, 40)
+    time.sleep(6)  # Chromium hands the scroll and the form over about a second later.
     one = memory()
     open_page('R')
     time.sleep(4)
