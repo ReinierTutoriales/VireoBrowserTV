@@ -3,6 +3,8 @@ package com.reiniertutoriales.vireobrowsertv.utils
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.inputmethod.EditorInfo
+import androidx.core.view.inputmethod.EditorInfoCompat
 import kotlin.math.abs
 import kotlin.math.sign
 
@@ -175,4 +177,9 @@ class RemoteInput(
             }
         }
     }
+}
+
+/** Asks the keyboard not to learn from this field, as private mode needs (honoured from Android 8). */
+internal fun EditorInfo.forgetTyping() {
+    imeOptions = imeOptions or EditorInfoCompat.IME_FLAG_NO_PERSONALIZED_LEARNING
 }

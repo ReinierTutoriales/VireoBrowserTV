@@ -54,6 +54,8 @@ class AddressSuggestionsView @JvmOverloads constructor(context: Context, attrs: 
     FrameLayout(context, attrs) {
 
     var onPick: ((AddressSuggestion) -> Unit)? = null
+    /** The address of the suggestion that takes focus. */
+    var onFocusedUrl: ((String) -> Unit)? = null
     /** Returns focus to the address being edited; true when it did. */
     var onExitUp: (() -> Boolean)? = null
     private val pointer = lazy { PointerController(context, this).also { it.resize(width, height) } }
@@ -137,7 +139,12 @@ class AddressSuggestionsView @JvmOverloads constructor(context: Context, attrs: 
                     onClick = { onPick?.invoke(suggestion) },
                     modifier = Modifier.padding(bottom = 2.dp).testTag("suggestion_${suggestion.url}")
                         .focusRequester(focus[index])
-                        .onFocusChanged { if (it.isFocused) focusedUrl = suggestion.url }
+                        .onFocusChanged {
+                            if (it.isFocused) {
+                                focusedUrl = suggestion.url
+                                onFocusedUrl?.invoke(suggestion.url)
+                            }
+                        }
                         .onPreviewKeyEvent { event ->
                             when {
                                 // Down stops at the last row, so focus never leaves an edit half-way.

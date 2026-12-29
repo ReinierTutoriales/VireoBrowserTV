@@ -13,11 +13,13 @@ internal object AdblockCache {
      * v8: `$popup` rules are matched by the main engine (adblock-rust 0.14 popup type).
      * v9: generic `#@#` exceptions, ignored options and unmatched scriptlet quotes are applied.
      * v10: whole-hostname rules live in their own table of the native container.
+     * v11: so do the hostnames blocked only for images.
+     * v12: rebuild image tables with disabled rules removed.
      */
-    const val REVISION = "v10"
+    const val REVISION = "v12"
 
     const val MAX_LIST_CHARS = 8 * 1024 * 1024
-    const val MAX_GENERATION_CHARS = 16 * 1024 * 1024
+    const val MAX_GENERATION_CHARS = 24 * 1024 * 1024
     private val STAMP = Regex("[0-9a-f]{64}")
 
     private val HEX = "0123456789abcdef".toCharArray()

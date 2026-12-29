@@ -76,6 +76,9 @@
     <string name="cert_wrong_site">Certyfikat należy do innej witryny</string>
     <string name="cert_bad_date">Certyfikat nie jest ważny w tym dniu</string>
     <string name="cert_invalid">Certyfikat jest nieprawidłowy</string>
+    <string name="page_keeps_crashing">Ta strona ponownie uległa awarii i nie jest już automatycznie ładowana.</string>
+    <string name="page_retry">Spróbuj ponownie</string>
+    <string name="page_back_home">Wróć do strony głównej</string>
     <string name="cert_untrusted">Certyfikat nie został wydany przez zaufany urząd</string>
     <string name="blocker_state_paused">Wstrzymane</string>
     <string name="blocker_state_loading">Wczytywanie reguł</string>
@@ -141,6 +144,7 @@
     <string name="settings_search_engine_address">Adres wyszukiwania ([query] zostanie zastąpione zapytaniem)</string>
     <string name="settings_home_page">Strona startowa</string>
     <string name="settings_home_page_address">Adres strony startowej</string>
+    <string name="settings_match_frame_rate">Dopasuj ekran do klatek filmu</string>
     <string name="settings_keep_screen_on">Nie wyłączaj ekranu</string>
     <string name="settings_stick_moves_pointer">Przesuwaj wskaźnik gałką</string>
     <string name="settings_pointer_speed">Maksymalna prędkość wskaźnika</string>
@@ -196,6 +200,7 @@
     </string-array>
     <string name="download_queue_full">Kolejka pobierania jest pełna. Poczekaj na zakończenie pobierania i spróbuj ponownie.</string>
     <string name="download_not_allowed">Android nie zezwolił teraz na rozpoczęcie pobierania. Spróbuj ponownie, gdy przeglądarka jest widoczna na ekranie.</string>
+    <string name="download_unencrypted">Ta strona jest bezpieczna, ale plik zostałby pobrany przez nieszyfrowane połączenie. Ktoś w sieci mógłby go podmienić.</string>
     <string name="download_time_limit">Android zatrzymał pobieranie: osiągnięto limit czasu działania w tle.</string>
     <string name="tab_action_new">Nowa karta obok</string>
     <string name="tab_action_close">Zamknij tę kartę</string>

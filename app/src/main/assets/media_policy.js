@@ -1,7 +1,9 @@
 // Media decoding policy for TVs. Runs at document start in every frame. It only answers capability
 // queries (MediaSource/canPlayType/mediaCapabilities) so sites pick the best stream the TV decodes
 // in hardware: up to the size, frame rate and bit depth its decoders handle, and not above, where
-// WebView would fall back to software decoding. It never touches network requests or playback.
+// WebView would fall back to software decoding. Players that choose from an HLS playlist without
+// asking (video.js, hls.js before 1.5) get that playlist without the streams above the same limits.
+// It never touches network requests or playback.
 (function (config) {
     'use strict';
     if (!config) return;
@@ -106,10 +108,65 @@
         return Reflect.apply(original, self, args);
     });
 
+    // An HLS multivariant playlist without the streams above the limits. When every stream is above
+    // them the smallest stays, so the video always has one to play. Any other text is returned as is.
+    function limitPlaylist(text) {
+        if (typeof text !== 'string' || !/^\uFEFF?#EXTM3U/.test(text) || text.indexOf('#EXT-X-STREAM-INF:') === -1) return text;
+        var lines = text.split('\n'), over = [], within = false, smallest = null;
+        for (var i = 0; i < lines.length; i++) {
+            if (lines[i].indexOf('#EXT-X-STREAM-INF:') !== 0) continue;
+            var size = /[:,]RESOLUTION=(\d+)x(\d+)/.exec(lines[i]);
+            if (!size) continue;
+            var codecs = (/[:,]CODECS="([^"]*)"/.exec(lines[i]) || ['', ''])[1].toLowerCase();
+            // Players discard these themselves: they are not a stream that can be left to play.
+            if (blockedCodec('video/mp4; codecs="' + codecs + '"')) continue;
+            var end = i + 1;
+            while (end < lines.length && (!lines[end].trim() || lines[end].charAt(0) === '#')) end++;
+            var width = +size[1], height = +size[2];
+            var fps = parseFloat((/[:,]FRAME-RATE=([\d.]+)/.exec(lines[i]) || [0, 0])[1]);
+            // Streams that do not name their codec are H.264.
+            if (!overCap(width, height) && !overHardware(familyOf(codecs) ? codecs : 'avc1.', width, height, fps)) {
+                within = true;
+                continue;
+            }
+            var stream = {from: i, to: end, weight: width * height * Math.max(fps, 30)};
+            over.push(stream);
+            if (!smallest || stream.weight < smallest.weight) smallest = stream;
+        }
+        over.forEach(function (stream) {
+            if (!within && stream === smallest) return;
+            for (var i = stream.from; i <= stream.to && i < lines.length; i++) lines[i] = null;
+        });
+        return over.length ? lines.filter(function (line) { return line !== null; }).join('\n') : text;
+    }
+    function wrapPlaylists() {
+        var limited = new WeakMap();
+        ['response', 'responseText'].forEach(function (name) {
+            var descriptor = window.XMLHttpRequest && Object.getOwnPropertyDescriptor(XMLHttpRequest.prototype, name);
+            if (!descriptor || !descriptor.get || !descriptor.configurable) return;
+            descriptor.get = shared.cloak(new Proxy(descriptor.get, { apply: function (original, xhr) {
+                var value = Reflect.apply(original, xhr, []);
+                if (typeof value !== 'string' || value.length < 7 || xhr.readyState !== 4) return value;
+                var last = limited.get(xhr);
+                if (last && last.input === value) return last.output;
+                var output = limitPlaylist(value);
+                if (output !== value) limited.set(xhr, {input: value, output: output});
+                return output;
+            } }), descriptor.get);
+            try { Object.defineProperty(XMLHttpRequest.prototype, name, descriptor); } catch (_) {}
+        });
+        wrap(window.Response && window.Response.prototype, 'text', function (original, self, args) {
+            var promise = Reflect.apply(original, self, args);
+            var playlist = /\.m3u8(\?|#|$)/i.test(self.url) || /mpegurl/i.test(self.headers.get('content-type') || '');
+            return playlist ? promise.then(limitPlaylist) : promise;
+        });
+    }
+
     // YouTube picks its own quality from the viewport: cap it through the player once per video.
     var host = (location.hostname || '').toLowerCase();
     var youtube = host === 'youtube.com' || /\.youtube(-nocookie)?\.com$/.test(host) ||
         host === 'youtube-nocookie.com';
+    if (!youtube && (maxHeight || Object.keys(hw).length)) wrapPlaylists();
     if (!maxHeight || !youtube) return;
     var levels = [[2160, 'hd2160'], [1440, 'hd1440'], [1080, 'hd1080'], [720, 'hd720'],
         [480, 'large'], [360, 'medium'], [240, 'small'], [144, 'tiny']];

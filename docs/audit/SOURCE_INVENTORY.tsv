@@ -180,6 +180,7 @@ app/src/main/java/com/reiniertutoriales/vireobrowsertv/utils/Dates.kt	PROPIO
 app/src/main/java/com/reiniertutoriales/vireobrowsertv/utils/FileNames.kt	REESCRITO
 app/src/main/java/com/reiniertutoriales/vireobrowsertv/utils/FileUtils.kt	ELIMINADO
 app/src/main/java/com/reiniertutoriales/vireobrowsertv/utils/FrameStats.kt	PROPIO
+app/src/main/java/com/reiniertutoriales/vireobrowsertv/utils/FullscreenBack.kt	PROPIO
 app/src/main/java/com/reiniertutoriales/vireobrowsertv/utils/IconFinder.kt	REESCRITO
 app/src/main/java/com/reiniertutoriales/vireobrowsertv/utils/IncognitoWebViewData.kt	PROPIO
 app/src/main/java/com/reiniertutoriales/vireobrowsertv/utils/NetworkWatcher.kt	PROPIO
@@ -350,6 +351,7 @@ app/src/test/java/com/reiniertutoriales/vireobrowsertv/activity/downloads/Downlo
 app/src/test/java/com/reiniertutoriales/vireobrowsertv/activity/downloads/DownloadListTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireobrowsertv/activity/downloads/DownloadDeletionTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireobrowsertv/activity/downloads/DownloadStateTest.kt	PROPIO
+app/src/test/java/com/reiniertutoriales/vireobrowsertv/activity/downloads/DownloadsBehindAnotherAppTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireobrowsertv/activity/history/HistoryAdapterTest.kt	ELIMINADO
 app/src/test/java/com/reiniertutoriales/vireobrowsertv/activity/history/HistoryListTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireobrowsertv/activity/history/HistoryRequestTest.kt	PROPIO
@@ -438,6 +440,7 @@ app/src/test/java/com/reiniertutoriales/vireobrowsertv/singleton/FaviconNetworkT
 app/src/test/java/com/reiniertutoriales/vireobrowsertv/singleton/FaviconResourceTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireobrowsertv/singleton/IncognitoFaviconTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireobrowsertv/singleton/ShortcutMgrTest.kt	PROPIO
+app/src/test/java/com/reiniertutoriales/vireobrowsertv/utils/FullscreenBackTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireobrowsertv/utils/activemodel/ActiveModelsRetentionTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireobrowsertv/utils/ApkInstallerTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireobrowsertv/utils/AppLanguagesTest.kt	PROPIO
@@ -583,6 +586,7 @@ scripts/test-memory-capture.py	PROPIO
 scripts/test-native-home-navigation.py	PROPIO
 scripts/test-page-filters.cjs	PROPIO
 scripts/test-private-startup.py	PROPIO
+scripts/test-remote-journeys.py	PROPIO
 scripts/test-release-startup.sh	PROPIO
 scripts/test-release-target.sh	PROPIO
 scripts/test-update-dependencies.py	PROPIO
@@ -649,3 +653,16 @@ app/src/main/res/drawable/brand_icon_monochrome.xml	REGENERADO
 app/src/main/res/drawable/brand_lockup.xml	REGENERADO
 assets/brand/lettering.json	ELIMINADO
 assets/brand/vireobrowser-logo.svg	REGENERADO
+app/src/main/java/com/reiniertutoriales/vireobrowsertv/activity/main/ConnectionWarmup.kt	PROPIO
+app/src/main/java/com/reiniertutoriales/vireobrowsertv/webengine/webview/WebViewNetwork.kt	PROPIO
+app/src/test/java/com/reiniertutoriales/vireobrowsertv/activity/main/ConnectionWarmupTest.kt	PROPIO
+app/src/main/assets/video_ahead.js	PROPIO
+app/src/main/java/com/reiniertutoriales/vireobrowsertv/webengine/webview/VideoScripts.kt	PROPIO
+scripts/test-video-ahead.cjs	PROPIO
+app/src/main/assets/video_rate.js	PROPIO
+app/src/main/java/com/reiniertutoriales/vireobrowsertv/utils/VideoFrameRate.kt	PROPIO
+scripts/test-video-rate.cjs	PROPIO
+app/src/test/java/com/reiniertutoriales/vireobrowsertv/utils/VideoFrameRateTest.kt	PROPIO
+app/src/main/assets/fullscreen_quiet.js	PROPIO
+scripts/test-fullscreen-quiet.cjs	PROPIO
+app/src/test/java/com/reiniertutoriales/vireobrowsertv/webengine/webview/WebCacheSizeTest.kt	PROPIO

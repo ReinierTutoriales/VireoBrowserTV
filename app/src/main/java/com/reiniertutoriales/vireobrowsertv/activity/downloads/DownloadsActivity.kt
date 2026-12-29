@@ -93,6 +93,8 @@ open class DownloadsActivity : ComponentActivity() {
     /** The row that takes focus because the focused one was deleted. */
     private var focusNext by mutableStateOf<Download?>(null)
     private val nextFocus = FocusRequester()
+    private val onChanged: (Download?) -> Unit = { download -> download?.let(::redraw) }
+    private val onPage: (List<Download>) -> Unit = { list.addItems(it) }
     private val privateSession: Boolean get() = this is IncognitoDownloadsActivity
 
     override fun attachBaseContext(newBase: Context) = super.attachBaseContext(AppLanguages.localized(newBase))
@@ -102,11 +104,18 @@ open class DownloadsActivity : ComponentActivity() {
         board = ScreenModels.get(TransferBoard::class, this)
         stored = ScreenModels.get(DownloadHistoryPages::class, this)
         setContent { VireoTvTheme { DownloadsScreen() } }
-        // Followed only while the screen is in front, like the list it redraws.
-        board.changed.observe(this, false) { download -> download?.let(::redraw) }
+        // Followed until the screen closes: a download that ends, or a page that arrives, while another
+        // app is in front is announced only once.
+        board.changed.observe(onChanged, false)
         if (privateSession) return
-        stored.loadedPage.observe(this, false) { list.addItems(it) }
+        stored.loadedPage.observe(onPage, false)
         if (stored.allItems.isEmpty()) loadStored() else list.addItems(stored.allItems)
+    }
+
+    override fun onDestroy() {
+        board.changed.forget(onChanged)
+        stored.loadedPage.forget(onPage)
+        super.onDestroy()
     }
 
     private fun loadStored() = stored.loadNextItems { board.transfers.map { it.job } }

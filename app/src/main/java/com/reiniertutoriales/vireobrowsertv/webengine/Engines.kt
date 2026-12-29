@@ -11,6 +11,8 @@ interface EngineBackend {
     val version: String
     /** Remote debugging of every page view in this process; settings call it as the switch changes. */
     fun setPageDebugging(enabled: Boolean) {}
+    /** Opens a connection to [origin] ahead of a likely visit. Main thread; only makes that visit faster. */
+    fun preconnect(origin: String) {}
 }
 
 /** The installed [EngineBackend]. The app installs Android WebView's at start-up; tests may swap it. */
@@ -38,4 +40,6 @@ object Engines {
     val version: String get() = installed.version
 
     fun setPageDebugging(enabled: Boolean) = installed.setPageDebugging(enabled)
+
+    fun preconnect(origin: String) = installed.preconnect(origin)
 }

@@ -76,6 +76,9 @@
     <string name="cert_wrong_site">El certificado pertenece a otro sitio</string>
     <string name="cert_bad_date">El certificado no es válido en esta fecha</string>
     <string name="cert_invalid">El certificado no es válido</string>
+    <string name="page_keeps_crashing">Esta página ha vuelto a fallar y ya no se recarga sola.</string>
+    <string name="page_retry">Reintentar</string>
+    <string name="page_back_home">Volver a Inicio</string>
     <string name="cert_untrusted">El certificado no lo emitió una autoridad de confianza</string>
     <string name="blocker_state_paused">En pausa</string>
     <string name="blocker_state_loading">Cargando reglas</string>
@@ -140,6 +143,7 @@
     <string name="settings_search_engine_address">Dirección de búsqueda ([query] se sustituye por lo que buscas)</string>
     <string name="settings_home_page">Página de inicio</string>
     <string name="settings_home_page_address">Dirección de la página de inicio</string>
+    <string name="settings_match_frame_rate">Ajustar la pantalla a los fotogramas del vídeo</string>
     <string name="settings_keep_screen_on">Mantener la pantalla encendida</string>
     <string name="settings_stick_moves_pointer">Mover el puntero con el joystick</string>
     <string name="settings_pointer_speed">Velocidad máxima del puntero</string>
@@ -195,6 +199,7 @@
     </string-array>
     <string name="download_queue_full">La cola de descargas está llena. Espera a que termine una descarga e inténtalo de nuevo.</string>
     <string name="download_not_allowed">Android no permitió iniciar la descarga ahora. Vuelve a intentarlo con el navegador en pantalla.</string>
+    <string name="download_unencrypted">Esta página es segura, pero el archivo llegaría por una conexión sin cifrar. Alguien en la red podría cambiarlo por otro.</string>
     <string name="download_time_limit">Android detuvo las descargas: se alcanzó el límite de tiempo en segundo plano.</string>
     <string name="tab_action_new">Nueva pestaña al lado</string>
     <string name="tab_action_close">Cerrar esta pestaña</string>

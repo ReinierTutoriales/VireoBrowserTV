@@ -76,6 +76,9 @@
     <string name="cert_wrong_site">Сертификат выдан другому сайту</string>
     <string name="cert_bad_date">Сертификат недействителен на эту дату</string>
     <string name="cert_invalid">Сертификат недействителен</string>
+    <string name="page_keeps_crashing">На этой странице снова произошёл сбой, и она больше не перезагружается автоматически.</string>
+    <string name="page_retry">Повторить</string>
+    <string name="page_back_home">На главную</string>
     <string name="cert_untrusted">Сертификат выдан ненадёжным центром</string>
     <string name="blocker_state_paused">Приостановлена</string>
     <string name="blocker_state_loading">Загрузка правил</string>
@@ -141,6 +144,7 @@
     <string name="settings_search_engine_address">Адрес поиска ([query] заменяется запросом)</string>
     <string name="settings_home_page">Домашняя страница</string>
     <string name="settings_home_page_address">Адрес домашней страницы</string>
+    <string name="settings_match_frame_rate">Подстраивать частоту экрана под видео</string>
     <string name="settings_keep_screen_on">Не выключать экран</string>
     <string name="settings_stick_moves_pointer">Двигать указатель стиком</string>
     <string name="settings_pointer_speed">Максимальная скорость указателя</string>
@@ -196,6 +200,7 @@
     </string-array>
     <string name="download_queue_full">Очередь загрузок заполнена. Дождитесь завершения загрузки и повторите попытку.</string>
     <string name="download_not_allowed">Android не разрешил начать загрузку. Повторите попытку, когда браузер открыт на экране.</string>
+    <string name="download_unencrypted">Эта страница защищена, но файл будет передан по незашифрованному соединению. Кто-то в сети может его подменить.</string>
     <string name="download_time_limit">Android остановил загрузки: достигнут лимит времени фоновой работы.</string>
     <string name="tab_action_new">Новая вкладка рядом</string>
     <string name="tab_action_close">Закрыть эту вкладку</string>

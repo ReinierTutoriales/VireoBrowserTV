@@ -23,6 +23,15 @@ object AdblockFilterListValidator {
         return normalizedContent.isNotBlank() && lineCount >= MIN_CUSTOM_FILTER_LINES
     }
 
+    /**
+     * A titled list without rules yet: uBlock Origin publishes next year's sub-list (`filters-2027.txt`)
+     * before it has any. Rejecting it would keep the whole list that includes it from updating.
+     */
+    fun isPlaceholder(content: String): Boolean {
+        val lines = content.removePrefix("\uFEFF").lineSequence().map { it.trim() }.filter { it.isNotEmpty() }
+        return lines.firstOrNull()?.startsWith("! Title:") == true && lines.all { it.startsWith("!") }
+    }
+
     private fun looksLikeHtml(trimmedStart: String): Boolean {
         val lowerStart = trimmedStart.take(32).lowercase(Locale.US)
         return lowerStart.startsWith("<!doctype html") || lowerStart.startsWith("<html")

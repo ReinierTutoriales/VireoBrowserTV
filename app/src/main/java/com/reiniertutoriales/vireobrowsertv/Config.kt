@@ -36,6 +36,8 @@ class Config(val prefs: SharedPreferences) {
 
     /** Maximum video height in pixels; 0 lets the site decide. */
     var videoMaxHeight by number("video_max_height", 0)
+    /** In fullscreen the screen takes the frame rate of a film; see VideoFrameRate. */
+    var matchVideoFrameRate by flag("match_video_frame_rate", true)
     var lastVersionCode by number("app_version_code_mark", 0)
     var youtubeCastUuid: String
         get() = prefs.getString(YOUTUBE_CAST_UUID_KEY, "") ?: ""

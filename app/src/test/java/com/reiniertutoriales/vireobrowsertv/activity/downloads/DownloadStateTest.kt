@@ -34,6 +34,15 @@ class DownloadStateTest {
         assertEquals(listOf(DownloadAction.CANCEL), DownloadAction.available(connecting))
     }
 
+    // The link menu passes 0, and WebView does when the server states no length.
+    @Test fun aDownloadOfUnknownLengthIsNotShownAsSaved() {
+        for (length in listOf(0L, -1L)) {
+            val unknown = Download("https://files.test/a.zip", "a.zip", null, Download.AfterDownload.NOP, null, null, null, null, length)
+            assertEquals(DownloadState.RUNNING, DownloadState.of(unknown))
+            assertEquals(listOf(DownloadAction.CANCEL), DownloadAction.available(unknown))
+        }
+    }
+
     @Test fun aDownloadCutOffWithItsProcessIsListedAsFailedAndCanBeDeleted() {
         val cut = download(10, 0).apply { id = 1 }
         val unknownSize = download(Download.SIZE_UNKNOWN, 0).apply { id = 2 }

@@ -47,6 +47,22 @@ class AdblockListDownloaderTest {
         } finally { server.stop(0) }
     }
 
+    @Test fun aSubListWithoutRulesYetDoesNotStopTheListThatIncludesIt() {
+        val next = "! Title: uBlock filters (2027)\n! New filters from January 2027 to ->\n"
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        for ((path, body) in mapOf("/filters-2027.txt" to next, "/error.txt" to "! server error\n")) server.createContext(path) { exchange ->
+            exchange.sendResponseHeaders(200, body.length.toLong())
+            exchange.responseBody.use { it.write(body.toByteArray()) }
+        }
+        server.start()
+        try {
+            val base = "http://127.0.0.1:${server.address.port}"
+            assertEquals(next, download(listOf("$base/filters-2027.txt"), false))
+            assertThrows(java.io.IOException::class.java) { download(listOf("$base/filters-2027.txt"), true) }
+            assertThrows(java.io.IOException::class.java) { download(listOf("$base/error.txt"), false) }
+        } finally { server.stop(0) }
+    }
+
     @Test fun redirectsCannotSilentlyChangeFilterListEndpoint() {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         server.createContext("/redirect") { exchange ->

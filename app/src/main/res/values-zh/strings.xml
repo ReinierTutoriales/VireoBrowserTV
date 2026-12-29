@@ -76,6 +76,9 @@
     <string name="cert_wrong_site">证书属于其他网站</string>
     <string name="cert_bad_date">证书在此日期无效</string>
     <string name="cert_invalid">证书无效</string>
+    <string name="page_keeps_crashing">此网页再次崩溃，不再自动重新加载。</string>
+    <string name="page_retry">重试</string>
+    <string name="page_back_home">返回主页</string>
     <string name="cert_untrusted">证书不是由受信任的机构颁发的</string>
     <string name="blocker_state_paused">已暂停</string>
     <string name="blocker_state_loading">正在加载规则</string>
@@ -135,6 +138,7 @@
     <string name="settings_search_engine_address">搜索地址（[query] 会替换为搜索内容）</string>
     <string name="settings_home_page">主页</string>
     <string name="settings_home_page_address">主页地址</string>
+    <string name="settings_match_frame_rate">全屏时匹配视频帧率</string>
     <string name="settings_keep_screen_on">保持屏幕常亮</string>
     <string name="settings_stick_moves_pointer">用摇杆移动指针</string>
     <string name="settings_pointer_speed">指针最高速度</string>
@@ -190,6 +194,7 @@
     </string-array>
     <string name="download_queue_full">下载队列已满。请等待一个下载完成后重试。</string>
     <string name="download_not_allowed">Android 目前不允许开始下载。请在浏览器显示在屏幕上时重试。</string>
+    <string name="download_unencrypted">此网页是安全的，但文件将通过未加密的连接传输。网络中的其他人可能会替换该文件。</string>
     <string name="download_time_limit">Android 已停止下载：已达到后台运行时间限制。</string>
     <string name="tab_action_new">在旁边新建标签页</string>
     <string name="tab_action_close">关闭此标签页</string>

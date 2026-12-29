@@ -115,9 +115,9 @@ class Shortcuts internal constructor(private val prefs: SharedPreferences) {
     private fun process(shortcut: RemoteShortcut, mainActivity: MainActivity, tab: BrowserTab?) {
         val engine = tab?.engine
         when (shortcut) {
-            RemoteShortcut.NAVIGATE_BACK -> mainActivity.navigateBack()
-            RemoteShortcut.NAVIGATE_HOME -> mainActivity.navigate(Config.HOME_URL_ALIAS)
-            RemoteShortcut.REFRESH_PAGE -> mainActivity.refresh()
+            RemoteShortcut.NAVIGATE_BACK -> mainActivity.runShortcut { mainActivity.navigateBack() }
+            RemoteShortcut.NAVIGATE_HOME -> mainActivity.runShortcut { mainActivity.navigate(Config.HOME_URL_ALIAS) }
+            RemoteShortcut.REFRESH_PAGE -> mainActivity.runShortcut { mainActivity.refresh() }
             RemoteShortcut.PLAY_PAUSE -> engine?.media(MediaCommand.PLAY_PAUSE)
             RemoteShortcut.MEDIA_STOP -> engine?.media(MediaCommand.STOP)
             RemoteShortcut.MEDIA_REWIND -> engine?.media(MediaCommand.REWIND)
