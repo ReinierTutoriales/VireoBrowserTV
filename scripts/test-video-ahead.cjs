@@ -1,13 +1,13 @@
 // Runs video_ahead.js against a simulated player and server: what is read ahead, and when it is not.
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
-const { asset } = require('./injected-asset.cjs');
+const { asset, shared } = require('./injected-asset.cjs');
 const text = asset('video_ahead.js');
 const settle = () => new Promise((ok) => setTimeout(ok, 160));
 const MB = 1e6;
 const playlist = (count, tail = '#EXT-X-ENDLIST\n') => '#EXTM3U\n' + Array.from({ length: count }, (_, i) => `#EXTINF:4,\nseg${i}.ts?t=1\n`).join('') + tail;
 
-function browser({ size = 3 * MB, status = 200, headers = { 'cache-control': 'max-age=600' }, hang = false, length = true, small = false } = {}) {
+function browser({ size = 3 * MB, status = 200, headers = { 'cache-control': 'max-age=600' }, hang = false, length = true, small = false, answer = headers } = {}) {
     const document = Object.assign(new EventTarget(), { baseURI: 'https://site.example/embed', hidden: false, videos: [], querySelectorAll() { return this.videos; } });
     const ahead = [];
     class XMLHttpRequest extends EventTarget {
@@ -23,7 +23,7 @@ function browser({ size = 3 * MB, status = 200, headers = { 'cache-control': 'ma
         if (hang) await new Promise((_, bad) => options.signal.addEventListener('abort', () => bad(new Error('aborted'))));
         const entry = ahead.at(-1);
         const read = async () => entry.read >= size ? { done: true } : (entry.read += MB / 2, { done: false, value: { length: MB / 2 } });
-        return { status, headers: new Headers(length ? { 'content-length': size } : {}), body: { getReader: () => ({ read }) } };
+        return { status, headers: new Headers({ ...answer, ...(length && { 'content-length': size }) }), body: { getReader: () => ({ read }) } };
     };
     const context = vm.createContext({ XMLHttpRequest, EventTarget, AbortController, ReadableStream, fetch, performance, URL, setTimeout: (run, ms) => setTimeout(run, ms === 60000 ? 300 : ms), clearTimeout, document });
     context.window = context;
@@ -160,6 +160,97 @@ function browser({ size = 3 * MB, status = 200, headers = { 'cache-control': 'ma
     await settle();
     assert.deepEqual(b.names(), ['seg1.ts', 'next1.ts'], 'for that video, not for the next one of the page');
 
+    b = browser({ answer: { 'cache-control': 'no-store' } });
+    b.list(playlist(20));
+    b.segment(0).finish();
+    await settle();
+    b.segment(1).finish();
+    await settle();
+    assert.deepEqual([b.names(), b.ahead[0].read, b.ahead[0].options.signal.aborted], [['seg1.ts'], 0, true], 'an answer that cannot be stored is not read');
+
+    b = browser();
+    b.list(playlist(20));
+    const late = b.segment(0);
+    b.document.dispatchEvent(new Event('emptied'));
+    late.finish();
+    await settle();
+    assert.deepEqual(b.names(), [], 'a segment that arrives after its player was closed starts nothing');
+    b.segment(1).finish();
+    await settle();
+    assert.ok(b.ahead.length, 'the next video does');
+
+    // The same segments under other addresses of the list, as with a new token each time.
+    b = browser();
+    let made = 0;
+    b.context.URL = class extends URL { constructor(...a) { super(...a); made++; } };
+    for (let i = 0; i < 3; i++) b.get(`https://cdn.example/v/one.m3u8?token=${i}`).finish(playlist(4500).replace('seg0', `only${i}`));
+    for (const [i, kept] of [[0, false], [2, true]]) {
+        const before = b.ahead.length;
+        b.get(`https://cdn.example/v/only${i}.ts?t=1`).finish();
+        await settle();
+        assert.equal(b.ahead.length > before, kept, 'lists that share their segments count whole');
+    }
+    made = 0;
+    b.get('https://cdn.example/v/endless.m3u8').finish(playlist(15000));
+    assert.ok(made <= 6010, `a list that is too long is left halfway: ${made}`);
+
+    // A list renewed with another token: what cannot be stored stays so, a refusal may have been the token.
+    for (const [options, expected] of [[{ answer: { 'cache-control': 'no-store' } }, 1], [{ status: 403 }, 2]]) {
+        b = browser(options);
+        for (const token of [1, 2]) {
+            b.get(`https://cdn.example/v/720.m3u8?token=${token}`).finish(playlist(20));
+            b.segment(0).finish();
+            await settle();
+        }
+        assert.equal(b.ahead.length, expected, JSON.stringify(options));
+    }
+
+    // The same object for one request after another, some of them unfinished.
+    b = browser();
+    b.list(playlist(20));
+    const again = b.segment(5);
+    again.open('GET', 'https://cdn.example/v/seg0.ts?t=1');
+    again.begin().finish();
+    await settle();
+    assert.equal(b.names()[0], 'seg1.ts', 'a request replaced by another does not count as loading for ever');
+    again.open('POST', 'https://cdn.example/log');
+    again.begin().finish();
+    again.open('GET', 'https://cdn.example/v/seg4.ts?t=1');
+    again.begin().finish();
+    await settle();
+    assert.ok(b.names().includes('seg8.ts'), 'nor does one after another method');
+    const cancelled = b.segment(5);
+    cancelled.status = 0; cancelled.dispatchEvent(new Event('loadend'));
+    b.segment(6).finish();
+    await settle();
+    assert.ok(b.names().includes('seg10.ts'), 'nor a cancelled one');
+
+    // Two players: the film goes on when a preview beside it ends or closes.
+    for (const type of ['ended', 'emptied']) {
+        b = browser({ hang: true });
+        b.document.videos = [{ paused: false }];
+        b.list(playlist(20));
+        b.segment(0).finish();
+        await settle();
+        b.document.dispatchEvent(new Event(type));
+        assert.equal(b.ahead[0].options.signal.aborted, false, `${type} of another video`);
+        b.document.videos = [{ paused: true }];
+        b.document.dispatchEvent(new Event(type));
+        assert.equal(b.ahead[0].options.signal.aborted, true, `${type} of the only one`);
+    }
+
+    // The filters of the page answer for some addresses: neither is that read ahead, nor does it end the rest.
+    b = browser();
+    shared(b.context).prevented = [({ url }) => /seg3\.ts/.test(url)];
+    b.list(playlist(20));
+    b.segment(0).finish();
+    await settle();
+    assert.deepEqual(b.names(), ['seg1.ts', 'seg2.ts'], 'an address that the filters answer is not asked for');
+    b.segment(3).finish('', {});
+    b.segment(4).finish();
+    await settle();
+    assert.ok(b.names().includes('seg5.ts'), 'and their answer to the player says nothing about the server');
+
     b = browser();
     b.list(playlist(15000));
     b.segment(0).finish();
@@ -201,6 +292,6 @@ function browser({ size = 3 * MB, status = 200, headers = { 'cache-control': 'ma
     fire('playing');
     await settle();
     assert.equal(b.ahead.length, 6, 'nothing is read after the end');
-    console.log('Video ahead passed: order and 12 MB limit, player first, same headers, live, byte ranges, uncacheable answers, refusals, other servers, background, closed player, old lists, redirections, pauses');
+    console.log('Video ahead passed: order and 12 MB limit, player first, same headers, live, byte ranges, uncacheable answers, refusals, other servers, background, closed player, old lists, redirections, pauses, late answers, reused requests, other players, filters');
     process.exit(0);
 })().catch((error) => { console.error(error); process.exit(1); });

@@ -307,6 +307,10 @@ function page(filters, host = 'stream.example', setup = '') {
         assert.ok(new Set(long.responseText).size > 10, 'a repeated letter identifies the filler');
     `, c);
 
+    // video_ahead.js asks here before reading a segment that the page did not ask for.
+    const answered = (url) => shared(c).prevented.some((matches) => matches({ url, method: 'GET' }));
+    assert.deepEqual(['/stub', '/typed', '/long', '/film1.ts'].map((path) => answered('https://stream.example' + path)), [true, true, true, false]);
+
     // Accessors read as the browser's own, and stay enumerable: a copied object keeps the constant.
     c = page({ script: call('set-constant', 'canRunAds', 'true') + call('set-constant', 'player.ads', 'false') +
         call('abort-on-property-read', 'evil') + call('abort-on-property-write', 'locked') + call('abort-current-script', 'wall', 'zzz') +
