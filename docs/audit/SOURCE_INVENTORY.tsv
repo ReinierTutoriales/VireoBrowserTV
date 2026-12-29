@@ -667,3 +667,4 @@ app/src/main/assets/fullscreen_quiet.js	PROPIO
 scripts/test-fullscreen-quiet.cjs	PROPIO
 app/src/test/java/com/reiniertutoriales/vireobrowsertv/webengine/webview/WebCacheSizeTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireobrowsertv/webengine/webview/SmallDeviceTest.kt	PROPIO
+scripts/test-video-filters.cjs	PROPIO

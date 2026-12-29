@@ -19,13 +19,14 @@
     var fetchNative = window.fetch, now = performance.now.bind(performance);
     var proto = XMLHttpRequest.prototype, header = proto.getResponseHeader, listen = EventTarget.prototype.addEventListener;
     var segments = new Map(), lists = new Map(), requests = new WeakMap(), heard = new WeakSet(), unstorable = new Set();
-    var loading = 0, last = null, own = null, resting = 0, kept = 0, viewing = 0;
+    var loading = 0, last = null, own = null, resting = 0, kept = 0, viewing = 0, film = null;
 
     /** Whether the filters of this page keep its own requests for this address from leaving. */
-    function filtered(url) {
-        return (shared.prevented || []).some(function (matches) { return matches({url: url, method: 'GET'}); });
+    function filtered(url, credentials, redirect) {
+        var details = {url: url, method: 'GET', mode: 'cors', credentials: credentials, redirect: redirect, cache: 'default'};
+        return (shared.prevented || []).some(function (matches) { return matches(details); });
     }
-    /** Ends it for this list; [lasting] also when the player asks for the same one again, whatever its token. */
+    /** Ends it for this list; [lasting] also when the player asks for the same address again. */
     function refuse(list, lasting) {
         list.refused = true;
         if (!lasting) return;
@@ -46,12 +47,14 @@
         if (typeof text !== 'string' || text.lastIndexOf('#EXTM3U', 1) === -1 || text.indexOf('#EXT-X-ENDLIST') === -1 ||
             text.indexOf('#EXT-X-BYTERANGE') !== -1) return;
         var list = [];
-        list.name = address.split('?')[0];
+        list.name = address;
+        list.seconds = 0;
         if (unstorable.has(list.name)) return;
         for (var from = 0, to; from < text.length; from = to + 1) {
             to = text.indexOf('\n', from);
             if (to < 0) to = text.length;
             var line = text.slice(from, to).trim();
+            if (line.lastIndexOf('#EXTINF:', 0) === 0) list.seconds += parseFloat(line.slice(8)) || 0;
             if (!line || line.charAt(0) === '#') continue;
             if (list.length === LONGEST) return;
             try { list.push({url: new URL(line, address).href, size: 0, time: 0}); } catch (_) {}
@@ -81,11 +84,12 @@
     async function readAhead() {
         if (!idle() || own || !last) return;
         var from = last, list = from.list, left = BYTES, usual = from.list[from.index].size;
+        var redirect = from.personal ? 'error' : 'follow';
         for (var i = from.index + 1; i < from.list.length && !list.refused && idle() && last === from; i++) {
             var segment = from.list[i];
             // What the player sends to one server, such as a key, is not for another one.
             if (from.personal && new URL(segment.url).origin !== from.origin) return;
-            if (filtered(segment.url)) return;
+            if (filtered(segment.url, from.credentials, redirect)) continue;
             // One that does not fit is not started: what was read of it would be thrown away.
             if ((segment.size || usual) > left) return;
             if (!segment.time) {
@@ -93,7 +97,7 @@
                 var start = now(), bytes = 0;
                 try {
                     var answer = await fetchNative.call(window, segment.url, {signal: request.abort.signal, priority: 'low',
-                        credentials: from.credentials, headers: from.headers, redirect: from.personal ? 'error' : 'follow'});
+                        credentials: from.credentials, headers: from.headers, redirect: redirect});
                     var fine = answer.status === 200;
                     if (!fine || !storable(function (name) { return answer.headers.get(name); })) { refuse(list, fine); request.abort.abort(); return; }
                     segment.size = +answer.headers.get('content-length') || 0;
@@ -137,13 +141,15 @@
         // Asked for by a player that was closed while it arrived.
         if (xhr.status !== 200 || request.viewing !== viewing) return;
         var segment = found.list[found.index];
-        if (filtered(segment.url)) return;
+        var credentials = xhr.withCredentials ? 'include' : 'same-origin';
+        if (filtered(segment.url, credentials, 'follow')) return;
         // It was stored but had to be downloaded again: this server or cache does not keep it.
         if (segment.time > 300) found.list.misses = now() - request.start > segment.time / 2 ? (found.list.misses || 0) + 1 : 0;
         if (found.list.misses > 1 || !storable(function (name) { return header.call(xhr, name); })) { refuse(found.list, true); return; }
         segment.size = +header.call(xhr, 'content-length') || segment.size;
-        last = {list: found.list, index: found.index, headers: request.headers, credentials: xhr.withCredentials ? 'include' : 'same-origin',
+        last = {list: found.list, index: found.index, headers: request.headers, credentials: credentials,
             origin: new URL(segment.url).origin, personal: xhr.withCredentials || Object.keys(request.headers).length > 0};
+        film = playerOf(found.list) || film;
         // After the player has reacted to its answer and asked for more if it wants it.
         setTimeout(readAhead, 100);
     }
@@ -154,9 +160,21 @@
             return result;
         } }), proto[name]);
     }
-    function playing(except) { return Array.from(document.querySelectorAll('video')).some(function (video) { return video !== except && !video.paused; }); }
-    // A preview or an ad that ends beside the film is not the end of the film.
-    function leave(event) { if (!playing(event.target)) { viewing++; last = null; yieldNow(); } }
+    function videos() { return Array.from(document.querySelectorAll('video')); }
+    /** The video that plays this list: the one that lasts the same. */
+    function playerOf(list) {
+        return videos().find(function (video) { return Math.abs(video.duration - list.seconds) <= Math.max(1, list.seconds / 100); });
+    }
+    /** Whether the film goes on without [except]; until its player is known, whether any video does. */
+    function playing(except) {
+        if (film) return film !== except && !film.paused;
+        return videos().some(function (video) { return video !== except && !video.paused; });
+    }
+    // A preview or an ad that ends beside the film is not the end of the film, even if the film is paused.
+    function leave(event) {
+        if (film ? event.target !== film : playing(event.target)) return;
+        viewing++; last = film = null; yieldNow();
+    }
     // Nobody is watching: the page is in the background, the video ended, was closed or changed, or is on a long pause.
     document.addEventListener('visibilitychange', function () { if (document.hidden) yieldNow(); else readAhead(); });
     document.addEventListener('emptied', leave, true);

@@ -194,16 +194,24 @@ function browser({ size = 3 * MB, status = 200, headers = { 'cache-control': 'ma
     b.get('https://cdn.example/v/endless.m3u8').finish(playlist(15000));
     assert.ok(made <= 6010, `a list that is too long is left halfway: ${made}`);
 
-    // A list renewed with another token: what cannot be stored stays so, a refusal may have been the token.
+    // The same list again: what cannot be stored stays so. Another address, even by its parameters, is another video.
     for (const [options, expected] of [[{ answer: { 'cache-control': 'no-store' } }, 1], [{ status: 403 }, 2]]) {
         b = browser(options);
         for (const token of [1, 2]) {
-            b.get(`https://cdn.example/v/720.m3u8?token=${token}`).finish(playlist(20));
+            b.get(`https://cdn.example/v/720.m3u8${options.status ? '?token=' + token : ''}`).finish(playlist(20));
             b.segment(0).finish();
             await settle();
         }
         assert.equal(b.ahead.length, expected, JSON.stringify(options));
     }
+
+    b = browser({ answer: { 'cache-control': 'no-store' } });
+    for (const id of [100, 200]) {
+        b.get(`https://cdn.example/v/video.m3u8?id=${id}`).finish(playlist(20).replaceAll('seg', `v${id}-`));
+        b.get(`https://cdn.example/v/v${id}-0.ts?t=1`).finish();
+        await settle();
+    }
+    assert.deepEqual(b.names(), ['v100-1.ts', 'v200-1.ts']);
 
     // The same object for one request after another, some of them unfinished.
     b = browser();
@@ -239,17 +247,48 @@ function browser({ size = 3 * MB, status = 200, headers = { 'cache-control': 'ma
         assert.equal(b.ahead[0].options.signal.aborted, true, `${type} of the only one`);
     }
 
+    // The film is the video that lasts as its list: 20 segments of 4 s.
+    const film = { paused: false, duration: 80.02 }, preview = { paused: false, duration: 15 };
+    const event = (type, target) => Object.defineProperty(new Event(type), 'target', { value: target });
+    for (const [type, target, aborted] of [['ended', film, true], ['emptied', film, true], ['ended', preview, false], ['emptied', preview, false]]) {
+        b = browser({ hang: true });
+        b.document.videos = [preview, film];
+        b.list(playlist(20));
+        b.segment(0).finish();
+        await settle();
+        b.document.dispatchEvent(event(type, target));
+        assert.equal(b.ahead[0].options.signal.aborted, aborted, `${type} of the ${target === film ? 'film' : 'preview'} while both play`);
+    }
+    b = browser({ hang: true });
+    b.document.videos = [preview, { ...film, paused: true }];
+    b.list(playlist(20));
+    b.segment(0).finish();
+    await settle();
+    b.document.dispatchEvent(event('pause', b.document.videos[1]));
+    await new Promise((ok) => setTimeout(ok, 350));
+    assert.equal(b.ahead[0].options.signal.aborted, true, 'a preview does not hide the long pause of the film');
+
+    // Rules can also look at how a request is made.
+    for (const [credentials, expected] of [[true, []], [false, ['seg1.ts', 'seg2.ts', 'seg3.ts', 'seg4.ts']]]) {
+        b = browser();
+        shared(b.context).prevented = [(d) => d.mode === 'cors' && d.credentials === 'include' && d.redirect === 'error'];
+        b.list(playlist(20));
+        b.segment(0, (xhr) => { xhr.withCredentials = credentials; }).finish();
+        await settle();
+        assert.deepEqual(b.names(), expected, `credentials: ${credentials}`);
+    }
+
     // The filters of the page answer for some addresses: neither is that read ahead, nor does it end the rest.
     b = browser();
     shared(b.context).prevented = [({ url }) => /seg3\.ts/.test(url)];
     b.list(playlist(20));
     b.segment(0).finish();
     await settle();
-    assert.deepEqual(b.names(), ['seg1.ts', 'seg2.ts'], 'an address that the filters answer is not asked for');
+    assert.deepEqual(b.names(), ['seg1.ts', 'seg2.ts', 'seg4.ts', 'seg5.ts'], 'an address that the filters answer is not asked for');
     b.segment(3).finish('', {});
     b.segment(4).finish();
     await settle();
-    assert.ok(b.names().includes('seg5.ts'), 'and their answer to the player says nothing about the server');
+    assert.ok(b.names().includes('seg8.ts'), 'and their answer to the player says nothing about the server');
 
     b = browser();
     b.list(playlist(15000));
