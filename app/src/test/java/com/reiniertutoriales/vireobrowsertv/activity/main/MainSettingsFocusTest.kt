@@ -135,7 +135,7 @@ class MainSettingsFocusTest {
         val expected = listOf(
             "spEngine", "spHomePage",
             "llAdblock", "llYouTubeListRules", "btnAdBlockerUpdate",
-            "spAppLanguage", "llWebViewAlgorithmicDarkening", "llAllowAutoplayMedia", "llYouTubeCastReceiver", "llDlnaRenderer", "spVideoMaxQuality", "llKeepScreenOn",
+            "spAppLanguage", "llWebViewAlgorithmicDarkening", "llAllowAutoplayMedia", "llYouTubeCastReceiver", "llDlnaRenderer", "spVideoMaxQuality", "llMatchVideoFrameRate", "llKeepScreenOn",
             "llNavigateWithJoystickAxes", "sbCursorMaxSpeed", "sbCursorAcceleration",
             "etAdBlockerListUrl", "llWebEngineDebug", "btnClearWebCache",
         )
