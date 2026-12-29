@@ -1,3 +1,9 @@
+# VireoBrowserTV 3.1.15
+
+- Bloqueador: la lista principal de uBlock Origin vuelve a actualizarse. Desde que incluye un archivo para 2027 todavía sin reglas, la 3.1.14 la rechazaba entera y seguía usando la última copia guardada.
+
+Compatible con Android 7.0 o superior. El modo incógnito requiere Android 9 o superior.
+
 # VireoBrowserTV 3.1.14
 
 - Interfaz: diseño nuevo al estilo de Google TV. El control con foco se ve claro con el texto oscuro, los botones y las pestañas son redondeados y todo crece un poco al enfocarlo.
