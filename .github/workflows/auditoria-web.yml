@@ -4,7 +4,7 @@ name: Auditoría en webs reales
 # Emulator timings only compare the variants of one run; they are not measurements of a TV.
 on:
   push:
-    branches: ['auditoria/**']
+    branches: ['auditoria/compatibilidad']
 
 permissions:
   contents: read
@@ -15,8 +15,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  CANDIDATE_RUN: '52407571231'
-  PREVIOUS_RUN: '52174950362'
+  CANDIDATE_RUN: '52547455999'
+  PREVIOUS_RUN: '52515100688'
 
 jobs:
   web:
