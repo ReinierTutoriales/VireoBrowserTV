@@ -17,8 +17,8 @@ const pid = () => shell(`pidof ${PACKAGE}`).trim().split(' ')[0];
 
 const TYPES = { '.m3u8': 'application/vnd.apple.mpegurl', '.js': 'text/javascript' };
 const PLAYERS = {
-    'hls.js 1.7': ['hls.js/dist/hls.min.js', "h=new Hls({abrEwmaDefaultEstimate:3e7});h.loadSource(src);h.attachMedia(v)"],
-    'hls.js 1.4': ['hls14/dist/hls.min.js', "h=new Hls({abrEwmaDefaultEstimate:3e7});h.loadSource(src);h.attachMedia(v)"],
+    'hls.js 1.7': ['hls.js/dist/hls.min.js', "h=new Hls({abrEwmaDefaultEstimate:3e7,capLevelToPlayerSize:false});h.loadSource(src);h.attachMedia(v)"],
+    'hls.js 1.4': ['hls14/dist/hls.min.js', "h=new Hls({abrEwmaDefaultEstimate:3e7,capLevelToPlayerSize:false});h.loadSource(src);h.attachMedia(v)"],
     'video.js 8': ['videojs8/dist/video.min.js', "v.className='video-js';h=videojs(v,{html5:{vhs:{overrideNative:true,bandwidth:3e7}}});h.src({src:src,type:'application/x-mpegURL'});h.muted(true);h.play()"],
 };
 // A page as busy as a live site: clock, progress bar, control classes and chat lines that change all the time.
@@ -101,9 +101,9 @@ const local = (player, list, busy) => `http://127.0.0.1:${PORT}/play?player=${en
         if (mode === 'local') {
             for (const height of [0, 720]) {
                 await configure(true, height);
-                for (const player of Object.keys(PLAYERS)) await play(local(player, 'master'), 5, 9000, { test: 'calidad', name, height, player });
+                for (const player of Object.keys(PLAYERS)) for (const round of [0, 1]) await play(local(player, 'master'), 10, 9000, { test: 'calidad', name, height, player, round });
             }
-            for (let round = 0; round < 3; round++) for (const on of round % 2 ? [false, true] : [true, false]) {
+            for (let round = 0; round < 1; round++) for (const on of round % 2 ? [false, true] : [true, false]) {
                 await configure(on);
                 for (const busy of [false, true]) await play(local('hls.js 1.7', 'steady', busy), 20, 8000, { test: 'fluidez', name, blocker: on, busy, round });
             }
