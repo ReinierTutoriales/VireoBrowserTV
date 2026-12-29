@@ -3,7 +3,7 @@ name: Medición de vídeo
 # Temporary audit branch: plays video in installed APKs on disposable emulators.
 on:
   push:
-    branches: ['auditoria/video-fluido']
+    branches: ['auditoria/video-ajustes']
 
 permissions:
   contents: read
@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [diag, t4, t10]
+        mode: [local]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Get the apps

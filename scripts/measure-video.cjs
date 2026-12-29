@@ -115,10 +115,14 @@ async function configure(on, height = 0) {
     shell(`am force-stop ${PACKAGE}`); await sleep(1000);
     const dir = `/data/data/${PACKAGE}/shared_prefs/`;
     const file = dir + shell(`cd ${dir} && grep -l minimal_home_search_migrated *.xml`).trim().split('\n')[0];
-    const xml = shell(`cat ${file}`).split('\n').filter((l) => !/web_engine_debug|"adblock_enabled"|video_max_height|allow_autoplay/.test(l)).join('\n')
+    // Element by element: the app only rewrites the file, one per line, when it changes something.
+    const xml = shell(`cat ${file}`).replace(/<(boolean|int) name="(web_engine_debug|adblock_enabled|video_max_height)"[^>]*\/>/g, '')
         .replace('</map>', `<boolean name="web_engine_debug" value="true" /><boolean name="adblock_enabled" value="${on}" /><int name="video_max_height" value="${height}" /></map>`);
     fs.writeFileSync('prefs.xml', xml); adb('push', 'prefs.xml', '/data/local/tmp/prefs.xml'); shell(`cat /data/local/tmp/prefs.xml > ${file}`);
     shell(START); await sleep(9000);
+    const kept = shell(`cat ${file}`), value = (key) => new RegExp(`name="${key}" value="([^"]*)"`).exec(kept)?.[1];
+    if (value('adblock_enabled') !== String(on) || value('video_max_height') !== String(height)) print({ failure: 'ajustes no aplicados', on, height, kept: kept.slice(-600) });
+    print({ applied: { blocker: value('adblock_enabled'), height: value('video_max_height') } });
 }
 const local = (player, list, busy) => `http://127.0.0.1:${PORT}/play?player=${encodeURIComponent(player)}&list=${list}${busy ? '&busy=1' : ''}`;
 async function slow(list) {
@@ -173,8 +177,10 @@ async function slow(list) {
                 await configure(true, height);
                 for (const player of Object.keys(PLAYERS)) for (const round of [0, 1]) await play(local(player, 'master'), 10, 9000, { test: 'calidad', name, height, player, round });
             }
-            for (let round = 0; round < 1; round++) for (const on of round % 2 ? [false, true] : [true, false]) {
+            for (let round = 0; round < 2; round++) for (const on of round % 2 ? [false, true] : [true, false]) {
                 await configure(on);
+                const probe = await connect(); await probe.send('Page.navigate', { url: `http://127.0.0.1:${PORT}/play?player=hls.js%201.7&list=steady` }); await sleep(4000);
+                print({ blocker: on, adRequest: await probe.eval("fetch('https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js', {mode: 'no-cors'}).then((r) => r.type, (e) => e.message)"), adBox: await probe.eval("(async () => { const d = document.createElement('div'); d.className = 'ad-banner'; d.innerHTML = '<p>x</p>'; document.body.append(d); await new Promise((ok) => setTimeout(ok, 1500)); return getComputedStyle(d).display; })()") }); probe.close();
                 for (const busy of [false, true]) await play(local('hls.js 1.7', 'steady', busy), 20, 8000, { test: 'fluidez', name, blocker: on, busy, round });
             }
         } else for (let round = 0; round < 2; round++) for (const on of round % 2 ? [false, true] : [true, false]) {
