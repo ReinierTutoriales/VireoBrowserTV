@@ -1,3 +1,15 @@
+# VireoBrowserTV 3.1.16
+
+Corrige fallos de la 3.1.15. No añade funciones.
+
+- Vídeo: al guardar tramos por adelantado, las claves que usa el reproductor ya no se envían a otro servidor.
+- Vídeo: la descarga por adelantado se detiene al cerrar el vídeo, al ocultar la página o en una pausa larga. Guarda la mitad que antes, para gastar menos datos y memoria.
+- Vídeo: lo que el bloqueador impide pedir a la página tampoco se descarga por adelantado.
+- Vídeo: la TV vuelve a su frecuencia normal si el vídeo siguiente es corto o se reproduce a otra velocidad. Antes podía conservar la del anterior.
+- Bloqueador: una petición que coincide con el cambio de listas se comprueba con las reglas nuevas. Antes podía pasar sin filtrar.
+
+Compatible con Android 7.0 o superior. El modo incógnito requiere Android 9 o superior.
+
 # VireoBrowserTV 3.1.15
 
 - Vídeo: a pantalla completa, la app deja de dibujar lo que la web mueve detrás del vídeo y gasta menos procesador.
