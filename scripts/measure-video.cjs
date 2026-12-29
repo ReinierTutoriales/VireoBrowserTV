@@ -127,16 +127,27 @@ async function configure(on, height = 0) {
     print({ applied: { blocker: value('adblock_enabled'), height: value('video_max_height') } });
 }
 const local = (player, list, busy) => `http://127.0.0.1:${PORT}/play?player=${encodeURIComponent(player)}&list=${list}${busy ? '&busy=1' : ''}`;
+// Real servers: the runner's incoming traffic is limited, the server and its headers are untouched.
+const network = (kbps) => { try {
+    execFileSync('sh', ['-c', `d=$(ip route show default | awk '{print $5; exit}'); sudo tc qdisc del dev $d ingress 2>/dev/null; ${kbps ? `sudo tc qdisc add dev $d handle ffff: ingress && sudo tc filter add dev $d parent ffff: protocol ip u32 match u32 0 0 police rate ${kbps}kbit burst 64k drop flowid :1` : 'true'}`]);
+} catch (error) { print({ failure: 'red sin limitar ' + String(error).slice(0, 150) }); } };
+/** The media playlist closest to a height, so that both apps play the same quality. */
+async function variant(master, height) {
+    const lines = (await (await fetch(master)).text()).split('\n').map((l) => l.trim()), found = [];
+    lines.forEach((line, i) => { const size = /^#EXT-X-STREAM-INF.*RESOLUTION=\d+x(\d+)/.exec(line); if (size) found.push([Math.abs(size[1] - height), new URL(lines[i + 1], master).href]); });
+    return found.sort((a, b) => a[0] - b[0])[0]?.[1] || master;
+}
 async function slow(list) {
-    let id = 0; const ready = new Set();
+    let id = 0; const real = list[0] === 'r';
     for (let round = 0; round < 2; round++) for (const app of round % 2 ? [...apps].reverse() : apps) {
         const [name, apk] = app.split('=');
         shell(`pm uninstall ${PACKAGE}`); adb('install', '-g', apk); shell(START); await sleep(45000); await configure(true);
-        for (const player of ['video.js 8', 'hls.js 1.7']) try {
-            const visit = `v${id++}`, cdp = await connect();
-            await cdp.send('Page.navigate', { url: `http://127.0.0.1:${PORT}/play?player=${encodeURIComponent(player)}&src=/slow/${visit}/${list}/master.m3u8` });
-            const begin = Date.now(); let deepest = 0, peak = { page: 0, app: 0 }, last, samples = 0, widest = 0, start = 0, stops = 0, stopped = 0, first = 0;
+        for (const master of real ? fs.readFileSync('scripts/real-streams.txt', 'utf8').split('\n').filter(Boolean) : ['']) for (const player of ['video.js 8', 'hls.js 1.7']) try {
+            const visit = `v${id++}`, src = real ? await variant(master, +list.slice(1)) : `/slow/${visit}/${list}/master.m3u8`, cdp = await connect();
+            await cdp.send('Page.navigate', { url: `http://127.0.0.1:${PORT}/play?player=${encodeURIComponent(player)}&src=${encodeURIComponent(src)}` });
+            const begin = Date.now(); let limited = false; let deepest = 0, peak = { page: 0, app: 0 }, last, samples = 0, widest = 0, start = 0, stops = 0, stopped = 0, first = 0;
             while (Date.now() - begin < 92000) {
+                if (real && !limited && Date.now() - begin > 20000) { network(300); limited = true; }
                 await sleep(1000); const s = await cdp.eval(SAMPLE); if (!s || s.error) continue;
                 deepest = Math.max(deepest, s.ahead); samples++; start ||= s.now; if (last) widest = Math.max(widest, s.now - last.now);
                 if (s.t > 0.2 && !first) first = Date.now() - begin;
@@ -144,9 +155,10 @@ async function slow(list) {
                 last = s;
                 if (samples % 15 === 0) { const m = await memory(); peak = { page: Math.max(peak.page, m.page || 0), app: Math.max(peak.app, m.app || 0) }; }
             }
-            print({ test: 'lenta', valid: samples > 60 && widest < 6000, samples, widestMs: Math.round(widest), watchedS: Math.round((last?.now - start) / 1000), list, name, round, player, played: Math.round(last?.t || 0), stops, stoppedS: Math.round(stopped), startMs: first, size: last?.size, dropped: last?.dropped, bufferS: deepest, mb: +(visits[visit].bytes / 1e6).toFixed(1), peak, cacheMb: shell(`find /data/data/${PACKAGE} -type d -name 'HTTP Cache' -exec du -sm {} +`).trim().split(/\s/)[0] });
+            if (real) network(0);
+            print({ test: 'lenta', src, valid: samples > 60 && widest < 6000, samples, widestMs: Math.round(widest), watchedS: Math.round((last?.now - start) / 1000), list, name, round, player, played: Math.round(last?.t || 0), stops, stoppedS: Math.round(stopped), startMs: first, size: last?.size, dropped: last?.dropped, bufferS: deepest, mb: +((visits[visit]?.bytes || 0) / 1e6).toFixed(1), peak, cacheMb: shell(`find /data/data/${PACKAGE} -type d -name 'HTTP Cache' -exec du -sm {} +`).trim().split(/\s/)[0] });
             await cdp.send('Page.navigate', { url: 'about:blank' }); cdp.close(); await sleep(1500);
-        } catch (error) { print({ test: 'lenta', name, player, failure: String(error).slice(0, 150) }); }
+        } catch (error) { if (real) network(0); print({ test: 'lenta', name, player, failure: String(error).slice(0, 150) }); }
     }
     process.exit(0);
 }
@@ -169,7 +181,24 @@ async function slow(list) {
         }
         process.exit(0);
     }
-    if (/^t\d/.test(mode)) return slow(mode);
+    if (mode === 'sonda') {
+        // The probe the owner runs on the TV, without root, against what the page itself reports.
+        const [, apk] = apps[0].split('=');
+        adb('install', '-g', apk); shell(START); await sleep(45000); await configure(true);
+        adb('unroot'); await sleep(8000); adb('wait-for-device'); adb('reverse', `tcp:${PORT}`, `tcp:${PORT}`);
+        adb('push', 'scripts/medir-video.sh', '/data/local/tmp/medir-video.sh');
+        const cdp = await connect();
+        await cdp.send('Page.navigate', { url: `http://127.0.0.1:${PORT}/play?player=video.js%208&src=/slow/sonda/t10/master.m3u8` });
+        await sleep(4000);
+        const done = new Promise((ok) => execFile('adb', ['shell', 'sh /data/local/tmp/medir-video.sh 85'], { encoding: 'utf8', timeout: 200000 }, (error, out) => ok(out + (error || ''))));
+        let running = true; done.then(() => running = false);
+        const begin = Date.now(); let last;
+        while (running) { const s = await cdp.eval(SAMPLE); if (s && last) print({ page: ((Date.now() - begin) / 1000).toFixed(1), played: +(s.t - last.t).toFixed(1), size: s.size, ahead: s.ahead }); last = s; await sleep(2000); }
+        print({ probe: await done });
+        print({ layers: await later('dumpsys SurfaceFlinger --list'), user: await later('id') });
+        process.exit(0);
+    }
+    if (/^[tr]\d/.test(mode)) return slow(mode);
     for (const app of apps) {
         const [name, apk] = app.split('=');
         shell(`pm uninstall ${PACKAGE}`); print({ name, install: adb('install', '-g', apk).trim().slice(-60) });
