@@ -254,6 +254,7 @@ async function compare() {
     const start = `am start -W -n ${PACKAGE}/.activity.main.MainActivity`;
     const sites = fs.readFileSync(sitesFile, 'utf8').split('\n').map((l) => l.trim()).filter(Boolean);
     const order = [['nueva', 'app.apk', true], ['anterior', 'previous.apk', true]];
+    if (Number(process.env.TURN) >= 2) order.reverse();
     let planned = 0, completed = 0;
     for (let round = 0; round < 2; round++) for (const [name, apk, on] of round % 2 ? order.slice().reverse() : order) {
         shell(`pm uninstall ${PACKAGE}`); adb('install', '-g', apk);
@@ -273,7 +274,7 @@ async function compare() {
             await cdp.send('Network.setBlockedURLs', { urls: ['mp4', 'm3u8', 'ts', 'webm', 'mpd', 'm4s'].map((e) => '*.' + e + '*') });
             await cdp.send('Network.clearBrowserCache'); await cdp.send('Page.navigate', { url: site }); await sleep(13000);
             const m = Object.fromEntries(((await cdp.send('Performance.getMetrics')).metrics || []).map((x) => [x.name, x.value]));
-            const r = await cdp.send('Runtime.evaluate', { returnByValue: true, expression: "({ fcp: Math.round(performance.getEntriesByName('first-contentful-paint')[0]?.startTime || 0), load: Math.round(performance.getEntriesByType('navigation')[0]?.loadEventEnd || 0), text: document.body.innerText.length, notice: (/.{0,100}(ad.?block|bloqueador|werbeblocker|bloqueur).{0,120}/i.exec(document.body.innerText) || [null])[0] })" });
+            const r = await cdp.send('Runtime.evaluate', { returnByValue: true, expression: "({ fcp: Math.round(performance.getEntriesByName('first-contentful-paint')[0]?.startTime || 0), load: Math.round(performance.getEntriesByType('navigation')[0]?.loadEventEnd || 0), text: document.body.innerText.length, title: document.title, html: document.body.innerText.length < 900 ? document.documentElement.outerHTML.length + ' ' + document.body.innerHTML.slice(0, 900) + ' ... ' + document.body.innerHTML.slice(-300) : '', notice: (/.{0,100}(ad.?block|bloqueador|werbeblocker|bloqueur).{0,120}/i.exec(document.body.innerText) || [null])[0] })" });
             const sent = [...seen.values()]; for (let i = 0; i < sent.length; i += 40) print({ step: 'log', name, round, site, sent: sent.slice(i, i + 40) });
             if (!round) shot(name + '-' + site.replace(/https:..(www.)?/, '').split('/')[0]);
             print({ step: 'ab', name, round, site, memory: memory(), requests, kb: Math.round(bytes / 1024), script: Math.round(m.ScriptDuration * 1000), style: Math.round(m.RecalcStyleDuration * 1000), task: Math.round(m.TaskDuration * 1000), heap: Math.round(m.JSHeapUsedSize / 1048576), ...r.result?.value });
