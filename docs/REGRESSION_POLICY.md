@@ -244,12 +244,21 @@ recarga y un aviso ofrece Reintentar o Volver a Inicio (Atrás equivale a Inicio
 pestaña, así la afectada conserva su dirección, sin cargar, junto a las demás.
 Pruebas: `RendererRecoveryTest`, `BrowserNavigationTest` y el recorrido `renderer_death`, que mata el proceso real.
 
+**Atrás sobre un vídeo en Android 16.** Cerraba el vídeo, pero no mostraba la cápsula ni las pestañas, como exige N05.
+Desde Android 16 Atrás llega por el despachador del sistema, y WebView registra ahí su propia salida de pantalla
+completa: el navegador creía que la había cerrado la página. Visto en el emulador (API 36), también con la 3.1.14, las
+cuatro veces de cuatro. Mientras hay vídeo, el navegador registra ahora la suya con más prioridad.
+Pruebas: `BrowserNavigationTest` y el recorrido `fullscreen_video` en Android 16.
+
 **Recorridos con el mando.** Las auditorías leían código y se les escapaban fallos de uso. La CI abre ahora el
 APK minificado en un emulador (API 34), pulsa teclas reales y compara lo que pasa con lo que recibe un servidor
 local: `scripts/test-remote-journeys.py`, 21 recorridos de pestañas, cápsula, Atrás, pantalla completa, descargas,
 historial, favoritos, ajustes, incógnito, cierre del proceso, caída del motor web, permisos, DLNA y anuncio de la
 TV para Cast. Con la 3.1.14, 8 de los 16 primeros fallaban por los fallos de esta sección. No sustituyen la prueba
 en una TV física. Cada recorrido borra los datos de la aplicación: usarlo solo en emuladores desechables.
+Cuatro de ellos se repiten en Android 9 y en la imagen Google TV de Android 16, donde cambian WebView, Atrás y el teclado.
+Límite visto en Android 9: con WebView 69, también en la 3.1.14, un enlace con el atributo `download` no llega a pedir
+el archivo; sin ese atributo la descarga funciona. No se ha averiguado qué versión lo corrige.
 Las órdenes de Cast (`cast_orders_reach_only_their_tab`) quedan fuera de la CI: YouTube responde 403 a la sesión
 abierta desde las máquinas de GitHub, así que hay que lanzarlo desde otra red.
 
