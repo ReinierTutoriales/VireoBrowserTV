@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
 import android.os.SystemClock
 import android.util.Log
 import android.view.View
@@ -27,6 +28,7 @@ import com.reiniertutoriales.vireobrowsertv.model.PopupGuard
 import com.reiniertutoriales.vireobrowsertv.model.BrowserTab
 import com.reiniertutoriales.vireobrowsertv.service.downloads.FileTransfer
 import com.reiniertutoriales.vireobrowsertv.utils.FileNames
+import com.reiniertutoriales.vireobrowsertv.utils.FullscreenBack
 import com.reiniertutoriales.vireobrowsertv.utils.VideoFrameRate
 import com.reiniertutoriales.vireobrowsertv.utils.toast
 import com.reiniertutoriales.vireobrowsertv.webengine.PageEngine
@@ -336,6 +338,7 @@ internal class TabWindow(private val browser: MainActivity, private val tab: Bro
     private var systemBarsBeforeFullscreen: Int? = null
     private var systemBarsBehaviorBeforeFullscreen = WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
     private var keepScreenOnBeforeFullscreen = false
+    private var fullscreenBack: FullscreenBack? = null
 
     // Fullscreen
 
@@ -365,6 +368,9 @@ internal class TabWindow(private val browser: MainActivity, private val tab: Bro
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             hide(WindowInsetsCompat.Type.systemBars())
         }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            fullscreenBack = FullscreenBack(window.onBackInvokedDispatcher) { browser.backPresses.sendSystemBack() }
+        }
         browser.isFullscreen = true
     }
 
@@ -387,6 +393,8 @@ internal class TabWindow(private val browser: MainActivity, private val tab: Bro
                 hide(WindowInsetsCompat.Type.systemBars() and visible.inv())
             }
         }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) fullscreenBack?.release()
+        fullscreenBack = null
         browser.isFullscreen = false
         if (previewDeferredForFullscreen) {
             previewDeferredForFullscreen = false

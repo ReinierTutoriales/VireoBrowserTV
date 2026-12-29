@@ -244,12 +244,26 @@ recarga y un aviso ofrece Reintentar o Volver a Inicio (Atrás equivale a Inicio
 pestaña, así la afectada conserva su dirección, sin cargar, junto a las demás.
 Pruebas: `RendererRecoveryTest`, `BrowserNavigationTest` y el recorrido `renderer_death`, que mata el proceso real.
 
+**Atrás sobre un vídeo en Android 16.** Cerraba el vídeo, pero no mostraba la cápsula ni las pestañas, como exige N05.
+Desde Android 16 Atrás llega por el despachador del sistema, y WebView registra ahí su propia salida de pantalla
+completa: el navegador creía que la había cerrado la página. Visto en el emulador (API 36), también con la 3.1.14, las
+cuatro veces de cuatro. Mientras hay vídeo, el navegador registra ahora la suya con más prioridad.
+Pruebas: `FullscreenBackTest` y el recorrido `fullscreen_video` en Android 16.
+
+**Mando sin foco después de un clic de puntero.** Un ratón o un mando con puntero pone Android en modo táctil, en el que
+los controles no toman el foco. Si la cápsula se abría entonces, la página de detrás lo conservaba y las flechas no
+llegaban a ningún botón. Visto en el emulador (API 28 y 36). Ahora la primera pulsación de una flecha da el foco a la cápsula.
+Prueba: el recorrido `the_remote_works_after_a_pointer`.
+
 **Recorridos con el mando.** Las auditorías leían código y se les escapaban fallos de uso. La CI abre ahora el
 APK minificado en un emulador (API 34), pulsa teclas reales y compara lo que pasa con lo que recibe un servidor
-local: `scripts/test-remote-journeys.py`, 21 recorridos de pestañas, cápsula, Atrás, pantalla completa, descargas,
+local: `scripts/test-remote-journeys.py`, 22 recorridos de pestañas, cápsula, Atrás, pantalla completa, descargas,
 historial, favoritos, ajustes, incógnito, cierre del proceso, caída del motor web, permisos, DLNA y anuncio de la
 TV para Cast. Con la 3.1.14, 8 de los 16 primeros fallaban por los fallos de esta sección. No sustituyen la prueba
 en una TV física. Cada recorrido borra los datos de la aplicación: usarlo solo en emuladores desechables.
+Varios se repiten en Android 9 y en la imagen Google TV de Android 16, donde cambian WebView, Atrás y el teclado.
+Límite visto en Android 9: con WebView 69, también en la 3.1.14, un enlace con el atributo `download` no llega a pedir
+el archivo; sin ese atributo la descarga funciona. No se ha averiguado qué versión lo corrige.
 Las órdenes de Cast (`cast_orders_reach_only_their_tab`) quedan fuera de la CI: YouTube responde 403 a la sesión
 abierta desde las máquinas de GitHub, así que hay que lanzarlo desde otra red.
 
@@ -436,7 +450,7 @@ perder 18 y 23 fotogramas en 10 s a ninguno. video.js 8 ya elegía 360p en esa p
 
 **Vídeo guardado por adelantado (2026-12-29):** hay servidores que envían rápido a ratos y después más
 despacio de lo que el vídeo necesita. video.js 8 guarda poco por delante y se para en ese tramo.
-`video_ahead.js` (lo instala `VideoAhead`) lee los segmentos siguientes de la lista que se reproduce y los
+`video_ahead.js` (lo instala `VideoScripts`) lee los segmentos siguientes de la lista que se reproduce y los
 deja en la caché de disco de WebView, donde los encuentra el reproductor. Límites deliberados: 12 MB por
 delante, porque la caché mínima de WebView es de 20 MB; una petición cada vez, con las mismas cabeceras
 del reproductor y solo mientras este no descarga; cede en cuanto pide otro segmento. Solo vídeo terminado
@@ -454,7 +468,33 @@ Coste: unos 19 MB más de memoria en la página de media y, si se abandona el v�
 descargados sin usar. hls.js 1.7 ya guardaba unos 180 s y no cambia. No ayuda si el servidor va siempre
 por debajo de lo que pide el vídeo, si prohíbe almacenar (`no-store`), en directos, ni con
 reproductores que no usan XMLHttpRequest. No medido en las webs que motivaron el cambio ni en una TV física.
-Prueba: `scripts/test-video-ahead.cjs`. Reversión: quitar la llamada a `VideoAhead.install`.
+Prueba: `scripts/test-video-ahead.cjs`. Reversión: quitar la instalación de `video_ahead.js` en `BrowserWebView`.
+
+**Página oculta detrás del vídeo (2026-12-29):** en la TV del propietario (Android 14, WebView 159, la 3.1.14)
+la ventana se redibujaba a 60 por segundo durante el vídeo y la app usaba cerca de un núcleo. En el emulador
+una página quieta no redibuja nada y un vídeo de 24 redibuja 24; lo que mantiene los 60 es cualquier elemento
+de la web que se mueva, aunque el vídeo a pantalla completa lo tape. `fullscreen_quiet.js` oculta la página
+con `visibility` mientras dura la pantalla completa: no cambia tamaños ni posiciones, no toca lo que hay
+dentro del reproductor y deja visibles los diálogos y menús que se abren encima.
+
+| Emulador, vídeo de 24 a pantalla completa y algo moviéndose detrás | Antes | Con la página oculta |
+|---|---|---|
+| Redibujados por segundo, API 34 | 58-60 | 23-25 (34 si lo mueve JavaScript) |
+| Redibujados por segundo, API 36 | 58-59 | 23-24 |
+| Procesador de la app, de un núcleo | 27-40 % | 13-18 % |
+
+No actúa si el vídeo no está a pantalla completa ni sobre lo que se mueve dentro del propio reproductor.
+Prueba: `scripts/test-fullscreen-quiet.cjs`.
+
+**Pantalla a los fotogramas del vídeo (2026-12-29):** una película de 24 en una pantalla de 60 Hz repite unos
+fotogramas dos veces y otros tres, y los movimientos lentos se ven a tirones. `video_rate.js` mide los
+fotogramas de los vídeos de diez minutos o más y `VideoFrameRate` pide, solo a pantalla completa, el modo de
+la misma resolución que los muestra por igual (24 a 24 Hz, 25 a 50 Hz; 30 y 60 se quedan en 60). Al salir se
+vuelve al modo normal. Se usa `preferredDisplayModeId`, la vía que Android indica para cambios de modo
+visibles en TV: la pantalla puede quedar en negro uno o dos segundos. Se apaga en Ajustes y no actúa si la
+TV tiene «Igualar frecuencia de fotogramas» en «Nunca». El cambio de modo no está probado en una TV física.
+Pruebas: `VideoFrameRateTest` y `scripts/test-video-rate.cjs`.
+Fuente: https://developer.android.com/media/optimize/performance/frame-rate
 
 Para vídeo de 10 bits, el límite de resolución y fotogramas debe venir del mismo
 decodificador que declara el perfil de 10 bits; no combinar capacidades de dos
@@ -665,8 +705,11 @@ sobre todo contenido, permisos de cookies y muros de pago.
 Comparación con la 3.1.14 dentro de la aplicación (emulador x86_64, API 36, las dos versiones alternadas; los
 archivos de vídeo no se descargan). Son lecturas de emulador, no de una TV:
 
-- 33 webs mostraron su contenido con las dos versiones, sin avisos de bloqueador. Amazon, Reddit, As y Weather
-  rechazan al emulador también con la 3.1.14. Goal y Flashscore lo cierran y siguen sin comparar.
+- 37 webs mostraron su contenido con las dos versiones, sin avisos de bloqueador. Amazon, Reddit, As y Weather
+  rechazan al emulador también con la 3.1.14. Goal y Flashscore cerraban el emulador de API 36 con
+  `swiftshader_indirect`; con `swangle_indirect`, o en API 34, se leyeron cuatro veces con cada versión.
+- La Vanguardia llega a veces casi vacía, con etiquetas `esi:include` que su servidor no procesó, y Neowin pide
+  verificación en la primera visita. Ocurre con las dos versiones.
 - En las 23 webs válidas de la primera tanda, sin contar las que perdían funciones: 3.159 peticiones frente a 3.255
   y 79 MB frente a 85. El tiempo de scripts y de carga varía demasiado entre lecturas para sacar conclusiones.
 - Pico de memoria al descargar y compilar las listas con 1,5 GB de RAM (API 30), dos lecturas: 296 y 294 MB frente a
@@ -686,6 +729,92 @@ Descartado:
 - Responder vacío con 200 a todos los scripts bloqueados: una web puede tomarlo por cargado y fallar después.
 - Bloquear todos los `sendBeacon`: algunas webs guardan con ellos por dónde va un vídeo.
 - Una lista propia con las telemetrías sueltas: habría que mantenerla a mano y cambian sin aviso.
+
+## Velocidad de carga: conexión anticipada y caché (2026-12-28)
+
+Medido en GitHub Actions con un emulador API 37 (WebView 145, 40 ms de latencia añadida), versiones
+alternadas. Sirve para comparar versiones; no es una medida en TV. La ejecución es
+[52400314596](https://github.com/ReinierTutoriales/VireoBrowserTV/actions/runs/52400314596), de la rama
+`medicion/conexion-anticipada`.
+
+| Cambio | Motivo | Comprobación |
+|---|---|---|
+| Al enfocar una tarjeta de Inicio o una sugerencia durante 200 ms, y al empezar a escribir una búsqueda, se abre la conexión con ese servidor sin pedir la página (`ConnectionWarmup`) | Buscar el servidor y negociar TLS ocupa el tiempo en que el foco ya señala el destino | `ConnectionWarmupTest`, `AddressSuggestionsFocusTest`, `NativeHomeTest` y la medición de abajo |
+| Nunca en modo privado, que se comprueba al recibir el foco y otra vez justo antes de conectar; tampoco con nombres locales ni direcciones IP | Un destino que no se abre no debe saber que se miró, y la red de casa no se sondea | `ConnectionWarmupTest` |
+| La caché web pasa a 128 MB donde WebView permite elegirla (151 o posterior), con 1 GB libre además de lo que ocupará. Con menos espacio vuelve al tamaño de WebView, y nunca se reduce uno mayor. El proceso privado no la cambia (`WebViewNetwork.sizeCache`) | Con 20 MB, la segunda visita vuelve a descargar casi todo | `WebCacheSizeTest` y la medición de abajo |
+
+Conexión anticipada, `baecf01` frente a la 3.1.14: ocho webs abiertas con el mando desde Inicio, 48 cargas
+por versión, medianas. El foco estuvo más de un segundo en la tarjeta: si se pulsa OK al llegar, la ganancia es menor.
+
+| | 3.1.14 | Con conexión anticipada |
+|---|---|---|
+| Primera respuesta | 507 ms | 150 ms |
+| Primer contenido visible | 1026 ms | 630 ms |
+| Carga completa | 2410 ms | 2046 ms |
+
+Las ocho mejoran en las tres medidas.
+
+Caché, 13 webs visitadas dos veces, tres rondas por tamaño. El tamaño se fijó con una opción de Chromium,
+porque la WebView del emulador no tiene la API. Segunda visita, mínimo y máximo de las rondas:
+
+| | Tamaño de WebView | 128 MB |
+|---|---|---|
+| Descargado | 56–62 MB | 7–10 MB |
+| Peticiones a la red | 1132–1403 | 334–366 |
+| Primer contenido visible | 732–952 ms | 668–700 ms |
+| Documento listo | 1822–1894 ms | 1143–1245 ms |
+| Carga completa | 2663–2745 ms | 1997–2818 ms |
+
+La primera visita no mejora y la carga completa no muestra una ganancia clara. En disco, contando el código
+compilado, pasa de unos 38 MB a entre 158 y 189 MB.
+
+La API se probó con la aplicación en marcha en un emulador API 34 con una compilación de Chromium WebView
+162 ([52424062594](https://github.com/ReinierTutoriales/VireoBrowserTV/actions/runs/52424062594), rama
+`auditoria/cache-ampliada`). Una página local descarga 90 archivos de 1 MB:
+
+- La segunda visita, en un proceso nuevo, no descarga ninguno; la 3.1.14 vuelve a descargar 78.
+- Con unos 670 MB libres vuelve al tamaño de WebView, y al recuperar el espacio se amplía otra vez.
+- El modo privado usa su propia caché, que no se amplía ni lee la normal.
+- En esa versión el tamaño de WebView ya no es fijo: la 3.1.14 ocupó 19 MB en el primer arranque y 73 en el
+  segundo. Donde WebView elija más, la ganancia será menor.
+
+Esa compilación lleva aserciones que las publicadas no ejecutan. Una cierra la aplicación, también la 3.1.14,
+si una página necesita WebView antes de que acabe su arranque asíncrono (`StartupTasksRunner`). La prueba lo evita
+con `--webview-run-startup-tasks-sync`. En el código de WebView, la línea que sigue a esa aserción ya trata el caso.
+
+### Lo que WebView usa ya sin que la aplicación lo active
+
+Con WebView 145 y 13 webs, unas 1820 peticiones de red por ronda: 22 % por HTTP/3, 75 % por HTTP/2 y cuatro
+peticiones por HTTP/1.1. Salvo 21 por ronda, las conexiones usan TLS 1.3 o QUIC, casi siempre con intercambio de
+claves poscuántico (X25519MLKEM768). Las respuestas comprimidas llegan en Brotli, gzip y Zstandard. El servidor de
+cada web elige entre ellos; el DNS privado es un ajuste de Android.
+
+### Descartado tras medirlo
+
+| Idea | Resultado | Decisión |
+|---|---|---|
+| Atrás instantáneo (`BackForwardCache` de WebView, apagado de serie) | Ocho de nueve webs vuelven sin recargar, en unos 50 ms; sin él, el primer contenido tarda 357–422 ms. El proceso de la página pasa de 235–259 MB a 357–369 MB ([52420451745](https://github.com/ReinierTutoriales/VireoBrowserTV/actions/runs/52420451745)) | No se activa: unos 110 MB más, con las TV de poca memoria como límite, por unas décimas de segundo |
+| Probar HTTP/3 desde la primera visita | Las mismas peticiones por HTTP/3 (389–395 frente a 394–399 por ronda) y sin ventaja: el primer contenido mejora en 6 de 14 webs y la carga en 8 ([52425287905](https://github.com/ReinierTutoriales/VireoBrowserTV/actions/runs/52425287905)) | No se añade `Profile.preferQuicFor`. El Chromium actual ya lo intenta de serie |
+
+Cargar páginas enteras por adelantado no se ha medido ni se usa: gasta memoria y habría que demostrar antes que
+esas peticiones pasan por el bloqueador.
+
+### Todo junto frente a la 3.1.14
+
+`integracion/revision-conjunta` (`af77a18d`: bloqueador, seguridad, repaso y conexión anticipada, sin la caché
+ampliada) abierta igual que arriba con el mando, con el bloqueador activo y WebView 145. Siete webs, medianas de 41
+y 42 cargas ([52425287905](https://github.com/ReinierTutoriales/VireoBrowserTV/actions/runs/52425287905)):
+
+| | 3.1.14 | Unión |
+|---|---|---|
+| Primera respuesta | 363 ms | 136 ms |
+| Primer contenido visible | 908 ms | 552 ms |
+| Carga completa | 2203 ms | 1799 ms |
+
+El primer contenido mejora en las siete. La carga completa mejora en seis; Speedtest pasa de 1813 a 1932 ms. La
+Vanguardia quedó fuera: respondió con una página casi vacía a las dos versiones.
+
+Pendiente: medir memoria y tiempos en una TV.
 
 ## Segunda auditoría de código (2026-12-23)
 

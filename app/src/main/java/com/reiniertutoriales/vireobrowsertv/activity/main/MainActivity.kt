@@ -561,6 +561,11 @@ open class MainActivity : ComponentActivity() {
             menu = { showAppMenu() },
         )
         vb.controlsHost.bindActions(actions)
+        // A capsule opened after a mouse or air remote click could not take the focus: it does with the
+        // first key, or the page behind would keep it and the D-pad would reach no control.
+        vb.root.viewTreeObserver.addOnTouchModeChangeListener { touching ->
+            if (!touching && overlayVisible) vb.controlsHost.takeFocus()
+        }
     }
 
     /**
