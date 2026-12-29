@@ -17,6 +17,10 @@ env:
   PREVIOUS_RUN: '52417383932'
   CANDIDATE_RUN: '52426417817'
 
+defaults:
+  run:
+    shell: bash # With pipefail.
+
 jobs:
   medir:
     runs-on: ubuntu-latest
@@ -41,12 +45,12 @@ jobs:
           signer=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)
           gh release download v3.1.15 -p '*x86_64.apk' -O publicada.apk
           printf ' publicada=publicada.apk' > apps.txt
-          gh run download 52542623734 -n vireobrowsertv-release -D nueva
+          gh run download 52544814665 -n vireobrowsertv-release -D nueva
           cp "$(find nueva -name '*x86_64*.apk')" base.apk
           "$signer" sign --ks k.jks --ks-pass pass:android --out nueva.apk base.apk
           printf ' nueva=nueva.apk' >> apps.txt
           case "${{ matrix.mode }}" in t*)
-            mkdir -p assets; unzip -p base.apk assets/video_ahead.js | sed 's/navigator.deviceMemory <= 1/true/' > assets/video_ahead.js
+            mkdir -p assets; unzip -p base.apk assets/video_ahead.js | sed 's/__VIREO_SMALL_DEVICE__/true/' > assets/video_ahead.js
             grep -c 'true ? 6e6' assets/video_ahead.js
             zip -q base.apk assets/video_ahead.js
             "$(dirname "$signer")/zipalign" -f -P 16 4 base.apk aligned.apk
