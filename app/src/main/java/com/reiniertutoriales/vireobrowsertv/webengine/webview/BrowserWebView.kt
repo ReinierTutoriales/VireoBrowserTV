@@ -155,7 +155,6 @@ open class BrowserWebView(context: Context, internal val engine: WebViewPageEngi
         if (url != ASSET_BASE) certificateWarningLoaded = false
         chromeClient.cancelFileChooser()
         currentOriginalUrl = url.toUri()
-        engine.forgetVideoFrameRate()
         // Refresh cached policy before the fallback injection, so a changed setting
         // cannot inject the previous document policy on older WebView providers.
         mediaPolicy.refresh()

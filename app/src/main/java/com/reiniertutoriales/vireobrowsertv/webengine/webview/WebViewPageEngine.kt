@@ -46,7 +46,6 @@ class WebViewPageEngine(val tab: BrowserTab) : PageEngine {
     private var container: PointerLayout? = null
     private var fullscreenView: View? = null
     /** Of the last film this page played; its player usually starts before it goes to fullscreen. */
-    private var videoFrameRate: Float? = null
     /** The page's pointer mode before fullscreen, restored after it (D-pad mode stays D-pad mode). */
     private var pointerBeforeFullscreen = true
     /** Pending Android permission requests: code to "is it the location request". */
@@ -327,15 +326,14 @@ class WebViewPageEngine(val tab: BrowserTab) : PageEngine {
         // focusable descendants come first, then the view itself, never the hidden page.
         view.isFocusableInTouchMode = true
         if (!view.hasFocus() && !view.requestFocus(View.FOCUS_DOWN)) view.requestFocus()
-        videoFrameRate?.let { window?.onVideoFrameRate(it) }
     }
 
+    /** Nothing is remembered: video_rate.js says it again when fullscreen starts. */
     internal fun onVideoFrameRate(rate: Float) {
-        videoFrameRate = rate
-        if (fullscreenView != null) window?.onVideoFrameRate(rate)
+        if (fullscreenView == null) return
+        Log.i(TAG, "Video in fullscreen: $rate frames per second")
+        window?.onVideoFrameRate(rate)
     }
-
-    internal fun forgetVideoFrameRate() { videoFrameRate = null }
 
     /**
      * Puts the page back. With [restoreBrowserControls] the window restores its controls, navigation

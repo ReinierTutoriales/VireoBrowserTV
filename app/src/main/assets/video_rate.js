@@ -7,16 +7,27 @@
     try { delete window.VireoVideo; } catch (_) {}
     if (shared.videoRate || !bridge || !window.HTMLVideoElement || !HTMLVideoElement.prototype.requestVideoFrameCallback) return;
     shared.videoRate = true;
-    var FRAMES = 96, LONG = 600; // Four seconds of film; ads and clips never change the screen.
-    var known = new WeakMap(), measuring = new WeakSet();
+    // Four seconds of film. Shorter videos never set the rate, but a clip undoes the one of the film
+    // before it. Ads do not: the film comes back after them, and each change blacks out the screen.
+    var FRAMES = 96, LONG = 600, AD = 60;
+    var known = new WeakMap(), measuring = new WeakSet(), said = 0;
 
+    function say(rate) {
+        // The browser listens only in fullscreen, and forgets it afterwards: a rate is said every time.
+        if (rate || said) bridge.postMessage(String(rate));
+        said = rate;
+    }
+    // A decoration or a preview is smaller than half of its page.
+    function shown(video) { return !video.paused && video.clientWidth * 2 >= window.innerWidth; }
     function report(video) {
-        var rate = known.get(video);
-        // A decoration or a preview is smaller than half of its page.
-        if (rate && !video.paused && video.clientWidth * 2 >= window.innerWidth) bridge.postMessage(String(rate));
+        // Played faster or slower, it no longer has the rate of its film.
+        if (shown(video)) say(video.playbackRate === 1 ? known.get(video) : 0);
     }
     function measure(video) {
-        if (!(video.duration >= LONG)) return;
+        if (!(video.duration >= LONG)) {
+            if (video.duration >= AD && shown(video)) say(0);
+            return;
+        }
         if (known.has(video)) { report(video); return; }
         if (measuring.has(video)) return;
         measuring.add(video);
@@ -33,7 +44,7 @@
             var middle = steps.slice().sort(function (a, b) { return a - b; })[FRAMES >> 1];
             // The average removes the rounding of the time stamps; a seek or a gap is left out.
             var even = steps.filter(function (step) { return Math.abs(step - middle) < middle / 4; });
-            if (even.length < FRAMES * 0.8) return;
+            if (even.length < FRAMES * 0.8) { if (shown(video)) say(0); return; }
             var total = even.reduce(function (sum, step) { return sum + step; }, 0);
             known.set(video, Math.round(even.length / total * 1000) / 1000);
             report(video);
@@ -43,6 +54,8 @@
     function measureAll() { document.querySelectorAll('video').forEach(function (video) { if (!video.paused) measure(video); }); }
     document.addEventListener('playing', function (event) { if (event.target instanceof HTMLVideoElement) measure(event.target); }, true);
     document.addEventListener('emptied', function (event) { known.delete(event.target); }, true);
-    // A player that grows to fullscreen, itself or with its frame.
+    document.addEventListener('ratechange', function (event) { if (known.has(event.target)) report(event.target); }, true);
+    document.addEventListener('fullscreenchange', function () { if (document.fullscreenElement) measureAll(); });
+    // A player that grows to fullscreen with its frame.
     window.addEventListener('resize', measureAll);
 })();
