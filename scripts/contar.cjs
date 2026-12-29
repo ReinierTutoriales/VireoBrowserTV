@@ -30,6 +30,7 @@ const main = async () => {
     const dir = `/data/data/${P}/shared_prefs/`, file = dir + shell(`cd ${dir} && grep -l minimal_home_search_migrated *.xml`).trim().split('\n')[0];
     fs.writeFileSync('prefs.xml', shell(`cat ${file}`).replace(/<boolean name="web_engine_debug"[^>]*\/>/g, '').replace('</map>', '<boolean name="web_engine_debug" value="true" /></map>'));
     adb('push', 'prefs.xml', '/data/local/tmp/prefs.xml'); shell(`cat /data/local/tmp/prefs.xml > ${file}`); shell(START); await sleep(12000);
+    console.log('@@ inicio ' + JSON.stringify(await counters())); // Without counters nothing below means anything.
     const total = { 1: {}, 2: {} }, loaded = { 1: 0, 2: 0 };
     for (const round of [1, 2]) for (const url of fs.readFileSync('scripts/sitios.txt', 'utf8').split('\n').filter(Boolean)) try {
         const before = await counters(), tab = await page(); await tab.go(url);
