@@ -104,6 +104,25 @@ class BrowserNavigationTest {
         assertSame(f.tab, f.tabs.currentTab.value)
     }
 
+    @Test fun aPopupThatComesAndGoesKeepsTheStripOnThePreviewedTab() = Fixture().use { f ->
+        f.tabs.workScope.cancel()
+        val previewed = BrowserTab(url = "https://previewed.test")
+        val popup = BrowserTab(url = "https://popup.test")
+        f.tabs.openTabs.observe({ f.activity.showTabsInStrip(it) })
+        f.tabs.openTabs.add(0, previewed)
+        assertSame("With the capsule closed it follows the shown tab", f.tab, f.activity.tabAtStripSelection())
+        f.activity.openCapsule()
+        tabCommand(f.activity, com.reiniertutoriales.vireobrowsertv.activity.main.view.tabs.TabCommand.Focus(0))
+        f.tabs.openTabs.add(popup)
+        assertSame(previewed, f.activity.tabAtStripSelection())
+        f.tabs.openTabs.remove(popup)
+        assertSame(previewed, f.activity.tabAtStripSelection())
+        f.tabs.openTabs.add(0, popup)
+        assertSame("Its position changed, not the tab", previewed, f.activity.tabAtStripSelection())
+        f.tabs.openTabs.remove(previewed)
+        assertSame("Without it, the shown tab", f.tab, f.activity.tabAtStripSelection())
+    }
+
     @Test fun livePageMetadataDoesNotReplaceTheTabUnderTheRemoteFocus() = Fixture().use { f ->
         f.tabs.workScope.cancel()
         val previewed = BrowserTab(url = "https://background.test")
@@ -132,6 +151,159 @@ class BrowserNavigationTest {
         tabCommand(f.activity, com.reiniertutoriales.vireobrowsertv.activity.main.view.tabs.TabCommand.Show(1))
         assertSame(background, f.tabs.currentTab.value)
         assertSame(background, f.activity.tabAtStripSelection())
+    }
+
+    private fun commands(f: Fixture) = (f.vb.controlsHost.javaClass.getDeclaredField("actions")
+        .apply { isAccessible = true }.get(f.vb.controlsHost) as androidx.compose.runtime.State<*>)
+        .value as com.reiniertutoriales.vireobrowsertv.activity.main.compose.BrowserCommandActions
+
+    /** Runs [command] with the capsule open and a second tab only previewed; returns what its engine did. */
+    private fun onPreviewedTab(f: Fixture, command: () -> Unit): List<String> {
+        f.tabs.workScope.cancel()
+        val done = mutableListOf<String>()
+        val view = View(f.activity)
+        val engine = Proxy.newProxyInstance(PageEngine::class.java.classLoader, arrayOf(PageEngine::class.java)) { _, method, args ->
+            when (method.name) {
+                "getView" -> view
+                "back", "forward", "reload" -> { done += method.name; null }
+                "load" -> { done += "load ${args!![0]}"; null }
+                "getCanGoBack", "getCanGoForward" -> true
+                "isVirtualCursorMode", "getShowsCertificateWarning" -> false
+                else -> null
+            }
+        } as PageEngine
+        val previewed = tabWith(engine, "https://previewed.test")
+        f.tabs.openTabs.add(previewed)
+        f.activity.openCapsule()
+        tabCommand(f.activity, com.reiniertutoriales.vireobrowsertv.activity.main.view.tabs.TabCommand.Focus(1))
+        assertSame(f.tab, f.tabs.currentTab.value)
+        command()
+        assertSame("The command opens the tab the strip shows", previewed, f.tabs.currentTab.value)
+        assertSame(previewed, f.activity.tabAtStripSelection())
+        assertEquals("The other tab is left alone", listOf(0, 0, null), listOf(f.wentBack, f.refreshed, f.loadedUrl))
+        return done
+    }
+
+    // N06: tab A shown, tab B previewed, then a capsule command: it belongs to B.
+    @Test fun capsuleCommandsActOnThePreviewedTab() {
+        Fixture().use { f -> assertEquals(listOf("back"), onPreviewedTab(f) { commands(f).back() }) }
+        Fixture().use { f -> assertEquals(listOf("forward"), onPreviewedTab(f) { commands(f).forward() }) }
+        Fixture().use { f ->
+            assertEquals(listOf("reload"), onPreviewedTab(f) { commands(f).reload() })
+            assertEquals(View.INVISIBLE, f.vb.controlsOverlay.visibility)
+        }
+        Fixture().use { f ->
+            assertEquals(listOf("load ${f.activity.browserSettings.homePage}"), onPreviewedTab(f) { commands(f).home() })
+        }
+        Fixture().use { f ->
+            assertEquals(listOf("load https://typed.test/"),
+                onPreviewedTab(f) { f.vb.controlsHost.onSubmitAddress!!.invoke("https://typed.test/") })
+        }
+    }
+
+    /** Runs a remote shortcut the way a key press does. */
+    private fun shortcut(f: Fixture, shortcut: com.reiniertutoriales.vireobrowsertv.singleton.shortcuts.RemoteShortcut) {
+        val shortcuts = com.reiniertutoriales.vireobrowsertv.singleton.shortcuts.Shortcuts(
+            f.activity.getSharedPreferences("shortcut-target-test", android.content.Context.MODE_PRIVATE)
+                .apply { edit().clear().commit() }) // One key, one shortcut.
+        shortcuts.set(shortcut, com.reiniertutoriales.vireobrowsertv.singleton.shortcuts.KeyBinding(KeyEvent.KEYCODE_F1))
+        for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+            shortcuts.handle(KeyEvent(action, KeyEvent.KEYCODE_F1), f.activity, f.tabs.currentTab.value)
+        }
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    @Test fun remoteShortcutsActOnThePreviewedTab() {
+        val remote = com.reiniertutoriales.vireobrowsertv.singleton.shortcuts.RemoteShortcut.REFRESH_PAGE
+        val back = com.reiniertutoriales.vireobrowsertv.singleton.shortcuts.RemoteShortcut.NAVIGATE_BACK
+        val home = com.reiniertutoriales.vireobrowsertv.singleton.shortcuts.RemoteShortcut.NAVIGATE_HOME
+        Fixture().use { f -> assertEquals(listOf("reload"), onPreviewedTab(f) { shortcut(f, remote) }) }
+        Fixture().use { f -> assertEquals(listOf("back"), onPreviewedTab(f) { shortcut(f, back) }) }
+        Fixture().use { f ->
+            assertEquals(listOf("load ${com.reiniertutoriales.vireobrowsertv.Config.HOME_URL_ALIAS}"),
+                onPreviewedTab(f) { shortcut(f, home) })
+        }
+        Fixture().use { f ->
+            f.activity.openCapsule()
+            shortcut(f, remote)
+            assertEquals("On the shown tab it runs with the capsule still open", 1, f.refreshed)
+            assertEquals(View.VISIBLE, f.vb.controlsOverlay.visibility)
+        }
+    }
+
+    @Test fun closeTabInTheMenuClosesThePreviewedTab() = Fixture().use { f ->
+        f.tabs.workScope.cancel()
+        val previewed = BrowserTab(url = "https://previewed.test")
+        f.tabs.openTabs.add(previewed)
+        f.activity.openCapsule()
+        tabCommand(f.activity, com.reiniertutoriales.vireobrowsertv.activity.main.view.tabs.TabCommand.Focus(1))
+        MainActivity::class.java.getDeclaredMethod("runAppMenuEntry", AppMenuEntry::class.java)
+            .apply { isAccessible = true }.invoke(f.activity, AppMenuEntry.CLOSE_TAB)
+        assertTrue(previewed.closed)
+        assertEquals(listOf(f.tab), f.tabs.openTabs.toList())
+        assertSame(f.tab, f.tabs.currentTab.value)
+    }
+
+    @Test fun aPageThatKeepsEndingItsRendererIsReloadedOnlyOnRequest() = Fixture().use { f ->
+        f.tabs.workScope.cancel()
+        f.activity.adBlocker = AdBlocker(autoLoad = false)
+        // Robolectric has no location store to clear.
+        f.activity.config.prefs.edit().putBoolean("legacy_location_grants_cleared:${android.app.Application.getProcessName()}", true).commit()
+        var view: View? = null
+        val loads = mutableListOf<String>()
+        val engine = Proxy.newProxyInstance(PageEngine::class.java.classLoader, arrayOf(PageEngine::class.java)) { _, method, args ->
+            when (method.name) {
+                "getView" -> view
+                "createView" -> View(f.activity).also { view = it }
+                "load" -> { loads += args!![0] as String; null }
+                "isVirtualCursorMode", "getCanGoBack", "getCanGoForward", "getShowsCertificateWarning" -> false
+                else -> null
+            }
+        } as PageEngine
+        val tab = tabWith(engine, "https://crash.test/")
+        f.tabs.openTabs.add(tab)
+        f.tabs.currentTab.value = tab
+        fun crash() {
+            view = null
+            tab.rendererLost = true
+            TabWindow(f.activity, tab).onRendererGone()
+        }
+        fun answer(button: Int) =
+            (org.robolectric.shadows.ShadowDialog.getLatestDialog() as com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvDialog).press(button)
+        val page = "https://crash.test/"
+        crash()
+        assertEquals("The first loss recovers by itself", listOf(page), loads)
+        crash()
+        assertEquals("The second in a row waits for the user", listOf(page), loads)
+        answer(android.content.DialogInterface.BUTTON_POSITIVE)
+        assertEquals(listOf(page, page), loads)
+        crash()
+        assertEquals("A failed retry asks again", 2, loads.size)
+        val restore = com.reiniertutoriales.vireobrowsertv.webengine.Engines.replaceForTest(object :
+            com.reiniertutoriales.vireobrowsertv.webengine.EngineBackend {
+            override fun create(tab: BrowserTab): PageEngine = f.engine
+            override suspend fun clearCache(context: android.content.Context) {}
+            override val version = "test"
+        })
+        try { answer(android.content.DialogInterface.BUTTON_NEGATIVE) } finally { restore() }
+        assertEquals("Home opens in its own tab", com.reiniertutoriales.vireobrowsertv.Config.HOME_URL_ALIAS, f.loadedUrl)
+        assertEquals("The page is not loaded again", 2, loads.size)
+        assertEquals("It keeps its address", page, tab.url)
+        assertEquals(3, f.tabs.openTabs.size)
+        assertTrue(f.tab in f.tabs.openTabs && tab in f.tabs.openTabs)
+        assertNotSame(tab, f.tabs.currentTab.value)
+    }
+
+    @Test fun aCommandWaitsForTheHistoryStillBeingRead() = Fixture().use { f ->
+        val reading = kotlinx.coroutines.Job()
+        TabStore::class.java.getDeclaredField("restoreJob").apply { isAccessible = true }.set(f.tabs, reading)
+        f.activity.openCapsule()
+        commands(f).reload()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("Reloading now would discard the history", 0, f.refreshed)
+        reading.complete()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(1, f.refreshed)
     }
 
     @Test fun closingABackgroundTabKeepsTheLivePageAndTheStripAndIgnoresStaleCloses() = Fixture().use { f ->
@@ -279,6 +451,45 @@ class BrowserNavigationTest {
             UserActivation.onKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BUTTON_A))
             UserActivation.consume()
         }
+    }
+
+    @Test fun aPageCannotAskForAnotherAppWithoutAPress() = Fixture().use { f ->
+        val window = TabWindow(f.activity, f.tab)
+        org.robolectric.shadows.ShadowDialog.reset()
+        for (address in listOf("market://details?id=ad.app", "intent://ad#Intent;scheme=ad;end")) {
+            assertTrue("The page does not load it either", window.interceptNavigation(address, userGesture = false))
+        }
+        assertNull(org.robolectric.shadows.ShadowDialog.getLatestDialog())
+        assertEquals(2, f.tab.blockedPopups)
+        assertFalse("Web addresses load with or without a press",
+            window.interceptNavigation("https://example.test/next", userGesture = false))
+        assertTrue(window.interceptNavigation("market://details?id=wanted.app", userGesture = true))
+        assertNotNull("A pressed link still asks", org.robolectric.shadows.ShadowDialog.getLatestDialog())
+    }
+
+    @Test fun anUnencryptedFileFromASecurePageWaitsForTheUser() = Fixture().use { f ->
+        val window = TabWindow(f.activity, f.tab)
+        val pending = f.activity.downloads.pending
+        f.activity.downloads.waitingForPermission = true
+        fun offer() {
+            UserActivation.onKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER))
+            window.onPageDownload("http://files.test/app.apk", null, "", "application/vnd.android.package-archive", 32L)
+            UserActivation.onKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER))
+        }
+        fun answer(button: Int) {
+            (org.robolectric.shadows.ShadowDialog.getLatestDialog() as
+                com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvDialog).press(button)
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        }
+        try {
+            offer()
+            assertEquals(0, pending.size)
+            answer(android.content.DialogInterface.BUTTON_NEGATIVE)
+            assertEquals("Refused: nothing is downloaded", 0, pending.size)
+            offer()
+            answer(android.content.DialogInterface.BUTTON_POSITIVE)
+            assertEquals("http://files.test/app.apk", pending.single().url)
+        } finally { UserActivation.consume() }
     }
 
     @Test fun changedAddressRefreshesTheTabIconWithoutTitleOrChromiumIconCallbacks() = Fixture().use { f ->

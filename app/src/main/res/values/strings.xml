@@ -79,6 +79,9 @@
     <string name="cert_wrong_site">The certificate belongs to a different site</string>
     <string name="cert_bad_date">The certificate is not valid on this date</string>
     <string name="cert_invalid">The certificate is not valid</string>
+    <string name="page_keeps_crashing">This page crashed again and is no longer reloaded automatically.</string>
+    <string name="page_retry">Try again</string>
+    <string name="page_back_home">Back to Home</string>
     <string name="cert_untrusted">The certificate was not issued by a trusted authority</string>
     <string name="blocker_state_paused">Paused</string>
     <string name="blocker_state_loading">Loading rules</string>
@@ -141,6 +144,7 @@
     <string name="settings_search_engine_address">Search address ([query] is replaced by your search)</string>
     <string name="settings_home_page">Home page</string>
     <string name="settings_home_page_address">Home page address</string>
+    <string name="settings_match_frame_rate">Match the screen to the video in fullscreen</string>
     <string name="settings_keep_screen_on">Keep the screen on</string>
     <string name="settings_stick_moves_pointer">Move the pointer with the stick</string>
     <string name="settings_pointer_speed">Pointer top speed</string>
@@ -196,6 +200,7 @@
     </string-array>
     <string name="download_queue_full">Download queue is full. Wait for a download to finish and try again.</string>
     <string name="download_not_allowed">Android did not allow the download to start now. Try again with the browser on screen.</string>
+    <string name="download_unencrypted">This page is secure, but the file would arrive over an unencrypted connection. Someone on the network could replace it with another one.</string>
     <string name="download_time_limit">Android stopped the downloads: the background time limit was reached.</string>
     <string name="tab_action_new">New tab next to this one</string>
     <string name="tab_action_close">Close this tab</string>

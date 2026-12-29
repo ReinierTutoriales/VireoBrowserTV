@@ -23,6 +23,7 @@ import java.net.URI
 import java.net.URL
 import java.security.cert.CertificateException
 import javax.net.ssl.SSLPeerUnverifiedException
+import kotlin.concurrent.thread
 
 const val CONNECT_ATTEMPTS = 5
 
@@ -51,6 +52,15 @@ sealed class Transfer(var job: Download, private val callback: Callback) : Runna
 
     /** Writes the payload; returns [Outcome.Cancelled] as soon as the download is cancelled. */
     protected abstract fun transfer(): Outcome
+
+    /** Ends the download soon, whatever it is waiting for; callable from any thread. */
+    fun cancel() {
+        job.cancelled = true
+        interrupt()
+    }
+
+    /** Wakes [transfer] if it waits for the network. */
+    protected open fun interrupt() {}
 
     /** Drops what the task holds once it has ended, whatever the outcome. */
     protected open fun release() {}
@@ -139,6 +149,8 @@ class FileTransfer internal constructor(
 
     /** Open across attempts, so a resumed response appends to the same output. */
     private var output: FileOutputStream? = null
+    /** The request in progress, so that cancelling does not wait for a silent server. */
+    @Volatile private var active: HttpURLConnection? = null
     /** The validator of the response being written, sent as If-Range when resuming. */
     private var validator: String? = null
 
@@ -195,6 +207,7 @@ class FileTransfer internal constructor(
                 connection = null
                 if (!waitUnlessCancelled(delay)) return Outcome.Cancelled
             } finally {
+                active = null
                 connection?.let {
                     runCatching { it.errorStream?.close() }
                     it.disconnect()
@@ -205,8 +218,8 @@ class FileTransfer internal constructor(
 
     private fun connect(url: URL, from: Long): HttpURLConnection = (url.openConnection() as HttpURLConnection).apply {
         instanceFollowRedirects = false
-        connectTimeout = 20_000
-        readTimeout = 10_000
+        connectTimeout = CONNECT_TIMEOUT_MS
+        readTimeout = READ_TIMEOUT_MS
         useCaches = false
         // Byte offsets for resuming refer to the file as sent: no transparent decompression.
         setRequestProperty("Accept-Encoding", "identity")
@@ -218,6 +231,8 @@ class FileTransfer internal constructor(
             setRequestProperty("Range", "bytes=$from-")
             validator?.let { setRequestProperty("If-Range", it) }
         }
+        active = this
+        if (job.cancelled) throw IOException("Cancelled")
         connect()
     }
 
@@ -263,6 +278,12 @@ class FileTransfer internal constructor(
         return Outcome.Complete
     }
 
+    override fun interrupt() {
+        val waiting = active ?: return
+        // Closing a connection is network work, which Android refuses on the main thread.
+        thread(name = "download-cancel") { runCatching { waiting.disconnect() } }
+    }
+
     override fun release() {
         try {
             output?.close()
@@ -282,6 +303,9 @@ class FileTransfer internal constructor(
     }
 
     internal companion object {
+        const val CONNECT_TIMEOUT_MS = 20_000
+        /** Sites that build the file on request, such as an export or a zip, take a while to answer. */
+        const val READ_TIMEOUT_MS = 60_000
         val REDIRECTS = setOf(301, 302, 303, 307, 308)
         val WEB_SCHEMES = setOf("http", "https")
         /**
@@ -293,6 +317,10 @@ class FileTransfer internal constructor(
             if (next.protocol !in WEB_SCHEMES) return null
             return next.takeUnless { from.protocol == "https" && next.protocol == "http" }
         }
+
+        /** An https [page] offers a file over plain http: the same risk that [redirectTarget] refuses. */
+        internal fun losesEncryption(page: String?, file: String): Boolean =
+            page != null && page.startsWith("https://", ignoreCase = true) && file.startsWith("http://", ignoreCase = true)
 
         private val CONTENT_RANGE = Regex("""bytes\s+(\d+)-(\d+)/(\d+|\*)""", RegexOption.IGNORE_CASE)
 

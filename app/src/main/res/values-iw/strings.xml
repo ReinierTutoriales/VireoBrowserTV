@@ -76,6 +76,9 @@
     <string name="cert_wrong_site">האישור שייך לאתר אחר</string>
     <string name="cert_bad_date">האישור אינו תקף בתאריך הזה</string>
     <string name="cert_invalid">האישור אינו תקף</string>
+    <string name="page_keeps_crashing">הדף הזה קרס שוב ולא ייטען עוד באופן אוטומטי.</string>
+    <string name="page_retry">ניסיון חוזר</string>
+    <string name="page_back_home">חזרה לדף הבית</string>
     <string name="cert_untrusted">האישור לא הונפק על ידי רשות מהימנה</string>
     <string name="blocker_state_paused">מושהה</string>
     <string name="blocker_state_loading">טוען כללים</string>
@@ -139,6 +142,7 @@
     <string name="settings_search_engine_address">כתובת חיפוש ([query] מוחלף במה שחיפשת)</string>
     <string name="settings_home_page">דף הבית</string>
     <string name="settings_home_page_address">כתובת דף הבית</string>
+    <string name="settings_match_frame_rate">התאמת קצב המסך לווידאו במסך מלא</string>
     <string name="settings_keep_screen_on">השארת המסך דלוק</string>
     <string name="settings_stick_moves_pointer">הזזת הסמן עם הסטיק</string>
     <string name="settings_pointer_speed">מהירות מרבית של הסמן</string>
@@ -194,6 +198,7 @@
     </string-array>
     <string name="download_queue_full">תור ההורדות מלא. יש להמתין לסיום הורדה ולנסות שוב.</string>
     <string name="download_not_allowed">Android לא איפשרה להתחיל את ההורדה כעת. יש לנסות שוב כשהדפדפן מוצג על המסך.</string>
+    <string name="download_unencrypted">הדף הזה מאובטח, אבל הקובץ יגיע בחיבור לא מוצפן. מישהו ברשת עלול להחליף אותו.</string>
     <string name="download_time_limit">Android עצרה את ההורדות: הושגה מגבלת הזמן ברקע.</string>
     <string name="tab_action_new">כרטיסייה חדשה לצדה</string>
     <string name="tab_action_close">סגירת הכרטיסייה הזו</string>

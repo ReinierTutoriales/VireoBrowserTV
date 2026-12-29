@@ -67,6 +67,7 @@ class GeneralPage(
     private var youtubeCast by mutableStateOf(config.youtubeCastEnabled)
     private var dlnaRenderer by mutableStateOf(config.dlnaRendererEnabled)
     private var videoHeight by mutableIntStateOf(config.videoMaxHeight)
+    private var matchFrameRate by mutableStateOf(config.matchVideoFrameRate)
     private var keepScreenOn by mutableStateOf(browserSettings.keepScreenOn.value)
     private var stickMovesPointer by mutableStateOf(!config.ignoreStickAxes)
     private var pointerSpeed by mutableIntStateOf(config.pointerSpeedPercent)
@@ -171,6 +172,9 @@ class GeneralPage(
                     qualities,
                     VIDEO_HEIGHTS.indexOf(videoHeight).coerceAtLeast(0)) {
                     videoHeight = VIDEO_HEIGHTS[it]; config.videoMaxHeight = videoHeight
+                }
+                SettingsToggle(R.string.settings_match_frame_rate, "llMatchVideoFrameRate", matchFrameRate) {
+                    matchFrameRate = it; config.matchVideoFrameRate = it
                 }
                 SettingsToggle(R.string.settings_keep_screen_on, "llKeepScreenOn", keepScreenOn) {
                     keepScreenOn = it; browserSettings.keepScreenOn.value = it

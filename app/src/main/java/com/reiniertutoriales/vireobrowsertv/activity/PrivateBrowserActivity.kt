@@ -1,5 +1,7 @@
 package com.reiniertutoriales.vireobrowsertv.activity
 
+import android.app.Activity
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.Lifecycle
@@ -14,6 +16,7 @@ import com.reiniertutoriales.vireobrowsertv.activity.main.compose.TvDialog
 class PrivateBrowserActivity : MainActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        hideFromRecents()
         if (!isFinishing) PrivateSessionNotice.attach(this)
     }
 
@@ -21,6 +24,11 @@ class PrivateBrowserActivity : MainActivity() {
         if (isFinishing) VireoBrowserTVApp.instance.exitProcessOnFinish = true
         super.onDestroy()
     }
+}
+
+/** Android stores a picture of each recent window on disk; private windows leave none (Android 13+). */
+internal fun Activity.hideFromRecents() {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
 }
 
 /**

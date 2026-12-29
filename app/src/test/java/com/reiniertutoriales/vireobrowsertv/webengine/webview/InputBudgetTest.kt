@@ -18,6 +18,15 @@ class InputBudgetTest {
         assertTrue(budget.take(100))
     }
 
+    @Test fun cosmeticBurstsLeaveRoomForBeaconChecksWithinTheSameLimit() {
+        assertTrue(budget.take(90, reserve = 10))
+        assertFalse(budget.take(1, reserve = 10))
+        assertTrue(budget.take(10))
+        assertFalse(budget.take(1))
+        time += 1000
+        assertTrue(budget.take(90, reserve = 10))
+    }
+
     @Test fun oneRefusedCallDoesNotUseTheBudget() {
         assertTrue(budget.take(90))
         assertFalse(budget.take(20))

@@ -76,6 +76,9 @@
     <string name="cert_wrong_site">Das Zertifikat gehört zu einer anderen Website</string>
     <string name="cert_bad_date">Das Zertifikat ist an diesem Datum nicht gültig</string>
     <string name="cert_invalid">Das Zertifikat ist ungültig</string>
+    <string name="page_keeps_crashing">Diese Seite ist erneut abgestürzt und wird nicht mehr automatisch neu geladen.</string>
+    <string name="page_retry">Erneut versuchen</string>
+    <string name="page_back_home">Zur Startseite</string>
     <string name="cert_untrusted">Das Zertifikat stammt nicht von einer vertrauenswürdigen Stelle</string>
     <string name="blocker_state_paused">Pausiert</string>
     <string name="blocker_state_loading">Regeln werden geladen</string>
@@ -137,6 +140,7 @@
     <string name="settings_search_engine_address">Suchadresse ([query] wird durch deine Suche ersetzt)</string>
     <string name="settings_home_page">Startseite</string>
     <string name="settings_home_page_address">Adresse der Startseite</string>
+    <string name="settings_match_frame_rate">Bildschirm im Vollbild an das Video anpassen</string>
     <string name="settings_keep_screen_on">Bildschirm eingeschaltet lassen</string>
     <string name="settings_stick_moves_pointer">Zeiger mit dem Stick bewegen</string>
     <string name="settings_pointer_speed">Höchstgeschwindigkeit des Zeigers</string>
@@ -192,6 +196,7 @@
     </string-array>
     <string name="download_queue_full">Die Download-Warteschlange ist voll. Warte, bis ein Download abgeschlossen ist, und versuche es erneut.</string>
     <string name="download_not_allowed">Android hat den Start des Downloads gerade nicht erlaubt. Versuche es erneut, während der Browser angezeigt wird.</string>
+    <string name="download_unencrypted">Diese Seite ist sicher, aber die Datei käme über eine unverschlüsselte Verbindung. Jemand im Netzwerk könnte sie austauschen.</string>
     <string name="download_time_limit">Android hat die Downloads gestoppt: Das Zeitlimit im Hintergrund wurde erreicht.</string>
     <string name="tab_action_new">Neuer Tab daneben</string>
     <string name="tab_action_close">Diesen Tab schließen</string>

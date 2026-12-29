@@ -43,7 +43,7 @@ internal class BrowserWebViewClient(private val view: BrowserWebView) : WebViewC
             // Links, scripts and redirects only: loadUrl() from the address bar never comes here.
             if (engine.isTabUnderAd(request.url)) return true
         }
-        val handled = window?.interceptNavigation(request.url.toString()) == true
+        val handled = window?.interceptNavigation(request.url.toString(), request.hasGesture()) == true
         if (!handled && request.isForMainFrame) topLevel.requested(request.url)
         return handled
     }
@@ -65,13 +65,22 @@ internal class BrowserWebViewClient(private val view: BrowserWebView) : WebViewC
                 return homePageAsset(homeAsset) ?: super.shouldInterceptRequest(view, request)
             }
         }
-        if (page == null || engine.blocking?.blocksAds != true) return super.shouldInterceptRequest(view, request)
-        val verdict = engine.adVerdict(request, page)
+        val target = engine.blocking
+        if (page == null || target?.blocksAds != true) return super.shouldInterceptRequest(view, request)
+        val url = request.url
+        val headers = request.requestHeaders.orEmpty()
+        val method = request.method ?: "GET"
+        val mainFrame = request.isForMainFrame
+        val type = AdblockRequestClassifier.classify(url, headers, mainFrame, method)
+        if (type == "ping") {
+            this.view.countBlockedAd()
+            return BlockedResponses.blocked()
+        }
+        val site = AdblockRequestClassifier.pageContext(url, page, mainFrame, headers)
+        val verdict = target.adVerdict(url, type, site, method)
         if (!verdict.blocked) return super.shouldInterceptRequest(view, request)
         this.view.countBlockedAd()
-        val headers = request.requestHeaders.orEmpty()
-        val type = AdblockRequestClassifier.classify(request.url, headers, request.isForMainFrame, request.method ?: "GET")
-        return BlockedResponses.answer(resourceContext, request.url, headers, type, verdict)
+        return BlockedResponses.answer(resourceContext, url, headers, type, verdict, method)
     }
 
     /** The packaged home page is served from assets/pages/home under its own https address. */

@@ -17,8 +17,11 @@ interface PageWindow {
 
     /** Opens [url] in a tab after this one; [load] starts loading at once. */
     fun openInNewTab(url: String, load: Boolean): PageEngine?
-    /** True keeps the page from loading [url] itself: it is not a web address. */
-    fun interceptNavigation(url: String): Boolean
+    /**
+     * True keeps the page from loading [url] itself: it is not a web address. [userGesture] says
+     * whether the navigation comes from a press on the page, redirects included.
+     */
+    fun interceptNavigation(url: String, userGesture: Boolean): Boolean
     fun onPageStarted(url: String?)
     fun onPageFinished(url: String?)
     /** A new history entry (not a reload). */
@@ -60,6 +63,8 @@ interface PageWindow {
     // Fullscreen
 
     fun onEnterFullscreen()
+    /** The film shown in fullscreen has [rate] frames per second. */
+    fun onVideoFrameRate(rate: Float)
     /** Fullscreen is over and page input restored; [restoreControls] brings back the browser's controls. */
     fun onExitFullscreen(restoreControls: Boolean)
 

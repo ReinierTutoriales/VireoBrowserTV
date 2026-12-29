@@ -76,6 +76,9 @@
     <string name="cert_wrong_site">憑證屬於其他網站</string>
     <string name="cert_bad_date">憑證在這個日期無效</string>
     <string name="cert_invalid">憑證無效</string>
+    <string name="page_keeps_crashing">此網頁再次當機，不再自動重新載入。</string>
+    <string name="page_retry">重試</string>
+    <string name="page_back_home">返回首頁</string>
     <string name="cert_untrusted">憑證並非由受信任的單位核發</string>
     <string name="blocker_state_paused">已暫停</string>
     <string name="blocker_state_loading">正在載入規則</string>
@@ -135,6 +138,7 @@
     <string name="settings_search_engine_address">搜尋網址（[query] 會替換為搜尋內容）</string>
     <string name="settings_home_page">首頁</string>
     <string name="settings_home_page_address">首頁網址</string>
+    <string name="settings_match_frame_rate">全螢幕時配合影片影格率</string>
     <string name="settings_keep_screen_on">保持螢幕開啟</string>
     <string name="settings_stick_moves_pointer">用搖桿移動指標</string>
     <string name="settings_pointer_speed">指標最高速度</string>
@@ -190,6 +194,7 @@
     </string-array>
     <string name="download_queue_full">下載佇列已滿。請等待一個下載完成後再試。</string>
     <string name="download_not_allowed">Android 目前不允許開始下載。請在瀏覽器顯示於畫面上時重試。</string>
+    <string name="download_unencrypted">這個網頁是安全的，但檔案會透過未加密的連線傳輸。網路上的其他人可能會替換該檔案。</string>
     <string name="download_time_limit">Android 已停止下載：已達背景執行時間上限。</string>
     <string name="tab_action_new">在旁邊開新分頁</string>
     <string name="tab_action_close">關閉此分頁</string>

@@ -76,6 +76,9 @@
     <string name="cert_wrong_site">Chứng chỉ thuộc về một trang web khác</string>
     <string name="cert_bad_date">Chứng chỉ không hợp lệ vào ngày này</string>
     <string name="cert_invalid">Chứng chỉ không hợp lệ</string>
+    <string name="page_keeps_crashing">Trang này lại gặp sự cố và không còn được tự động tải lại.</string>
+    <string name="page_retry">Thử lại</string>
+    <string name="page_back_home">Về trang chủ</string>
     <string name="cert_untrusted">Chứng chỉ không do tổ chức đáng tin cậy cấp</string>
     <string name="blocker_state_paused">Tạm dừng</string>
     <string name="blocker_state_loading">Đang tải quy tắc</string>
@@ -135,6 +138,7 @@
     <string name="settings_search_engine_address">Địa chỉ tìm kiếm ([query] được thay bằng nội dung bạn tìm)</string>
     <string name="settings_home_page">Trang chủ</string>
     <string name="settings_home_page_address">Địa chỉ trang chủ</string>
+    <string name="settings_match_frame_rate">Khớp tần số màn hình với video</string>
     <string name="settings_keep_screen_on">Giữ màn hình luôn bật</string>
     <string name="settings_stick_moves_pointer">Di chuyển con trỏ bằng cần analog</string>
     <string name="settings_pointer_speed">Tốc độ tối đa của con trỏ</string>
@@ -190,6 +194,7 @@
     </string-array>
     <string name="download_queue_full">Hàng đợi tải xuống đã đầy. Hãy chờ một lượt tải hoàn tất rồi thử lại.</string>
     <string name="download_not_allowed">Android không cho phép bắt đầu tải xuống lúc này. Hãy thử lại khi trình duyệt đang hiển thị.</string>
+    <string name="download_unencrypted">Trang này an toàn, nhưng tệp sẽ được tải qua kết nối không được mã hóa. Ai đó trong mạng có thể thay thế tệp.</string>
     <string name="download_time_limit">Android đã dừng tải xuống vì đã đạt giới hạn thời gian chạy nền.</string>
     <string name="tab_action_new">Thẻ mới bên cạnh</string>
     <string name="tab_action_close">Đóng thẻ này</string>

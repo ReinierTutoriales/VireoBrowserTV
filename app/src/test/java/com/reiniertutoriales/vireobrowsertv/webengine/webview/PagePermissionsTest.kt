@@ -81,11 +81,74 @@ class PagePermissionsTest {
         assertEquals("A denial is not remembered either", Triple("https://maps.example/", false, false), answers.last())
     }
 
+    @Test fun aDeniedPageCannotRepeatItsQuestionUntilTheUserLoadsAgain() {
+        fun camera(from: String) = Request(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE), from)
+        permissions.onRequest(camera("https://page.test/a"))
+        val prompt = ShadowDialog.getLatestDialog()
+        deny()
+        val repeated = camera("https://page.test/b")
+        permissions.onRequest(repeated)
+        assertTrue(repeated.denied)
+        assertSame("No second prompt", prompt, ShadowDialog.getLatestDialog())
+        // Another origin, or another resource of the same one, is a different question.
+        permissions.onRequest(camera("https://other.test"))
+        assertNotSame(prompt, ShadowDialog.getLatestDialog())
+        val microphone = Request(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+        permissions.onRequest(microphone)
+        assertFalse(microphone.denied)
+        permissions.forgetDenials()
+        val afterReload = camera("https://page.test/a")
+        permissions.onRequest(afterReload)
+        assertFalse("Loading or reloading lets the page ask again", afterReload.denied)
+    }
+
+    @Test fun aDeniedLocationIsNotAskedAgainAlsoWhenAndroidRefusesIt() {
+        val answers = mutableListOf<Boolean>()
+        val callback = android.webkit.GeolocationPermissions.Callback { _, allowed, _ -> answers += allowed }
+        permissions.onLocationPrompt("https://maps.example/", callback)
+        allow()
+        permissions.onAndroidPermissionsResult(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION),
+            intArrayOf(PackageManager.PERMISSION_DENIED), true, permissions.generation)
+        val prompt = ShadowDialog.getLatestDialog()
+        permissions.onLocationPrompt("https://maps.example/", callback)
+        assertEquals(listOf(false, false), answers)
+        assertSame("No second prompt", prompt, ShadowDialog.getLatestDialog())
+    }
+
     @Test fun originLabelsKeepSchemeHostAndPortOnly() {
         assertEquals("https://page.test", PagePermissions.originLabel(Uri.parse("https://page.test/path?q=1")))
         assertEquals("http://page.test:8080", PagePermissions.originLabel(Uri.parse("http://page.test:8080/")))
         assertEquals("file:///android_asset/", PagePermissions.originLabel(Uri.parse("file:///android_asset/")))
         assertEquals("", PagePermissions.originLabel(null))
+    }
+
+    @Test fun locationAnsweredThroughAndroidIsNotAskedAgainWhenThePageComesBack() {
+        val answers = mutableListOf<Pair<String, Boolean>>()
+        val callback = android.webkit.GeolocationPermissions.Callback { origin, allowed, _ -> answers += origin to allowed }
+        fun askThroughAndroid(origin: String, result: Int) {
+            permissions.onLocationPrompt(origin, callback)
+            allow()
+            val owner = permissions.generation
+            // Android's dialog hides the page, whose request Chromium drops.
+            permissions.onLocationPromptHidden()
+            permissions.onAndroidPermissionsResult(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), intArrayOf(result), true, owner)
+            answers.clear()
+        }
+        askThroughAndroid("https://a.example/", PackageManager.PERMISSION_GRANTED)
+        permissions.onLocationPrompt("https://a.example/", callback)
+        assertEquals(listOf("https://a.example/" to true), answers)
+        permissions.onLocationPrompt("https://a.example/", callback)
+        assertEquals("Only the repeated question is answered", 1, answers.size)
+        askThroughAndroid("https://b.example/", PackageManager.PERMISSION_DENIED)
+        permissions.onLocationPrompt("https://b.example/", callback)
+        assertEquals("Android's refusal counts as well", listOf("https://b.example/" to false), answers)
+        askThroughAndroid("https://c.example/", PackageManager.PERMISSION_GRANTED)
+        permissions.onLocationPrompt("https://other.example/", callback)
+        assertTrue("Another site is asked about", answers.isEmpty())
+        askThroughAndroid("https://d.example/", PackageManager.PERMISSION_GRANTED)
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(6))
+        permissions.onLocationPrompt("https://d.example/", callback)
+        assertTrue("Later, it is a new question", answers.isEmpty())
     }
 
     @Test fun withoutAWindowARequestIsDenied() {

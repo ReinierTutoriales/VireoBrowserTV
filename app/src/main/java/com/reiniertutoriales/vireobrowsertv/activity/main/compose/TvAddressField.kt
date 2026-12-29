@@ -8,6 +8,7 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
@@ -18,6 +19,7 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -27,6 +29,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.Alignment
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -47,6 +50,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
 import com.reiniertutoriales.vireobrowsertv.Config
@@ -194,19 +198,49 @@ fun TvAddressField(
                 .padding(horizontal = 16.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
-            Text(
-                text = if (builtInHome) stringResource(R.string.home_title) else address.ifBlank { hint },
-                color = when {
-                    address.isBlank() && !builtInHome -> if (inverted) TvControlColors.FocusedSecondaryContent
-                        else TvControlColors.SecondaryContent
-                    // The page is the certificate warning for this address.
-                    warning -> if (inverted) FocusedCertificateWarningColor else CertificateWarningColor
-                    else -> TvControlColors.content(inverted)
-                },
-                fontSize = metrics.body,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            val color = when {
+                address.isBlank() && !builtInHome -> if (inverted) TvControlColors.FocusedSecondaryContent
+                    else TvControlColors.SecondaryContent
+                // The page is the certificate warning for this address.
+                warning -> if (inverted) FocusedCertificateWarningColor else CertificateWarningColor
+                else -> TvControlColors.content(inverted)
+            }
+            val web = if (builtInHome) null else WebAddressParts.of(address)
+            if (web == null) {
+                Text(
+                    text = if (builtInHome) stringResource(R.string.home_title) else address.ifBlank { hint },
+                    color = color,
+                    fontSize = metrics.body,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            } else {
+                // The site is measured first and loses its beginning when it does not fit: its end
+                // is what identifies it. Addresses read left to right in every language.
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Row {
+                        Text(web.site, color = color, fontSize = metrics.body, maxLines = 1,
+                            overflow = TextOverflow.StartEllipsis)
+                        if (web.rest.isNotEmpty()) {
+                            Text(web.rest, Modifier.weight(1f, fill = false), color = color, fontSize = metrics.body,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** A web address as shown: [site] is scheme, host and port, without the user name a link can add to imitate another site. */
+internal data class WebAddressParts(val site: String, val rest: String) {
+    companion object {
+        /** Null when [address] is not http or https. */
+        fun of(address: String): WebAddressParts? {
+            val scheme = listOf("https://", "http://").firstOrNull { address.startsWith(it, ignoreCase = true) } ?: return null
+            val end = address.indexOfAny(charArrayOf('/', '\\', '?', '#'), scheme.length).let { if (it < 0) address.length else it }
+            val host = address.substring(scheme.length, end).substringAfterLast('@')
+            return WebAddressParts(scheme + host, address.substring(end))
         }
     }
 }

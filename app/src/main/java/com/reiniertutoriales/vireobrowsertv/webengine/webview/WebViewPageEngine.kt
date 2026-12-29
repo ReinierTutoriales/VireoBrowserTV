@@ -9,13 +9,10 @@ import android.os.Bundle
 import android.util.Log
 import android.view.View
 import android.view.ViewGroup
-import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import androidx.core.net.toUri
 import androidx.webkit.WebViewCompat
 import com.reiniertutoriales.vireobrowsertv.AppContext
-import com.reiniertutoriales.vireobrowsertv.adblock.AdVerdict
-import com.reiniertutoriales.vireobrowsertv.adblock.AdblockRequestClassifier
 import com.reiniertutoriales.vireobrowsertv.model.BrowserTab
 import com.reiniertutoriales.vireobrowsertv.utils.BundleBytes
 import com.reiniertutoriales.vireobrowsertv.webengine.PageEngine
@@ -48,6 +45,8 @@ class WebViewPageEngine(val tab: BrowserTab) : PageEngine {
         private set
     private var container: PointerLayout? = null
     private var fullscreenView: View? = null
+    /** Of the last film this page played; its player usually starts before it goes to fullscreen. */
+    private var videoFrameRate: Float? = null
     /** The page's pointer mode before fullscreen, restored after it (D-pad mode stays D-pad mode). */
     private var pointerBeforeFullscreen = true
     /** Pending Android permission requests: code to "is it the location request". */
@@ -94,10 +93,15 @@ class WebViewPageEngine(val tab: BrowserTab) : PageEngine {
         tab.historyRestorePending = false
     }
 
-    override fun load(url: String) { invalidateHistoryRestore(); webView?.loadUrl(url) }
+    override fun load(url: String) {
+        invalidateHistoryRestore()
+        webView?.permissions?.forgetDenials()
+        webView?.loadUrl(url)
+    }
     override fun reload() {
         val view = webView ?: return
         invalidateHistoryRestore()
+        view.permissions.forgetDenials()
         // Reload can be requested while the disk history is still being read.
         if (view.url == null) view.loadUrl(tab.url) else view.reload()
     }
@@ -274,21 +278,6 @@ class WebViewPageEngine(val tab: BrowserTab) : PageEngine {
         permissionRequests[code] = location to generation
     }
 
-    /** The request classified once and matched once (or found in the decision cache). */
-    internal fun adVerdict(request: WebResourceRequest, page: Uri): AdVerdict {
-        val target = blocking ?: return AdVerdict.ALLOW
-        val url = request.url
-        val mainFrame = request.isForMainFrame
-        val method = request.method ?: "GET"
-        val headers = request.requestHeaders.orEmpty()
-        return target.adVerdict(
-            url,
-            AdblockRequestClassifier.classify(url, headers, mainFrame, method),
-            AdblockRequestClassifier.pageContext(url, page, mainFrame, headers),
-            method,
-        )
-    }
-
     internal fun onCreateWindow(dialog: Boolean, userGesture: Boolean): BrowserWebView? =
         window?.createWindow(dialog, userGesture) as? BrowserWebView
 
@@ -338,7 +327,15 @@ class WebViewPageEngine(val tab: BrowserTab) : PageEngine {
         // focusable descendants come first, then the view itself, never the hidden page.
         view.isFocusableInTouchMode = true
         if (!view.hasFocus() && !view.requestFocus(View.FOCUS_DOWN)) view.requestFocus()
+        videoFrameRate?.let { window?.onVideoFrameRate(it) }
     }
+
+    internal fun onVideoFrameRate(rate: Float) {
+        videoFrameRate = rate
+        if (fullscreenView != null) window?.onVideoFrameRate(rate)
+    }
+
+    internal fun forgetVideoFrameRate() { videoFrameRate = null }
 
     /**
      * Puts the page back. With [restoreBrowserControls] the window restores its controls, navigation
@@ -389,6 +386,8 @@ class WebViewPageEngine(val tab: BrowserTab) : PageEngine {
                 runCatching { WebView.setWebContentsDebuggingEnabled(enabled) }
                     .onFailure { Log.w(TAG, "Page debugging could not be changed", it) }
             }
+
+            override fun preconnect(origin: String) = WebViewNetwork.preconnect(origin)
 
             override val version: String
                 get() {

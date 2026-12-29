@@ -463,6 +463,26 @@ function page(filters, host = 'stream.example', setup = '') {
     batched.flush();
     vm.runInContext(`assert.equal(lookups.length, 2); assert.equal(lookups[1].classes, 'new-ad');`, batched);
 
+    // A long class list must not make the bridge reject the whole batch, including ordinary names.
+    const dense = page({}, 'news.example', `
+        var queries = [];
+        var names = Array.from({length: 800}, (_, i) => 'x'.repeat(100) + i);
+        names.push('y'.repeat(65537), 'sponsor-box');
+        document.documentElement = {nodeType: 1, id: 'banner', classList: names};
+        document.readyState = 'complete';
+        VireoBrowserTVApp.hiddenSelectors = function (url, classes, ids) {
+            queries.push({classes, ids});
+            return '[]';
+        };
+    `);
+    dense.flush();
+    vm.runInContext(`
+        assert.equal(queries.length, 2);
+        assert.ok(queries.every(q => q.classes.length + q.ids.length <= 65536));
+        assert.equal(queries.map(q => q.ids).join(''), 'banner');
+        assert.deepEqual(queries.flatMap(q => q.classes.split(' ')), names.filter(n => n.length <= 65536));
+    `, dense);
+
     // Repeated attribute records expose only the current DOM value. Read each target once
     // per delivery and wake the browser only when there are names to look up.
     const attributeBurst = page({}, 'stream.example', `
@@ -548,9 +568,37 @@ function page(filters, host = 'stream.example', setup = '') {
     `, generic);
     generic.flush();
     vm.runInContext(`
-        assert.deepEqual(document.sheets[0].rules, ['.ad-box{display:none!important}', '.ad-box > p{display:none!important}']);
         assert.equal(document.adoptedStyleSheets.length, 0);
     `, generic);
+    // Every rule leaves alone what sits off screen or is one pixel high: that is a detector's bait.
+    const rules = Array.from(generic.document.sheets[0].rules);
+    assert.deepEqual(rules.map((rule) => rule.replace(/:not\(\[style\*="[^"]+"\]\)/g, '')),
+        ['.ad-box{display:none!important}', '.ad-box > p{display:none!important}']);
+    for (const rule of rules) {
+        const spared = Array.from(rule.matchAll(/style\*="([^"]+)"/g), (match) => match[1]);
+        for (const style of ['left: -9999px', 'left:-9999px', 'top: -1000px', 'top:-5000px', 'width: 1px; height: 1px;'])
+            assert.ok(spared.some((text) => style.includes(text)), style);
+        for (const style of ['height: 100px', 'margin: -10px', 'height: 250px; width: 300px'])
+            assert.ok(!spared.some((text) => style.includes(text)), style);
+    }
+
+    // An empty block added to the body is a detector's bait: it is read only once it has content.
+    const bait = page({}, 'stream.example', `
+        document.documentElement = {nodeType: 1, id: '', classList: ['page']};
+        document.body = {}; document.readyState = 'complete';
+        var asked = [];
+        VireoBrowserTVApp.hiddenSelectors = function (url, classes) { asked.push(classes); return '[]'; };
+        var block = {nodeType: 1, nodeName: 'DIV', id: '', classList: ['ad-box'], parentNode: document.body, textContent: ' ', firstElementChild: null};
+    `);
+    vm.runInContext(`observers[0].fn([{type: 'childList', target: document.body, addedNodes: [block]}]);`, bait);
+    bait.flush();
+    vm.runInContext(`
+        assert.ok(!asked.includes('ad-box'), 'The empty block is left alone');
+        block.firstElementChild = {nodeType: 1, id: '', classList: ['creative']};
+        observers[0].fn([{type: 'childList', target: block, addedNodes: [block.firstElementChild]}]);
+    `, bait);
+    bait.flush();
+    vm.runInContext(`assert.ok(asked.join(' ').includes('ad-box'), 'A block with an ad in it is read');`, bait);
 
     // The subtree budget counts distinct roots, not repeated notifications at the limit.
     vm.runInContext(`

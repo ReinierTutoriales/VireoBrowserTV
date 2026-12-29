@@ -1,0 +1,24 @@
+package com.reiniertutoriales.vireobrowsertv.webengine.webview
+
+import android.webkit.WebView
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+import com.reiniertutoriales.vireobrowsertv.adblock.InjectedScript
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * Registers the video scripts at document start in every frame (players usually live in iframes).
+ * They must see the player from the beginning, so WebView versions without document-start scripts
+ * go without them.
+ */
+internal object VideoScripts {
+    private val sources = ConcurrentHashMap<String, String>()
+
+    fun install(view: WebView, asset: String) {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return
+        val source = sources.getOrPut(asset) {
+            InjectedScript.prepare(view.context.assets.open(asset).bufferedReader().use { it.readText() })
+        }
+        WebViewCompat.addDocumentStartJavaScript(view, source, setOf("*"))
+    }
+}

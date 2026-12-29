@@ -24,10 +24,16 @@ internal class BrowserChromeClient(private val view: BrowserWebView) : WebChrome
     private var fullscreen: CustomViewCallback? = null
     private var filePicked: ValueCallback<Array<Uri>>? = null
 
-    /** Answers a script dialog itself when dialogs are blocked; false lets WebView show it. */
+    /**
+     * Answers a script dialog itself when dialogs are blocked, or when this page is not the one shown (a
+     * pop-up still being checked, or its opener); false lets WebView show it.
+     */
     private fun blockDialog(result: JsResult): Boolean {
-        if (window?.blocksDialogs != true) return false
-        window?.onDialogBlocked(false)
+        val shown = window
+        if (shown != null) {
+            if (!shown.blocksDialogs) return false
+            shown.onDialogBlocked(false)
+        }
         result.cancel()
         return true
     }

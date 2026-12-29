@@ -5,6 +5,8 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
+import android.os.SystemClock
 import android.util.Log
 import android.view.View
 import android.view.WindowManager
@@ -24,7 +26,10 @@ import com.reiniertutoriales.vireobrowsertv.model.Download
 import com.reiniertutoriales.vireobrowsertv.model.SiteSettings
 import com.reiniertutoriales.vireobrowsertv.model.PopupGuard
 import com.reiniertutoriales.vireobrowsertv.model.BrowserTab
+import com.reiniertutoriales.vireobrowsertv.service.downloads.FileTransfer
 import com.reiniertutoriales.vireobrowsertv.utils.FileNames
+import com.reiniertutoriales.vireobrowsertv.utils.FullscreenBack
+import com.reiniertutoriales.vireobrowsertv.utils.VideoFrameRate
 import com.reiniertutoriales.vireobrowsertv.utils.toast
 import com.reiniertutoriales.vireobrowsertv.webengine.PageEngine
 import com.reiniertutoriales.vireobrowsertv.webengine.PagePoint
@@ -72,8 +77,27 @@ internal class TabWindow(private val browser: MainActivity, private val tab: Bro
         startDownload(url, FileNames.guessFileName(url, null, type), type, tab.engine.userAgent, 0L)
     }
 
-    private fun startDownload(url: String, name: String, mimeType: String?, userAgent: String?, length: Long) =
-        download(Download(url, name, null, Download.AfterDownload.NOP, mimeType, tab.url, userAgent, null, length))
+    private fun startDownload(url: String, name: String, mimeType: String?, userAgent: String?, length: Long) {
+        val request = Download(url, name, null, Download.AfterDownload.NOP, mimeType, tab.url, userAgent, null, length)
+        // A window opened only for the download has no address of its own.
+        val page = tab.url.takeUnless { it.isBlank() || it == "about:blank" } ?: tab.opener?.url
+        if (FileTransfer.losesEncryption(page, url)) confirmUnencrypted(request) else download(request)
+    }
+
+    private var unencryptedPrompt: TvDialog? = null
+
+    /** One question at a time; the safe answer has the focus. */
+    private fun confirmUnencrypted(request: Download) {
+        if (unencryptedPrompt != null) return
+        unencryptedPrompt = TvDialog.Builder(browser)
+            .setTitle(R.string.warning_title)
+            .setMessage(browser.getString(R.string.download_unencrypted) + "\n\n" + request.filename +
+                "\n" + request.url.toUri().host.orEmpty())
+            .setPositiveButton(R.string.link_download) { _, _ -> download(request) }
+            .setNegativeButton(R.string.action_cancel, null)
+            .setOnDismissListener { unencryptedPrompt = null }
+            .show()
+    }
 
     // Page state
 
@@ -115,8 +139,16 @@ internal class TabWindow(private val browser: MainActivity, private val tab: Bro
         return shown
     }
 
-    override fun interceptNavigation(url: String): Boolean {
-        return when (browser.external.classify(url)) {
+    override fun interceptNavigation(url: String, userGesture: Boolean): Boolean {
+        val navigation = browser.external.classify(url)
+        if (navigation == ExternalApps.Navigation.LOAD) return false
+        // An ad frame or a timer could otherwise repeat the question as fast as it is answered.
+        if (navigation != ExternalApps.Navigation.BLOCK && !userGesture) {
+            Log.i(TAG, "Another app requested without a press")
+            onDialogBlocked(newTab = false)
+            return true
+        }
+        return when (navigation) {
             ExternalApps.Navigation.LOAD -> false
             ExternalApps.Navigation.BLOCK -> true
             ExternalApps.Navigation.ASK_INTENT -> true.also { browser.runOnUiThread { browser.external.askToOpenIntentUrl(url) } }
@@ -184,7 +216,9 @@ internal class TabWindow(private val browser: MainActivity, private val tab: Bro
 
 
     override fun onRendererGone() {
-        if (isShownTab) browser.changeTab(tab)
+        val repeated = tab.losesRendererRepeatedly(SystemClock.elapsedRealtime())
+        if (!isShownTab) return
+        if (repeated) browser.offerCrashedPage(tab) else browser.changeTab(tab)
     }
 
     override fun onMainFrameNetworkError(url: String) = browser.localNetwork.onMainFrameNetworkError(tab, url)
@@ -304,6 +338,7 @@ internal class TabWindow(private val browser: MainActivity, private val tab: Bro
     private var systemBarsBeforeFullscreen: Int? = null
     private var systemBarsBehaviorBeforeFullscreen = WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
     private var keepScreenOnBeforeFullscreen = false
+    private var fullscreenBack: FullscreenBack? = null
 
     // Fullscreen
 
@@ -333,11 +368,19 @@ internal class TabWindow(private val browser: MainActivity, private val tab: Bro
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             hide(WindowInsetsCompat.Type.systemBars())
         }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            fullscreenBack = FullscreenBack(window.onBackInvokedDispatcher) { browser.backPresses.sendSystemBack() }
+        }
         browser.isFullscreen = true
+    }
+
+    override fun onVideoFrameRate(rate: Float) {
+        if (isShownTab && browser.config.matchVideoFrameRate) VideoFrameRate.match(browser, rate)
     }
 
     override fun onExitFullscreen(restoreControls: Boolean) {
         val window = browser.window
+        VideoFrameRate.restore(browser)
         if (!keepScreenOnBeforeFullscreen && !browser.config.keepScreenOn) {
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
@@ -350,6 +393,8 @@ internal class TabWindow(private val browser: MainActivity, private val tab: Bro
                 hide(WindowInsetsCompat.Type.systemBars() and visible.inv())
             }
         }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) fullscreenBack?.release()
+        fullscreenBack = null
         browser.isFullscreen = false
         if (previewDeferredForFullscreen) {
             previewDeferredForFullscreen = false

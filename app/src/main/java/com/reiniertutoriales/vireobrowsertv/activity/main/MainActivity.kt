@@ -201,11 +201,19 @@ open class MainActivity : ComponentActivity() {
         }
         adBlocker.listLoading.observe(lifecycle) { tabStore.currentTab.value?.let(::updateAdblockStatus) }
         adBlocker.updateResult.observe(lifecycle) { tabStore.currentTab.value?.let(::updateAdblockStatus) }
-        tabStore.openTabs.observe(this, false) { tabs ->
-            if (tabs.isEmpty()) vb.pageContainer.removeAllViews()
-            val selected = tabs.indexOf(tabStore.currentTab.value).coerceAtLeast(0)
-            vb.controlsHost.setTabs(tabs.toList(), selected)
-        }
+        tabStore.openTabs.observe(this, false, ::showTabsInStrip)
+    }
+
+    /**
+     * The strip after a tab opened or closed. It stays on the tab being previewed, whatever its position
+     * is now: a pop-up that opens or closes meanwhile must not hand the next command to the shown tab (N06).
+     */
+    @VisibleForTesting
+    internal fun showTabsInStrip(tabs: List<BrowserTab>) {
+        if (tabs.isEmpty()) vb.pageContainer.removeAllViews()
+        val previewed = if (overlayVisible) vb.controlsHost.selectedTabBeforeUpdate?.takeIf { it in tabs } else null
+        val selected = tabs.indexOf(previewed ?: tabStore.currentTab.value).coerceAtLeast(0)
+        vb.controlsHost.setTabs(tabs.toList(), selected)
     }
 
     /** Reads the stored state, then shows the tab the intent asks for, or the selected one, or a new home tab. */
@@ -533,35 +541,73 @@ open class MainActivity : ComponentActivity() {
     @VisibleForTesting
     internal fun configureBrowserControls() {
         vb.controlsHost.onSubmitAddress = { target ->
-            onUrlInputDone()
-            search(target)
+            closeSuggestions()
+            onStripTab { search(target) }
         }
         vb.controlsHost.onCancelAddress = { onAddressInputCancelled() }
         vb.controlsHost.onAddressDraftChanged = { onAddressTyped(it) }
         vb.controlsHost.onFocusSuggestions = { focusSuggestions() }
+        vb.controlsHost.onAddressEditingChanged = { editing -> warmup.onFocus(config.searchAddress.value.takeIf { editing }) }
+        vb.vSuggestions.onFocusedUrl = { warmup.onFocus(it) }
         vb.vSuggestions.onPick = { vb.controlsHost.submit(it.url) }
         vb.vSuggestions.onExitUp = { vb.controlsHost.focusAddressEditor() }
         val actions = BrowserCommandActions(
-            back = { closeCapsule(); navigateBack() },
-            forward = { closeCapsule(); tabStore.currentTab.value?.engine?.let { if (it.canGoForward) it.forward() } },
-            reload = { closeCapsule(); refresh() },
-            home = { closeCapsule(); navigate(browserSettings.homePage) },
+            back = { onStripTab { navigateBack() } },
+            forward = { onStripTab { tabStore.currentTab.value?.engine?.let { if (it.canGoForward) it.forward() } } },
+            reload = { onStripTab { refresh() } },
+            home = { onStripTab { navigate(browserSettings.homePage) } },
             shield = { commitStripSelection(); toggleBlockerForTab() },
             shieldDetails = { commitStripSelection(); showBlockerDetails() },
             menu = { showAppMenu() },
         )
         vb.controlsHost.bindActions(actions)
+        // A capsule opened after a mouse or air remote click could not take the focus: it does with the
+        // first key, or the page behind would keep it and the D-pad would reach no control.
+        vb.root.viewTreeObserver.addOnTouchModeChangeListener { touching ->
+            if (!touching && overlayVisible) vb.controlsHost.takeFocus()
+        }
+    }
+
+    /**
+     * N06: a capsule command acts on the tab the strip shows, which may only be previewed. That tab is
+     * opened first and the capsule closes on it.
+     */
+    private fun onStripTab(command: () -> Unit) {
+        commitStripSelection()
+        closeCapsule()
+        afterHistoryRestore(command)
+    }
+
+    /**
+     * A remote shortcut for navigation. With another tab previewed it acts on that one, like the capsule's
+     * buttons (N06); otherwise on the shown tab, and an open capsule stays open.
+     */
+    internal fun runShortcut(command: () -> Unit) {
+        val previewed = tabAtStripSelection()
+        if (overlayVisible && previewed != null && previewed !== tabStore.currentTab.value) onStripTab(command)
+        else afterHistoryRestore(command)
+    }
+
+    /** Runs [command] once the shown tab has its history: a navigation before that would discard it. */
+    private fun afterHistoryRestore(command: () -> Unit) {
+        val restoring = tabStore.restoreJob?.takeIf { it.isActive } ?: return command()
+        val tab = tabStore.currentTab.value
+        lifecycleScope.launch {
+            restoring.join()
+            if (tabStore.currentTab.value === tab) command()
+        }
     }
 
     fun showAppMenu() = AppMenuPanel(this, appMenuEntries(), ::runAppMenuEntry).show()
 
     private fun runAppMenuEntry(entry: AppMenuEntry) = when (entry) {
-        AppMenuEntry.HISTORY -> showHistory()
-        AppMenuEntry.FAVORITES -> showFavorites()
+        // The page picked there opens in the tab the strip shows (N06).
+        AppMenuEntry.HISTORY -> { commitStripSelection(); showHistory() }
+        AppMenuEntry.FAVORITES -> { commitStripSelection(); showFavorites() }
         AppMenuEntry.DOWNLOADS -> showDownloads()
         AppMenuEntry.INCOGNITO -> togglePrivateMode()
         AppMenuEntry.SETTINGS -> showSettings()
-        AppMenuEntry.CLOSE_TAB -> closeTab(tabStore.currentTab.value)
+        AppMenuEntry.CLOSE_TAB -> closeTab(tabAtStripSelection() ?: tabStore.currentTab.value)
         AppMenuEntry.CLOSE_APPLICATION -> closeWindow()
     }
 
@@ -658,11 +704,6 @@ open class MainActivity : ComponentActivity() {
 
     fun search(text: String) = navigate(AddressInput.resolve(text, config.searchAddress.value))
 
-    fun onUrlInputDone() {
-        closeSuggestions()
-        closeCapsule()
-    }
-
     fun onAddressTyped(text: String) {
         suggestionsLookup?.cancel()
         suggestionsLookup = lifecycleScope.launch {
@@ -690,6 +731,8 @@ open class MainActivity : ComponentActivity() {
     }
 
     // Navigation
+
+    internal val warmup = ConnectionWarmup({ lifecycleScope }, { !config.privateBrowsing }, Engines::preconnect)
 
     fun navigate(url: String) {
         val tab = tabStore.currentTab.value
@@ -821,6 +864,23 @@ open class MainActivity : ComponentActivity() {
         nativeHome?.update(tabStore.currentTab.value)
     }
 
+    /** [tab]'s page keeps ending its renderer: loading it again is the user's choice, never automatic. */
+    internal fun offerCrashedPage(tab: BrowserTab) {
+        if (isFinishing || isDestroyed) return
+        fun isShown() = !tab.closed && tabStore.currentTab.value === tab
+        // Home opens beside it: this tab keeps its address and stays unloaded until it is chosen again.
+        fun goHome() {
+            if (isShown()) openInNewTab(Config.HOME_URL_ALIAS, tabStore.openTabs.indexOf(tab) + 1, navigateImmediately = true)
+        }
+        TvDialog.Builder(this)
+            .setTitle(R.string.warning_title)
+            .setMessage(R.string.page_keeps_crashing)
+            .setNegativeButton(R.string.page_back_home) { _, _ -> goHome() }
+            .setPositiveButton(R.string.page_retry) { _, _ -> if (isShown()) changeTab(tab) }
+            .setOnCancelListener { goHome() }
+            .show()
+    }
+
     /** The tab's WebView, or null after telling the user that this device has no usable WebView. */
     internal fun createWebView(tab: BrowserTab): View? {
         val view = try {
@@ -906,7 +966,11 @@ open class MainActivity : ComponentActivity() {
         when {
             tab == null -> openInNewTab(browserSettings.homePage, if (vb.controlsHost.current < 0) 0 else tabStore.openTabs.size,
                 closeCapsuleAfter = true, navigateImmediately = true)
-            !tab.selected -> changeTab(tab)
+            !tab.selected -> {
+                changeTab(tab)
+                // Behind a capsule that stays open, the live page replaces the picture of the preview.
+                lifecycleScope.launch { showPreview(tab) }
+            }
         }
     }
 
@@ -991,7 +1055,7 @@ open class MainActivity : ComponentActivity() {
         tab.engine.setAdBlocking(blocking)
         onPageViewChanged(tab)
         if (blocking && !adBlocker.hasActiveRules && !adBlocker.listLoading.value) adBlocker.loadBlockList(true)
-        refresh()
+        afterHistoryRestore { refresh() }
     }
 
     private suspend fun choosePopupPolicy() {

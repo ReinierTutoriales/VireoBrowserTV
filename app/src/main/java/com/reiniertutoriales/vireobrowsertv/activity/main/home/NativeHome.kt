@@ -591,6 +591,7 @@ internal class NativeHome(private val browser: MainActivity, private val host: F
             LaunchedEffect(Unit) {
                 runCatching { searchFocus.requestFocus() }
                 keyboard?.show()
+                browser.warmup.onFocus(HomeShortcuts.SEARCH)
             }
         } else {
             Box(
@@ -657,6 +658,8 @@ internal class NativeHome(private val browser: MainActivity, private val host: F
         val focused by interaction.collectIsFocusedAsState()
         val hovered by interaction.collectIsHoveredAsState()
         val pressed by interaction.collectIsPressedAsState()
+        // OK on this card opens its site, except while the cards are being arranged.
+        LaunchedEffect(focused, editing) { if (focused) browser.warmup.onFocus(tile.url.takeIf { !editing }) }
         val surface = when {
             focused || pressed -> TvControlColors.CardFocused
             hovered -> TvControlColors.Hovered
