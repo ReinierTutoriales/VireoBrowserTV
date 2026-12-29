@@ -670,6 +670,92 @@ Descartado:
 - Bloquear todos los `sendBeacon`: algunas webs guardan con ellos por dónde va un vídeo.
 - Una lista propia con las telemetrías sueltas: habría que mantenerla a mano y cambian sin aviso.
 
+## Velocidad de carga: conexión anticipada y caché (2026-12-28)
+
+Medido en GitHub Actions con un emulador API 37 (WebView 145, 40 ms de latencia añadida), versiones
+alternadas. Sirve para comparar versiones; no es una medida en TV. La ejecución es
+[52400314596](https://github.com/ReinierTutoriales/VireoBrowserTV/actions/runs/52400314596), de la rama
+`medicion/conexion-anticipada`.
+
+| Cambio | Motivo | Comprobación |
+|---|---|---|
+| Al enfocar una tarjeta de Inicio o una sugerencia durante 200 ms, y al empezar a escribir una búsqueda, se abre la conexión con ese servidor sin pedir la página (`ConnectionWarmup`) | Buscar el servidor y negociar TLS ocupa el tiempo en que el foco ya señala el destino | `ConnectionWarmupTest`, `AddressSuggestionsFocusTest`, `NativeHomeTest` y la medición de abajo |
+| Nunca en modo privado, que se comprueba al recibir el foco y otra vez justo antes de conectar; tampoco con nombres locales ni direcciones IP | Un destino que no se abre no debe saber que se miró, y la red de casa no se sondea | `ConnectionWarmupTest` |
+| La caché web pasa a 128 MB donde WebView permite elegirla (151 o posterior), con 1 GB libre además de lo que ocupará. Con menos espacio vuelve al tamaño de WebView, y nunca se reduce uno mayor. El proceso privado no la cambia (`WebViewNetwork.sizeCache`) | Con 20 MB, la segunda visita vuelve a descargar casi todo | `WebCacheSizeTest` y la medición de abajo |
+
+Conexión anticipada, `baecf01` frente a la 3.1.14: ocho webs abiertas con el mando desde Inicio, 48 cargas
+por versión, medianas. El foco estuvo más de un segundo en la tarjeta: si se pulsa OK al llegar, la ganancia es menor.
+
+| | 3.1.14 | Con conexión anticipada |
+|---|---|---|
+| Primera respuesta | 507 ms | 150 ms |
+| Primer contenido visible | 1026 ms | 630 ms |
+| Carga completa | 2410 ms | 2046 ms |
+
+Las ocho mejoran en las tres medidas.
+
+Caché, 13 webs visitadas dos veces, tres rondas por tamaño. El tamaño se fijó con una opción de Chromium,
+porque la WebView del emulador no tiene la API. Segunda visita, mínimo y máximo de las rondas:
+
+| | Tamaño de WebView | 128 MB |
+|---|---|---|
+| Descargado | 56–62 MB | 7–10 MB |
+| Peticiones a la red | 1132–1403 | 334–366 |
+| Primer contenido visible | 732–952 ms | 668–700 ms |
+| Documento listo | 1822–1894 ms | 1143–1245 ms |
+| Carga completa | 2663–2745 ms | 1997–2818 ms |
+
+La primera visita no mejora y la carga completa no muestra una ganancia clara. En disco, contando el código
+compilado, pasa de unos 38 MB a entre 158 y 189 MB.
+
+La API se probó con la aplicación en marcha en un emulador API 34 con una compilación de Chromium WebView
+162 ([52424062594](https://github.com/ReinierTutoriales/VireoBrowserTV/actions/runs/52424062594), rama
+`auditoria/cache-ampliada`). Una página local descarga 90 archivos de 1 MB:
+
+- La segunda visita, en un proceso nuevo, no descarga ninguno; la 3.1.14 vuelve a descargar 78.
+- Con unos 670 MB libres vuelve al tamaño de WebView, y al recuperar el espacio se amplía otra vez.
+- El modo privado usa su propia caché, que no se amplía ni lee la normal.
+- En esa versión el tamaño de WebView ya no es fijo: la 3.1.14 ocupó 19 MB en el primer arranque y 73 en el
+  segundo. Donde WebView elija más, la ganancia será menor.
+
+Esa compilación lleva aserciones que las publicadas no ejecutan. Una cierra la aplicación, también la 3.1.14,
+si una página necesita WebView antes de que acabe su arranque asíncrono (`StartupTasksRunner`). La prueba lo evita
+con `--webview-run-startup-tasks-sync`. En el código de WebView, la línea que sigue a esa aserción ya trata el caso.
+
+### Lo que WebView usa ya sin que la aplicación lo active
+
+Con WebView 145 y 13 webs, unas 1820 peticiones de red por ronda: 22 % por HTTP/3, 75 % por HTTP/2 y cuatro
+peticiones por HTTP/1.1. Salvo 21 por ronda, las conexiones usan TLS 1.3 o QUIC, casi siempre con intercambio de
+claves poscuántico (X25519MLKEM768). Las respuestas comprimidas llegan en Brotli, gzip y Zstandard. El servidor de
+cada web elige entre ellos; el DNS privado es un ajuste de Android.
+
+### Descartado tras medirlo
+
+| Idea | Resultado | Decisión |
+|---|---|---|
+| Atrás instantáneo (`BackForwardCache` de WebView, apagado de serie) | Ocho de nueve webs vuelven sin recargar, en unos 50 ms; sin él, el primer contenido tarda 357–422 ms. El proceso de la página pasa de 235–259 MB a 357–369 MB ([52420451745](https://github.com/ReinierTutoriales/VireoBrowserTV/actions/runs/52420451745)) | No se activa: unos 110 MB más, con las TV de poca memoria como límite, por unas décimas de segundo |
+| Probar HTTP/3 desde la primera visita | Las mismas peticiones por HTTP/3 (389–395 frente a 394–399 por ronda) y sin ventaja: el primer contenido mejora en 6 de 14 webs y la carga en 8 ([52425287905](https://github.com/ReinierTutoriales/VireoBrowserTV/actions/runs/52425287905)) | No se añade `Profile.preferQuicFor`. El Chromium actual ya lo intenta de serie |
+
+Cargar páginas enteras por adelantado no se ha medido ni se usa: gasta memoria y habría que demostrar antes que
+esas peticiones pasan por el bloqueador.
+
+### Todo junto frente a la 3.1.14
+
+`integracion/revision-conjunta` (`af77a18d`: bloqueador, seguridad, repaso y conexión anticipada, sin la caché
+ampliada) abierta igual que arriba con el mando, con el bloqueador activo y WebView 145. Siete webs, medianas de 41
+y 42 cargas ([52425287905](https://github.com/ReinierTutoriales/VireoBrowserTV/actions/runs/52425287905)):
+
+| | 3.1.14 | Unión |
+|---|---|---|
+| Primera respuesta | 363 ms | 136 ms |
+| Primer contenido visible | 908 ms | 552 ms |
+| Carga completa | 2203 ms | 1799 ms |
+
+El primer contenido mejora en las siete. La carga completa mejora en seis; Speedtest pasa de 1813 a 1932 ms. La
+Vanguardia quedó fuera: respondió con una página casi vacía a las dos versiones.
+
+Pendiente: medir memoria y tiempos en una TV.
+
 ## Segunda auditoría de código (2026-12-23)
 
 - Una sublista con título y sin reglas todavía se acepta. uBlock Origin incluyó el 2026-12-28 `filters-2027.txt`
