@@ -18,9 +18,20 @@
     var PAUSE = 60000; // A short pause goes on filling, as people expect of it; a long one is somebody who left.
     var fetchNative = window.fetch, now = performance.now.bind(performance);
     var proto = XMLHttpRequest.prototype, header = proto.getResponseHeader, listen = EventTarget.prototype.addEventListener;
-    var segments = new Map(), lists = new Map(), requests = new WeakMap();
+    var segments = new Map(), lists = new Map(), requests = new WeakMap(), heard = new WeakSet(), unstorable = new Set();
     var loading = 0, last = null, own = null, resting = 0, kept = 0, viewing = 0;
 
+    /** Whether the filters of this page keep its own requests for this address from leaving. */
+    function filtered(url) {
+        return (shared.prevented || []).some(function (matches) { return matches({url: url, method: 'GET'}); });
+    }
+    /** Ends it for this list; [lasting] also when the player asks for the same one again, whatever its token. */
+    function refuse(list, lasting) {
+        list.refused = true;
+        if (!lasting) return;
+        unstorable.add(list.name);
+        if (unstorable.size > 50) unstorable.delete(unstorable.values().next().value);
+    }
     function drop(address) {
         var list = lists.get(address);
         if (!list) return;
@@ -35,6 +46,8 @@
         if (typeof text !== 'string' || text.lastIndexOf('#EXTM3U', 1) === -1 || text.indexOf('#EXT-X-ENDLIST') === -1 ||
             text.indexOf('#EXT-X-BYTERANGE') !== -1) return;
         var list = [];
+        list.name = address.split('?')[0];
+        if (unstorable.has(list.name)) return;
         for (var from = 0, to; from < text.length; from = to + 1) {
             to = text.indexOf('\n', from);
             if (to < 0) to = text.length;
@@ -72,6 +85,7 @@
             var segment = from.list[i];
             // What the player sends to one server, such as a key, is not for another one.
             if (from.personal && new URL(segment.url).origin !== from.origin) return;
+            if (filtered(segment.url)) return;
             // One that does not fit is not started: what was read of it would be thrown away.
             if ((segment.size || usual) > left) return;
             if (!segment.time) {
@@ -80,7 +94,8 @@
                 try {
                     var answer = await fetchNative.call(window, segment.url, {signal: request.abort.signal, priority: 'low',
                         credentials: from.credentials, headers: from.headers, redirect: from.personal ? 'error' : 'follow'});
-                    if (answer.status !== 200 || !storable(function (name) { return answer.headers.get(name); })) { list.refused = true; request.abort.abort(); return; }
+                    var fine = answer.status === 200;
+                    if (!fine || !storable(function (name) { return answer.headers.get(name); })) { refuse(list, fine); request.abort.abort(); return; }
                     segment.size = +answer.headers.get('content-length') || 0;
                     if (segment.size > left) { request.abort.abort(); return; }
                     var reader = answer.body.getReader();
@@ -92,7 +107,7 @@
                     segment.size = bytes;
                     segment.time = Math.max(now() - start, 1);
                 } catch (_) {
-                    if (!request.abort.signal.aborted) list.refused = true;
+                    if (!request.abort.signal.aborted) refuse(list, false);
                     return;
                 } finally { own = null; }
             }
@@ -122,9 +137,10 @@
         // Asked for by a player that was closed while it arrived.
         if (xhr.status !== 200 || request.viewing !== viewing) return;
         var segment = found.list[found.index];
+        if (filtered(segment.url)) return;
         // It was stored but had to be downloaded again: this server or cache does not keep it.
         if (segment.time > 300) found.list.misses = now() - request.start > segment.time / 2 ? (found.list.misses || 0) + 1 : 0;
-        if (found.list.misses > 1 || !storable(function (name) { return header.call(xhr, name); })) { found.list.refused = true; return; }
+        if (found.list.misses > 1 || !storable(function (name) { return header.call(xhr, name); })) { refuse(found.list, true); return; }
         segment.size = +header.call(xhr, 'content-length') || segment.size;
         last = {list: found.list, index: found.index, headers: request.headers, credentials: xhr.withCredentials ? 'include' : 'same-origin',
             origin: new URL(segment.url).origin, personal: xhr.withCredentials || Object.keys(request.headers).length > 0};
@@ -138,8 +154,9 @@
             return result;
         } }), proto[name]);
     }
-    function leave() { viewing++; last = null; yieldNow(); }
-    function playing() { return Array.from(document.querySelectorAll('video')).some(function (video) { return !video.paused; }); }
+    function playing(except) { return Array.from(document.querySelectorAll('video')).some(function (video) { return video !== except && !video.paused; }); }
+    // A preview or an ad that ends beside the film is not the end of the film.
+    function leave(event) { if (!playing(event.target)) { viewing++; last = null; yieldNow(); } }
     // Nobody is watching: the page is in the background, the video ended, was closed or changed, or is on a long pause.
     document.addEventListener('visibilitychange', function () { if (document.hidden) yieldNow(); else readAhead(); });
     document.addEventListener('emptied', leave, true);
@@ -154,10 +171,14 @@
         readAhead();
     }, true);
     wrap('open', function (xhr, args) {
-        if (String(args[0]).toUpperCase() !== 'GET') { requests.delete(xhr); return; }
-        var known = requests.has(xhr);
+        // Opened again while it was loading: the earlier request ends without any event.
+        var before = requests.get(xhr);
+        if (before && before.found) loading--;
+        requests.delete(xhr);
+        if (String(args[0]).toUpperCase() !== 'GET') return;
         requests.set(xhr, {url: new URL(args[1], document.baseURI).href, headers: {}, start: 0, found: null});
-        if (known) return;
+        if (heard.has(xhr)) return;
+        heard.add(xhr);
         listen.call(xhr, 'loadstart', function () { if (requests.has(xhr)) onStart.call(xhr); });
         listen.call(xhr, 'loadend', function () { if (requests.has(xhr)) onEnd.call(xhr); });
     });
