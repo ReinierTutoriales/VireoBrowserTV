@@ -4,6 +4,7 @@ import android.net.Uri
 import com.reiniertutoriales.vireobrowsertv.VireoBrowserTVApp
 import com.reiniertutoriales.vireobrowsertv.adblock.AdVerdict
 import com.reiniertutoriales.vireobrowsertv.adblock.ContentBlocker
+import com.reiniertutoriales.vireobrowsertv.adblock.RustAdBlockEngine
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -176,4 +177,68 @@ class AdblockDecisionCacheTest {
         }
     }
 
+    /** Rules freed by a list update just as a request starts using them, as the native engine frees them. */
+    private class ReplacedMidway(private val replace: () -> Unit) : ContentBlocker {
+        override var isReleased = false
+            private set
+        override fun release() { isReleased = true }
+        private fun <T> freed(empty: T): T { replace(); check(isReleased); return empty }
+        override fun shouldBlock(url: Uri, type: String?, baseHost: String) = freed(false)
+        override fun pageFilters(pageUrl: String) = freed("")
+        override fun hiddenSelectors(pageUrl: String, classes: String, ids: String) = freed("[]")
+        override fun serialize(file: File) = true
+    }
+
+    @Test fun aRequestCaughtByAListUpdateIsAnsweredByTheNewRules() {
+        val ad = Uri.parse("https://ads.test/banner")
+        val page = Uri.parse("https://page.test")
+        val updated = object : ContentBlocker {
+            override fun shouldBlock(url: Uri, type: String?, baseHost: String) = true
+            override fun pageFilters(pageUrl: String) = "filters"
+            override fun hiddenSelectors(pageUrl: String, classes: String, ids: String) = "[\".ad\"]"
+            override fun serialize(file: File) = true
+        }
+        fun <T> duringUpdate(query: (AdBlocker) -> T): T {
+            val model = AdBlocker(autoLoad = false)
+            return try {
+                install(model, ReplacedMidway { install(model, updated) })
+                query(model)
+            } finally { model.clear() }
+        }
+        assertTrue("request", duringUpdate { it.isAd(ad, "image", page) })
+        assertTrue("new window", duringUpdate { it.isPopupAd(ad, page) })
+        assertEquals("filters", duringUpdate { it.pageFilters("https://page.test/") })
+        assertEquals("[\".ad\"]", duringUpdate { it.hiddenSelectors("https://page.test/", "ad", "") })
+    }
+
+    @Test fun rulesFreedWithoutAReplacementAnswerOnce() {
+        val model = AdBlocker(autoLoad = false)
+        install(model, ReplacedMidway { model.clear() })
+        assertFalse(model.isAd(Uri.parse("https://ads.test/banner"), "image", Uri.parse("https://page.test")))
+    }
+
+    /** The real engine under real updates: no advertisement may pass while the rules change. */
+    @Test fun noAdPassesWhileTheNativeRulesAreReplaced() {
+        val native = RustAdBlockEngine { "[]" }
+        val model = AdBlocker(autoLoad = false)
+        val page = Uri.parse("https://page.test")
+        val passed = java.util.concurrent.atomic.AtomicInteger()
+        val stop = java.util.concurrent.atomic.AtomicBoolean()
+        install(model, requireNotNull(native.compile("||ads.test^")))
+        val requests = List(4) { thread ->
+            kotlin.concurrent.thread {
+                var n = 0
+                // A new address each time, so the decision cache never answers.
+                while (!stop.get()) if (!model.isAd(Uri.parse("https://ads.test/$thread/${n++}"), "image", page)) passed.incrementAndGet()
+            }
+        }
+        try {
+            repeat(3000) { install(model, requireNotNull(native.compile("||ads.test^"))) }
+        } finally {
+            stop.set(true)
+            requests.forEach { it.join() }
+            model.clear()
+        }
+        assertEquals(0, passed.get())
+    }
 }

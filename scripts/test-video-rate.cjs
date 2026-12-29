@@ -7,7 +7,7 @@ const script = asset('video_rate.js');
 function page({ fps = 24, round = 1e6, duration = 5400, width = 1920, skipEvery = 0, seekAt = 0 } = {}) {
     const sent = [];
     class HTMLVideoElement extends EventTarget {
-        paused = false; duration = duration; clientWidth = width; asked = 0;
+        paused = false; playbackRate = 1; duration = duration; clientWidth = width; asked = 0;
         requestVideoFrameCallback(callback) { this.asked++; this.callback = callback; }
         /** Presents [count] frames, with time stamps rounded as containers do. */
         show(count) {
@@ -19,14 +19,14 @@ function page({ fps = 24, round = 1e6, duration = 5400, width = 1920, skipEvery 
             }
         }
     }
-    const video = new HTMLVideoElement(), listeners = {}, on = (type, run) => { listeners[type] = run; };
+    const video = new HTMLVideoElement(), document = {}, listeners = {}, on = (type, run) => { listeners[type] = run; };
     const context = vm.createContext({ HTMLVideoElement, innerWidth: 1920, VireoVideo: { postMessage: (m) => sent.push(m) },
-        addEventListener: on, document: { addEventListener: on, querySelectorAll: () => [video] } });
+        addEventListener: on, document: Object.assign(document, { addEventListener: on, querySelectorAll: () => [video], fullscreenElement: null }) });
     context.window = context;
     vm.runInContext(script, context);
     assert.equal(vm.runInContext('typeof VireoVideo', context), 'undefined', 'the page never sees the bridge');
     vm.runInContext(script, context);
-    return { sent, video, fire: (type) => listeners[type]({ target: video }) };
+    return { sent, video, document, fire: (type) => listeners[type]({ target: video }) };
 }
 const play = (options, frames = 400) => { const p = page(options); p.fire('playing'); p.video.show(frames); return p; };
 
@@ -49,4 +49,26 @@ p.fire('emptied'); p.fire('playing'); p.video.show(400);
 assert.equal(p.sent.length, 2, 'another video in the same player is measured');
 p = page(); p.fire('playing'); p.fire('playing'); p.video.paused = true; p.video.show(5); p.video.paused = false; p.fire('playing'); p.video.show(400);
 assert.equal(p.sent.length, 1, 'a pause while measuring starts over');
+
+// The browser only listens in fullscreen, so what is on screen is said when it starts.
+p = play({});
+p.document.fullscreenElement = p.video; p.fire('fullscreenchange');
+assert.deepEqual(p.sent, ['24', '24'], 'entering fullscreen says the rate again');
+p.document.fullscreenElement = null; p.fire('fullscreenchange');
+assert.equal(p.sent.length, 2, 'leaving it says nothing');
+const next = (duration) => { p.sent.length = 0; p.fire('emptied'); p.video.duration = duration; p.fire('playing'); p.video.show(400); };
+next(20);
+assert.deepEqual(p.sent, [], 'an ad in the same player leaves the screen as it is');
+next(300);
+assert.deepEqual(p.sent, ['0'], 'a clip after a film does not keep the rate of the film');
+next(300);
+assert.deepEqual(p.sent, [], 'and it is said once');
+
+p = play({});
+p.sent.length = 0;
+p.video.playbackRate = 1.5; p.fire('ratechange');
+p.video.playbackRate = 1; p.fire('ratechange');
+assert.deepEqual(p.sent, ['0', '24'], 'a film played faster does not have its own rate; at normal speed it does again');
+p = page(); p.video.playbackRate = 2; p.fire('playing'); p.video.show(400);
+assert.deepEqual(p.sent, [], 'a film that starts faster changes nothing');
 console.log('Video rate checks passed');

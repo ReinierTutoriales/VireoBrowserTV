@@ -700,7 +700,6 @@ class AdBlocker @JvmOverloads constructor(
     fun verdict(url: Uri, type: String?, baseUri: Uri, method: String = "GET"): AdVerdict {
         val baseHost = baseUri.host?.lowercase(Locale.ROOT)?.trimEnd('.')?.takeIf { it.isNotEmpty() }
             ?: return AdVerdict.ALLOW
-        val current = installedClient ?: return AdVerdict.ALLOW
         val text = url.toString()
         val normalizedMethod = method.trim().uppercase(Locale.ROOT).ifEmpty { "GET" }
         // Only the known static probes bypass matching. Other paths, queries and reports use the lists.
@@ -708,21 +707,33 @@ class AdBlocker @JvmOverloads constructor(
         // Methods are short tokens; anything else is not cached.
         val key = if (text.length <= 2048 && baseHost.length <= 255 && normalizedMethod.length <= 16)
             DecisionKey(text, type, baseHost, normalizedMethod) else null
-        // LruCache is internally synchronized: cached answers never wait for a native match that
-        // another WebView thread is running.
-        key?.let { current.decisions.get(it) }?.let { return it }
-        val result = try {
-            // adblock-rust is Sync: no lock here. It serializes checks internally, which the
-            // decision cache above keeps off the path of repeated requests.
-            current.blocker.verdict(url, type, baseUri, normalizedMethod)
-        } catch (e: Exception) {
-            if (current.failureLogged.compareAndSet(false, true)) {
-                Log.e(TAG, "Adblock matcher failed; later requests can retry", e)
+        return ask { current ->
+            // LruCache is internally synchronized: cached answers never wait for a native match that
+            // another WebView thread is running.
+            key?.let { current.decisions.get(it) } ?: try {
+                // adblock-rust is Sync: no lock here. It serializes checks internally, which the
+                // decision cache above keeps off the path of repeated requests.
+                current.blocker.verdict(url, type, baseUri, normalizedMethod)
+                    .also { if (key != null) current.decisions.put(key, it) }
+            } catch (e: Exception) {
+                if (current.failureLogged.compareAndSet(false, true)) {
+                    Log.e(TAG, "Adblock matcher failed; later requests can retry", e)
+                }
+                AdVerdict.ALLOW
             }
-            return AdVerdict.ALLOW
+        } ?: AdVerdict.ALLOW
+    }
+
+    /**
+     * [query] on the installed rules, or null without any. A list update can free the rules between
+     * reading them and using them; the new ones are already installed then, and they answer instead.
+     */
+    private inline fun <T> ask(query: (InstalledClient) -> T): T? {
+        while (true) {
+            val current = installedClient ?: return null
+            val answer = query(current)
+            if (!current.blocker.isReleased || installedClient === current) return answer
         }
-        if (key != null) current.decisions.put(key, result)
-        return result
     }
 
     /** Memory pressure: decisions are rebuilt on demand, rules stay loaded. */
@@ -758,7 +769,7 @@ class AdBlocker @JvmOverloads constructor(
     }
 
     private fun matchesPopupRule(url: Uri, openerHost: String): Boolean = try {
-        installedClient?.blocker?.shouldBlock(url, "popup", openerHost) == true
+        ask { it.blocker.shouldBlock(url, "popup", openerHost) } == true
     } catch (e: Exception) {
         Log.w(TAG, "Popup matcher failed", e)
         false
@@ -772,23 +783,20 @@ class AdBlocker @JvmOverloads constructor(
      * from the JavaBridge thread by assets/adblock/page_filters.js.
      */
     fun pageFilters(pageUrl: String): String {
-        val current = installedClient ?: return "{\"pending\":true}"
         val key = pageUrl.substringBefore('#')
-        current.pageFilters.get(key)?.let { return it }
-        return try {
-            current.blocker.pageFilters(key)
-                .also { if (key.length <= 2048) current.pageFilters.put(key, it) }
-        } catch (e: Exception) {
-            ""
-        }
+        return ask { current ->
+            current.pageFilters.get(key) ?: try {
+                current.blocker.pageFilters(key)
+                    .also { if (key.length <= 2048) current.pageFilters.put(key, it) }
+            } catch (e: Exception) {
+                ""
+            }
+        } ?: "{\"pending\":true}"
     }
 
-    fun hiddenSelectors(pageUrl: String, classes: String, ids: String): String {
-        val current = installedClient ?: return "[]"
-        return try {
-            current.blocker.hiddenSelectors(pageUrl, classes, ids)
-        } catch (e: Exception) {
-            "[]"
-        }
+    fun hiddenSelectors(pageUrl: String, classes: String, ids: String): String = try {
+        ask { it.blocker.hiddenSelectors(pageUrl, classes, ids) } ?: "[]"
+    } catch (e: Exception) {
+        "[]"
     }
 }

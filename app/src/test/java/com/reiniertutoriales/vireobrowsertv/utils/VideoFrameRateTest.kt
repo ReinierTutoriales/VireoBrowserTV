@@ -2,7 +2,9 @@ package com.reiniertutoriales.vireobrowsertv.utils
 
 import com.reiniertutoriales.vireobrowsertv.utils.VideoFrameRate.Mode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class VideoFrameRateTest {
@@ -42,5 +44,14 @@ class VideoFrameRateTest {
         assertNull(hz(27.3f))
         assertNull(hz(Float.NaN))
         assertNull(hz(1000f))
+    }
+
+    @Test
+    fun theModeOfAnEarlierVideoIsNotKeptForOneItDoesNotSuit() {
+        assertTrue(VideoFrameRate.fits(24f, 24f))
+        assertTrue(VideoFrameRate.fits(30f, 60f))
+        // No video, a rate no screen has and one this mode shows unevenly: back to the normal mode.
+        for (rate in listOf(0f, Float.NaN, 27.3f, 25f, 30f, 60f)) assertFalse("$rate", VideoFrameRate.fits(rate, 24f))
+        assertEquals(60f, hz(60f, modes.first { it.hz == 24f }))
     }
 }

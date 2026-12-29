@@ -34,6 +34,9 @@ interface ContentBlocker {
     /** Frees native memory once no caller can use this instance any more. */
     fun release() {}
 
+    /** After [release] every answer is the empty one and says nothing about the rules. */
+    val isReleased: Boolean get() = false
+
     companion object {
         const val ALLOW = 0
         const val BLOCK = 1

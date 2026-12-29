@@ -85,6 +85,8 @@
     }
 
     var cloak = shared.cloak;
+    // What the rules answer in place of the network; video_ahead.js must not ask for it either.
+    var prevented = shared.prevented = [];
 
     function wrapFunction(owner, name, handler) {
         var original = owner && owner[name];
@@ -671,6 +673,7 @@
             // Without arguments uBO only logs the requests.
             if (!props && !body) return;
             var matches = requestMatcher(props), answer = responseProps(type, trusted);
+            prevented.push(matches);
             wrapFunction(window, 'fetch', function (target, self, args) {
                 var input = args[0], init = args[1] || {};
                 var details = { url: '', method: 'GET' };
@@ -806,6 +809,7 @@
             if (!proto || (!props && !body)) return;
             if (!xhrAnswers) hookXhrStubs(proto);
             xhrStubs.push({ matches: requestMatcher(props), body: body, trusted: trusted });
+            prevented.push(xhrStubs[xhrStubs.length - 1].matches);
         };
     }
     scriptlets['no-xhr-if'] = xhrStubber(false);
