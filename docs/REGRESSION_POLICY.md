@@ -261,7 +261,7 @@ local: `scripts/test-remote-journeys.py`, 22 recorridos de pestañas, cápsula, 
 historial, favoritos, ajustes, incógnito, cierre del proceso, caída del motor web, permisos, DLNA y anuncio de la
 TV para Cast. Con la 3.1.14, 8 de los 16 primeros fallaban por los fallos de esta sección. No sustituyen la prueba
 en una TV física. Cada recorrido borra los datos de la aplicación: usarlo solo en emuladores desechables.
-Cinco de ellos se repiten en Android 9 y en la imagen Google TV de Android 16, donde cambian WebView, Atrás y el teclado.
+Varios se repiten en Android 9 y en la imagen Google TV de Android 16, donde cambian WebView, Atrás y el teclado.
 Límite visto en Android 9: con WebView 69, también en la 3.1.14, un enlace con el atributo `download` no llega a pedir
 el archivo; sin ese atributo la descarga funciona. No se ha averiguado qué versión lo corrige.
 Las órdenes de Cast (`cast_orders_reach_only_their_tab`) quedan fuera de la CI: YouTube responde 403 a la sesión
