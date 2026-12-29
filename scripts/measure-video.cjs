@@ -57,12 +57,14 @@ http.createServer((request, response) => {
     const url = new URL(request.url, 'http://x');
     if (url.pathname.startsWith('/slow/')) return slowServer(url, response);
     if (url.pathname === '/beat') { print({ page: url.searchParams.get('n'), t: url.searchParams.get('t'), size: url.searchParams.get('size') }); return response.writeHead(204).end(); }
+    // As on the sites reported: the player lives in a frame of another address and shows a wheel while it waits.
+    if (url.pathname === '/wrap') return response.writeHead(200, { 'content-type': 'text/html' }).end(`<!doctype html><body style="margin:0;background:#222"><iframe allow="autoplay" style="border:0;width:100vw;height:95vh" src="http://localhost:${PORT}/play${url.search}&wheel=1"></iframe>`);
     if (url.pathname === '/play') {
         const [library, run] = PLAYERS[url.searchParams.get('player')];
         return response.writeHead(200, { 'content-type': 'text/html', 'cache-control': 'no-store' }).end(`<!doctype html><meta name=viewport content="width=device-width"><body style="margin:0;background:#000">
 <div><video id=v muted autoplay playsinline style="width:100vw;height:100vh"></video></div><div id=bar style="position:absolute;bottom:0;height:6px;background:red"></div><div id=clock style="position:absolute;bottom:9px;color:#fff"></div>
 <script>window.S={waits:0};let h;const v=document.getElementById('v'),src='${url.searchParams.get('src') || '/s/' + url.searchParams.get('list') + '.m3u8'}';v.addEventListener('waiting',()=>S.waits++);${url.searchParams.get('beat') ? "let n=0;setInterval(()=>{const m=document.querySelector('video');fetch('/beat?n='+(n+=2)+'&t='+m.currentTime.toFixed(1)+'&size='+m.videoWidth)},2000)" : ''}</script>
-<script src="/n/${library}"></script><script>${run};${url.searchParams.get('busy') ? BUSY : ''}</script>`);
+${url.searchParams.get('wheel') ? `<style>@keyframes g{to{transform:rotate(360deg)}}#w{display:none;position:absolute;left:45vw;top:40vh;width:60px;height:60px;border:6px solid #fff;border-top-color:red;border-radius:50%;animation:g 1s linear infinite}</style><div id=w></div><script>for(const [e,d] of [['waiting','block'],['playing','none']])document.addEventListener(e,()=>w.style.display=d,true)</script>` : ''}<script src="/n/${library}"></script><script>${run};${url.searchParams.get('busy') ? BUSY : ''}</script>`);
     }
     const file = path.normalize(url.pathname.startsWith('/n/') ? 'node_modules/' + url.pathname.slice(3) : 'streams/' + url.pathname.slice(3));
     if (!/^(node_modules|streams)\//.test(file) || !fs.existsSync(file)) return response.writeHead(404).end();
@@ -185,14 +187,14 @@ async function slow(list) {
     if (mode === 'sonda') {
         // The probe the owner runs on the TV, without root, against what the page itself reports.
         const [, apk] = apps[0].split('=');
-        print({ install: adb('install', '-g', apk).trim().slice(-60), user: shell('id').slice(0, 40) }); shell(START); await sleep(45000);
+        print({ install: adb('install', '-g', apk).trim().slice(-60) }); shell(START); await sleep(45000); await configure(true);
         adb('reverse', `tcp:${PORT}`, `tcp:${PORT}`);
         adb('push', 'scripts/medir-video.sh', '/data/local/tmp/medir-video.sh');
-        // As on the TV: an address opened by the system, no root and no debugging.
-        print({ open: shell(`am start -a android.intent.action.VIEW -d 'http://127.0.0.1:${PORT}/play?beat=1&player=video.js%208&src=/slow/sonda/t10/master.m3u8' ${PACKAGE}`) });
+        shell(`am start -a android.intent.action.VIEW -d 'http://127.0.0.1:${PORT}/wrap?beat=1&player=video.js%208&src=/slow/sonda/t10/master.m3u8' ${PACKAGE}`);
         await sleep(6000);
-        const done = new Promise((ok) => execFile('adb', ['shell', 'sh /data/local/tmp/medir-video.sh 85'], { encoding: 'utf8', timeout: 200000 }, (error, out) => ok(out + (error || ''))));
-        print({ probe: await done });
+        const run = (file, args) => new Promise((ok) => execFile(file, args, { encoding: 'utf8', timeout: 200000 }, (error, out, bad) => ok(out + bad + (error || ''))));
+        const [window, player] = await Promise.all([run('adb', ['shell', 'sh /data/local/tmp/medir-video.sh 88']), run('python3', ['scripts/medir-reproductor.py', '88'])]);
+        print({ probe: window }); print({ probe: player });
         print({ layers: await later('dumpsys SurfaceFlinger --list'), user: await later('id') });
         process.exit(0);
     }
