@@ -1,0 +1,31 @@
+name: Auditoría de dependencias
+
+# Temporary audit branch: only reads the official sources, changes nothing.
+on:
+  push:
+    branches: ['auditoria/dependencias']
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+jobs:
+  comprobar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: { java-version: '21', distribution: temurin }
+      - name: Versions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/update-dependencies.py --apply --summary-file "$RUNNER_TEMP/s.txt"
+          echo "@@ resumen"; sed 's/^/@@ /' "$RUNNER_TEMP/s.txt"; git diff --stat | sed 's/^/@@ /'; git diff -U0 | grep '^[+-]' | head -80 | sed 's/^/@@ /' || true
+      - name: RustSec
+        if: always()
+        run: |
+          cargo install cargo-audit --version 0.23.0 --locked 2>&1 | tail -1
+          cargo audit --file native/adblock-jni/Cargo.lock 2>&1 | tail -15 | sed 's/^/@@ /'
