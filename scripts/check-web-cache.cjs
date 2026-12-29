@@ -5,7 +5,7 @@ const { execFileSync } = require('node:child_process');
 const { randomBytes } = require('node:crypto');
 const http = require('node:http');
 const PACKAGE = 'com.reiniertutoriales.vireobrowsertv', FILES = 90, PORT = 8099, FILL = '/data/local/tmp/fill';
-const MAIN = '.activity.main.MainActivity', PRIVATE = '.activity.PrivateBrowserActivity';
+const MAIN = '.activity.main.MainActivity';
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const adb = (...args) => {
     try { return execFileSync('adb', args, { encoding: 'utf8', timeout: 120000, maxBuffer: 1 << 26 }); }
@@ -62,11 +62,15 @@ const hidden = (row) => Object.entries(row.caches).filter(([dir]) => /incognito/
     await visit('publicada 1'); rows.published = await visit('publicada 2');
     await install(candidate);
     rows.first = await visit('candidata 1'); rows.second = await visit('candidata 2');
-    rows.private = await visit('privado 1', PRIVATE);
     shell(`fallocate -l ${freeMb() - 600}M ${FILL}`);
     await visit('poco espacio 1'); rows.low = await visit('poco espacio 2');
     shell(`rm -f ${FILL}`);
     await visit('espacio recuperado 1'); rows.back = await visit('espacio recuperado 2');
+    // As the menu does: the setting is saved and the main window opens the private one, in its own process.
+    shell(`am force-stop ${PACKAGE}`); await sleep(1500);
+    shell(`sed -i -e '/name="incognito_mode"/d' -e 's#</map>#<boolean name="incognito_mode" value="true" /></map>#' /data/data/${PACKAGE}/shared_prefs/main.xml.xml`);
+    rows.private = await visit('privado');
+    print({ processes: shell('ps -A -o NAME').split('\n').filter((name) => name.startsWith(PACKAGE)) });
     const checks = {
         'todas las visitas completas': Object.values(rows).every((row) => row.failed === 0),
         'la publicada descarga otra vez casi todo': rows.published.downloaded > FILES / 2,
