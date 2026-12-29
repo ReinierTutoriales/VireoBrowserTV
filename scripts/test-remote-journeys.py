@@ -442,6 +442,22 @@ def back_returns_only_from_the_capsule(ui):
     shown('C', since)
 
 
+def the_remote_works_after_a_pointer(ui):
+    """A mouse or an air remote puts Android in touch mode, where controls cannot take the focus."""
+    open_link('A')
+    adb('shell', 'input', 'tap', '960', '700')
+    time.sleep(1)
+    key('BACK')
+    ui.wait_for('menu_button', 8)
+    key('DPAD_DOWN')
+    time.sleep(1)
+    root = ui.look()
+    expect(ui.find(root, 'menu_button') is not None, 'The first press closed the capsule')
+    ui.require_focus(root, 'The first press gives the capsule the focus', 'back_button', 'home_button')
+    ui.press('menu_button')
+    ui.wait_for('menu_settings')
+
+
 def fullscreen_video(ui):
     open_link('V')
     for _ in range(2):
@@ -859,7 +875,7 @@ def a_question_leaves_with_its_page(ui):
 ONLINE = [cast_orders_reach_only_their_tab]
 JOURNEYS = [reload_on_previewed_tab, home_on_previewed_tab, address_on_previewed_tab, menu_closes_previewed_tab,
             remote_key_on_previewed_tab, background_tabs_are_silent, hidden_window_shows_no_dialog,
-            back_returns_only_from_the_capsule, fullscreen_video, download_of_unknown_size, history, favorites,
+            back_returns_only_from_the_capsule, the_remote_works_after_a_pointer, fullscreen_video, download_of_unknown_size, history, favorites,
             settings_survive_a_restart, private_mode, leaving_and_process_death, renderer_death,
             cancelling_a_waiting_download, dlna_orders, phones_find_youtube_cast, permissions_are_answered,
             a_question_leaves_with_its_page]
