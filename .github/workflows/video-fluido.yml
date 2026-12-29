@@ -35,7 +35,7 @@ jobs:
           keytool -genkeypair -keystore k.jks -storepass android -keypass android -alias a -dname CN=Test -keyalg RSA -validity 2
           signer=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)
           gh release download v3.1.14 -p '*x86_64.apk' -O publicada.apk
-          printf ' publicada=publicada.apk' > apps.txt
+          true
           gh run download 52426417817 -n vireobrowsertv-release -D nueva
           "$signer" sign --ks k.jks --ks-pass pass:android --out nueva.apk "$(find nueva -name '*x86_64*.apk')"
           printf ' nueva=nueva.apk' >> apps.txt

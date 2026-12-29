@@ -61,7 +61,7 @@ http.createServer((request, response) => {
     if (url.pathname === '/site') return response.writeHead(200, { 'content-type': 'text/html' }).end(`<!doctype html><meta name=viewport content="width=device-width"><style>body{margin:0;background:#222}
 @keyframes g{to{transform:rotate(360deg)}}@keyframes c{to{background:#f00}}.t{animation:g 2s linear infinite;width:80px;height:80px;background:#08f;display:inline-block}.p{animation:c 1s linear infinite alternate;width:80px;height:80px;display:inline-block}</style>
 ${url.searchParams.get('video') ? `<iframe id=f allow="autoplay; fullscreen" allowfullscreen style="border:0;width:70vw;height:70vh" src="http://localhost:${PORT}/play?player=hls.js%201.7&list=film"></iframe>` : '<p>quieta</p>'}
-<div>${{ t: '<i class=t></i>'.repeat(4), p: '<i class=p></i>'.repeat(4) }[url.searchParams.get('move')] || ''}</div>${url.searchParams.get('move') === 'js' ? '<div id=j style="width:80px;height:80px;background:#0f0"></div><script>let n=0;(function k(){j.style.transform="translateX("+(n++%200)+"px)";requestAnimationFrame(k)})()</script>' : ''}`);
+<div>${{ t: '<i class=t></i>'.repeat(4), p: '<i class=p></i>'.repeat(4) }[url.searchParams.get('move')] || ''}</div>${{ marco: `<iframe style="width:300px;height:100px" src="http://localhost:${PORT}/site?move=p"></iframe>`, waapi: '<div id=j style="width:80px;height:80px;background:#0f0"></div><script>j.animate([{transform:"none"},{transform:"translateX(200px)"}],{duration:1000,iterations:Infinity})</script>', before: '<style>.b::before{content:"";display:block;width:80px;height:80px;background:#0f0;animation:c 1s linear infinite alternate}</style><i class=b></i>' }[url.searchParams.get('move')] || ''}${url.searchParams.get('move') === 'js' ? '<div id=j style="width:80px;height:80px;background:#0f0"></div><script>let n=0;(function k(){j.style.transform="translateX("+(n++%200)+"px)";requestAnimationFrame(k)})()</script>' : ''}`);
     // As on the sites reported: the player lives in a frame of another address and shows a wheel while it waits.
     if (url.pathname === '/wrap') return response.writeHead(200, { 'content-type': 'text/html' }).end(`<!doctype html><body style="margin:0;background:#222"><iframe allow="autoplay" style="border:0;width:100vw;height:95vh" src="http://localhost:${PORT}/play${url.search}&wheel=1"></iframe>`);
     if (url.pathname === '/play') {
@@ -198,19 +198,20 @@ async function slow(list) {
             return all;
         };
         const drawn = () => Number(/Total frames rendered: (\d+)/.exec(shell(`dumpsys gfxinfo ${PACKAGE}`))?.[1]);
-        const PAUSE = "(() => { const s = document.createElement('style'); s.textContent = 'html:has(:fullscreen) *:not(:fullscreen, :fullscreen *, :has(:fullscreen)) { animation-play-state: paused !important }'; document.head.append(s); })()";
+        const HIDE = "(() => { const s = document.createElement('style'); s.textContent = 'html{visibility:hidden!important}:fullscreen{visibility:visible!important}'; document.head.append(s); })()";
         for (const app of apps) {
             const [name, apk] = app.split('=');
             shell(`pm uninstall ${PACKAGE}`); adb('install', '-g', apk); shell(START); await sleep(45000); await configure(true);
-            for (const [label, query, full, pause] of [['quieta', '', 0], ['video', 'video=1', 0], ['video completa', 'video=1', 1], ['quieta con giro', 'move=t', 0], ['video y giro', 'video=1&move=t', 0], ['completa, giro detras', 'video=1&move=t', 1], ['completa, giro en pausa', 'video=1&move=t', 1, 1], ['completa, color detras', 'video=1&move=p', 1], ['completa, color en pausa', 'video=1&move=p', 1, 1], ['completa, js detras', 'video=1&move=js', 1]]) try {
+            for (const [label, query, full, pause] of [['giro', 't', 1, 1], ['color', 'p', 1, 1], ['js', 'js', 1, 1], ['marco detras', 'marco', 1], ['marco', 'marco', 1, 1], ['animate detras', 'waapi', 1], ['animate', 'waapi', 1, 1], ['pseudo', 'before', 1, 1]].map(([l, q, ...r]) => [l + (r[1] ? ' oculto' : ''), 'video=1&move=' + q, ...r])) try {
                 const cdp = await connect(); await cdp.send('Page.navigate', { url: `http://127.0.0.1:${PORT}/site?${query}` }); await sleep(7000);
-                if (pause) await cdp.eval(PAUSE);
+                
                 const state = full ? await cdp.eval("document.getElementById('f').requestFullscreen().then(() => 'dentro', (e) => String(e))") : '';
+                if (pause) await cdp.eval(HIDE);
                 await sleep(8000); // The pointer hides after five seconds.
                 const f0 = drawn(), t0 = ticks(), at = Date.now(); await sleep(12000);
                 const f1 = drawn(), t1 = ticks(), s = (Date.now() - at) / 1000;
                 const cost = Object.entries(t1).map(([k, v]) => [k, Math.round((v - (t0[k] ?? v)) / s)]).sort((a, b) => b[1] - a[1]);
-                print({ test: 'redibujo', name, label, state, still: full ? await cdp.eval('!!document.fullscreenElement') : undefined, fps: +((f1 - f0) / s).toFixed(1), process: cost.filter(([k]) => k[0] === 'P'), threads: cost.filter(([k]) => k[0] === 'T').slice(0, 6) });
+                print({ test: 'redibujo', name, label, state, still: full ? await cdp.eval('document.fullscreenElement && getComputedStyle(document.fullscreenElement).visibility') : undefined, fps: +((f1 - f0) / s).toFixed(1), process: cost.filter(([k]) => k[0] === 'P'), threads: cost.filter(([k]) => k[0] === 'T').slice(0, 6) });
                 if (full) await cdp.eval('document.exitFullscreen()');
                 await cdp.send('Page.navigate', { url: 'about:blank' }); cdp.close(); await sleep(1000);
             } catch (error) { print({ test: 'redibujo', name, label, failure: String(error).slice(0, 150) }); }
