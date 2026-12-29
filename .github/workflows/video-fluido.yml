@@ -46,7 +46,7 @@ jobs:
           signer=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)
           gh release download v3.1.15 -p '*x86_64.apk' -O publicada.apk
           printf ' publicada=publicada.apk' > apps.txt
-          gh run download 52549597486 -n vireobrowsertv-release -D nueva
+          gh run download 52551953886 -n vireobrowsertv-release -D nueva
           cp "$(find nueva -name '*x86_64*.apk')" base.apk
           "$signer" sign --ks k.jks --ks-pass pass:android --out nueva.apk base.apk
           printf ' nueva=nueva.apk' >> apps.txt
