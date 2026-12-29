@@ -244,6 +244,12 @@ recarga y un aviso ofrece Reintentar o Volver a Inicio (Atrás equivale a Inicio
 pestaña, así la afectada conserva su dirección, sin cargar, junto a las demás.
 Pruebas: `RendererRecoveryTest`, `BrowserNavigationTest` y el recorrido `renderer_death`, que mata el proceso real.
 
+**Atrás sobre un vídeo en Android 16.** Cerraba el vídeo, pero no mostraba la cápsula ni las pestañas, como exige N05.
+Desde Android 16 Atrás llega por el despachador del sistema, y WebView registra ahí su propia salida de pantalla
+completa: el navegador creía que la había cerrado la página. Visto en el emulador (API 36), también con la 3.1.14, las
+cuatro veces de cuatro. Mientras hay vídeo, el navegador registra ahora la suya con más prioridad.
+Pruebas: `BrowserNavigationTest` y el recorrido `fullscreen_video` en Android 16.
+
 **Recorridos con el mando.** Las auditorías leían código y se les escapaban fallos de uso. La CI abre ahora el
 APK minificado en un emulador (API 34), pulsa teclas reales y compara lo que pasa con lo que recibe un servidor
 local: `scripts/test-remote-journeys.py`, 21 recorridos de pestañas, cápsula, Atrás, pantalla completa, descargas,

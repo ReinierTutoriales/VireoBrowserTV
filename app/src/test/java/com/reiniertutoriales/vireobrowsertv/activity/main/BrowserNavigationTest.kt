@@ -648,6 +648,24 @@ class BrowserNavigationTest {
         engine.closeFullscreen()
     }
 
+    /** Chromium registers its own Back for the fullscreen view; the browser's has to go before it. */
+    @Test @Config(sdk = [33]) fun systemBackOverAVideoReachesTheBrowserBeforeChromium() = Fixture().use { f ->
+        val dispatcher = f.activity.window.onBackInvokedDispatcher
+        fun first(): Any? {
+            val callbacks = dispatcher.javaClass.getDeclaredField("mCallbacks").apply { isAccessible = true }.get(dispatcher)
+            return (callbacks as List<*>).map { it as android.util.Pair<*, *> }.maxByOrNull { it.second as Int }?.first
+        }
+        val engine = fullscreenEngine(f)
+        engine.enterFullscreen(Player(f.host.get()))
+        f.hideFullscreen = { engine.closeFullscreen() }
+        val chromium = android.window.OnBackInvokedCallback { engine.onPageLeftFullscreen() }
+        dispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, chromium)
+        (first() as android.window.OnBackInvokedCallback).onBackInvoked()
+        assertFalse(f.activity.isFullscreen)
+        assertTrue("The same press brings the controls back", f.vb.controlsOverlay.visibility == View.VISIBLE)
+        assertSame("Nothing is left in front once the video is closed", chromium, first())
+    }
+
     @Test fun aPressHeldAcrossFullscreenIsCancelledNotReleasedElsewhere() = Fixture().use { f ->
         val engine = fullscreenEngine(f)
         val player = Player(f.host.get())
