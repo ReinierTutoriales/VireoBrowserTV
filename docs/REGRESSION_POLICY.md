@@ -250,13 +250,18 @@ completa: el navegador creía que la había cerrado la página. Visto en el emul
 cuatro veces de cuatro. Mientras hay vídeo, el navegador registra ahora la suya con más prioridad.
 Pruebas: `FullscreenBackTest` y el recorrido `fullscreen_video` en Android 16.
 
+**Mando sin foco después de un clic de puntero.** Un ratón o un mando con puntero pone Android en modo táctil, en el que
+los controles no toman el foco. Si la cápsula se abría entonces, la página de detrás lo conservaba y las flechas no
+llegaban a ningún botón. Visto en el emulador (API 28 y 36). Ahora la primera pulsación de una flecha da el foco a la cápsula.
+Prueba: el recorrido `the_remote_works_after_a_pointer`.
+
 **Recorridos con el mando.** Las auditorías leían código y se les escapaban fallos de uso. La CI abre ahora el
 APK minificado en un emulador (API 34), pulsa teclas reales y compara lo que pasa con lo que recibe un servidor
-local: `scripts/test-remote-journeys.py`, 21 recorridos de pestañas, cápsula, Atrás, pantalla completa, descargas,
+local: `scripts/test-remote-journeys.py`, 22 recorridos de pestañas, cápsula, Atrás, pantalla completa, descargas,
 historial, favoritos, ajustes, incógnito, cierre del proceso, caída del motor web, permisos, DLNA y anuncio de la
 TV para Cast. Con la 3.1.14, 8 de los 16 primeros fallaban por los fallos de esta sección. No sustituyen la prueba
 en una TV física. Cada recorrido borra los datos de la aplicación: usarlo solo en emuladores desechables.
-Cuatro de ellos se repiten en Android 9 y en la imagen Google TV de Android 16, donde cambian WebView, Atrás y el teclado.
+Cinco de ellos se repiten en Android 9 y en la imagen Google TV de Android 16, donde cambian WebView, Atrás y el teclado.
 Límite visto en Android 9: con WebView 69, también en la 3.1.14, un enlace con el atributo `download` no llega a pedir
 el archivo; sin ese atributo la descarga funciona. No se ha averiguado qué versión lo corrige.
 Las órdenes de Cast (`cast_orders_reach_only_their_tab`) quedan fuera de la CI: YouTube responde 403 a la sesión

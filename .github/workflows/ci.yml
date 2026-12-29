@@ -280,15 +280,15 @@ jobs:
           - remote_key_on_previewed_tab background_tabs_are_silent hidden_window_shows_no_dialog leaving_and_process_death renderer_death
           - back_returns_only_from_the_capsule fullscreen_video download_of_unknown_size history
           - favorites settings_survive_a_restart private_mode cancelling_a_waiting_download
-          - dlna_orders phones_find_youtube_cast permissions_are_answered a_question_leaves_with_its_page
+          - dlna_orders phones_find_youtube_cast permissions_are_answered a_question_leaves_with_its_page the_remote_works_after_a_pointer
         include:
           # What the system itself changes: an old WebView below, the system's Back and the TV keyboard above.
           - api: 28
             target: google_apis
-            part: fullscreen_video back_returns_only_from_the_capsule download_of_unknown_size favorites
+            part: fullscreen_video the_remote_works_after_a_pointer back_returns_only_from_the_capsule download_of_unknown_size favorites
           - api: 36
             target: google-tv
-            part: fullscreen_video back_returns_only_from_the_capsule download_of_unknown_size favorites
+            part: fullscreen_video the_remote_works_after_a_pointer back_returns_only_from_the_capsule download_of_unknown_size favorites
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
