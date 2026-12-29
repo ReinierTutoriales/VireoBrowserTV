@@ -1,6 +1,7 @@
 package com.reiniertutoriales.vireobrowsertv.webengine.webview
 
 import android.app.ActivityManager
+import android.content.Context
 import android.webkit.WebView
 import androidx.core.content.getSystemService
 import androidx.webkit.WebViewCompat
@@ -18,11 +19,12 @@ internal object VideoScripts {
 
     fun install(view: WebView, asset: String) {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return
-        val source = sources.getOrPut(asset) {
-            InjectedScript.prepare(view.context.assets.open(asset).bufferedReader().use { it.readText() }
-                .replace("__VIREO_SMALL_DEVICE__", isSmallDevice(view.context.getSystemService<ActivityManager>()).toString()))
-        }
-        WebViewCompat.addDocumentStartJavaScript(view, source, setOf("*"))
+        WebViewCompat.addDocumentStartJavaScript(view, source(view.context, asset), setOf("*"))
+    }
+
+    internal fun source(context: Context, asset: String): String = sources.getOrPut(asset) {
+        InjectedScript.prepare(context.assets.open(asset).bufferedReader().use { it.readText() }
+            .replace("__VIREO_SMALL_DEVICE__", isSmallDevice(context.getSystemService<ActivityManager>()).toString()))
     }
 
     /** Asked to Android: `navigator.deviceMemory` is missing on http pages. TVs of 1 GB report somewhat less. */
