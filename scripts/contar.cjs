@@ -24,13 +24,13 @@ async function page() {
     const send = (method, params) => new Promise((ok) => { const n = id++; waiting.set(n, ok); setTimeout(() => ok(null), 10000); socket.send(JSON.stringify({ id: n, method, params })); });
     return { go: (url) => send('Page.navigate', { url }), eval: async (expression) => (await send('Runtime.evaluate', { expression, returnByValue: true }))?.result?.value, close: () => socket.close() };
 }
-(async () => {
+const main = async () => {
     adb('root'); await sleep(5000); adb('wait-for-device'); console.log(adb('install', '-g', 'app.apk').trim()); adb('logcat', '-G', '16M');
     shell(START); await sleep(60000); shell(`am force-stop ${P}`);
     const dir = `/data/data/${P}/shared_prefs/`, file = dir + shell(`cd ${dir} && grep -l minimal_home_search_migrated *.xml`).trim().split('\n')[0];
     fs.writeFileSync('prefs.xml', shell(`cat ${file}`).replace(/<boolean name="web_engine_debug"[^>]*\/>/g, '').replace('</map>', '<boolean name="web_engine_debug" value="true" /></map>'));
     adb('push', 'prefs.xml', '/data/local/tmp/prefs.xml'); shell(`cat /data/local/tmp/prefs.xml > ${file}`); shell(START); await sleep(12000);
-    const total = {};
+    const total = { 1: {}, 2: {} }, loaded = { 1: 0, 2: 0 };
     for (const round of [1, 2]) for (const url of fs.readFileSync('scripts/sitios.txt', 'utf8').split('\n').filter(Boolean)) try {
         const before = await counters(), tab = await page(); await tab.go(url);
         let state = null; const begin = Date.now();
@@ -40,12 +40,13 @@ async function page() {
         for (let last = -1, i = 0; i < 6; i++) { await tab.eval('scrollBy(0, innerHeight)'); await sleep(3000); state = await read().catch(() => state); if (state?.items === last) break; last = state?.items; }
         const after = await counters(), diff = {}; tab.close();
         for (const k of ['hits', 'misses', 'us', 'evicted', 'sw', 'swsinsitio']) diff[k] = after[k] - before[k];
-        const site = new URL(url).host, valid = !!state && state.host.replace(/^www\./, '') === site.replace(/^www\./, '') && state.text > 500;
+        const site = new URL(url).host, valid = !!state && state.ready === 'complete' && state.host.replace(/^www\./, '') === site.replace(/^www\./, '') && state.text > 500;
         console.log('@@ ' + JSON.stringify({ round, site, valid, ...state, ...diff, cacheBytes: after.bytes }));
-        if (valid) for (const k in diff) total[k] = (total[k] || 0) + diff[k];
+        if (valid) { loaded[round]++; for (const k in diff) total[round][k] = (total[round][k] || 0) + diff[k]; }
     } catch (error) { console.log('@@ ' + JSON.stringify({ round, site: new URL(url).host, valid: false, error: String(error).slice(0, 120) })); if (!shell(`pidof ${P}`).trim()) { shell(START); await sleep(10000); } }
-    console.log('@@ total de las válidas ' + JSON.stringify(total));
+    for (const round of [1, 2]) console.log(`@@ visita ${round}: ${loaded[round]} webs válidas ` + JSON.stringify(total[round]));
     const seen = {}; for (const l of adb('logcat', '-d', '-s', 'Contadores:W').split('\n')) { const m = /sinsitio (.*)/.exec(l); if (m) seen[m[1]] = (seen[m[1]] || 0) + 1; }
     Object.entries(seen).sort((a, b) => b[1] - a[1]).slice(0, 40).forEach(([k, n]) => console.log(`@@ sinsitio ${n} ${k}`));
-    process.exit(0);
-})();
+    process.exit(Math.min(loaded[1], loaded[2]) >= 8 ? 0 : 1); // Two thirds of the pages, in both visits.
+};
+main().catch((error) => { console.error(error); process.exit(1); });
