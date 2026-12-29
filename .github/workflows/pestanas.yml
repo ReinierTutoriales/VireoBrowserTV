@@ -32,6 +32,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          pip install --user --break-system-packages pillow
           gh release download v3.1.15 -p '*x86_64.apk' -O publicada.apk
           printf ' publicada=publicada.apk' > apps.txt
           if [ -n "$CANDIDATE_RUN" ]; then

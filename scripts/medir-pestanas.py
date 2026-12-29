@@ -91,7 +91,7 @@ def measure(name, turn, report):
     time.sleep(40)  # The lists compile on the first start.
     open_page('P')
     start = time.monotonic()
-    ui.write_address(f'localhost:{j.PORT}/q')
+    ui.write_address(f'{j.SITE}/q')
     event('Q', 'preparada', start, 40)
     one = memory()
     open_page('R')
