@@ -430,7 +430,32 @@ superan el mismo límite. Si todas lo superan queda la menor; los códecs bloque
 sin resolución o solo de audio no se tocan, ni tampoco los segmentos. «Sin límite» y YouTube
 quedan fuera. Sin efecto: listas leídas como `ArrayBuffer`, en un worker o por el reproductor HLS propio
 de WebView, y las que no declaran `FRAME-RATE`, que se tratan como de 30. dash.js 4 tampoco comunica
-los fotogramas y conserva 1080p60. Prueba: `scripts/test-media-policy.cjs`.
+los fotogramas y conserva 1080p60. Prueba: `scripts/test-media-policy.cjs`. En el emulador
+(API 34, WebView 113, ajuste 720, dos rondas), hls.js 1.4 y 1.7 pasan de 4K y 1080p a 720p, y hls.js 1.4 de
+perder 18 y 23 fotogramas en 10 s a ninguno. video.js 8 ya elegía 360p en esa página y no cambia.
+
+**Vídeo guardado por adelantado (2026-12-29):** hay servidores que envían rápido a ratos y después más
+despacio de lo que el vídeo necesita. video.js 8 guarda poco por delante y se para en ese tramo.
+`video_ahead.js` (lo instala `VideoAhead`) lee los segmentos siguientes de la lista que se reproduce y los
+deja en la caché de disco de WebView, donde los encuentra el reproductor. Límites deliberados: 12 MB por
+delante, porque la caché mínima de WebView es de 20 MB; una petición cada vez, con las mismas cabeceras
+del reproductor y solo mientras este no descarga; cede en cuanto pide otro segmento. Solo vídeo terminado
+(`ENDLIST`, sin `BYTERANGE`) que el servidor permita almacenar, y se detiene ante una respuesta distinta de
+200 o si la caché no conserva lo leído. No abrir descargas en paralelo para superar el límite de un servidor.
+
+| Emulador API 34, 20 s a 40 Mbps y 70 s a 0,3 Mbps, video.js 8 | Antes | Con lectura adelantada |
+|---|---|---|
+| Tiempo parado en 92 s, segmentos de 4 s (dos rondas) | 5 y 5 s | 0 y 0 s |
+| Tiempo parado en 92 s, segmentos de 10 s (dos rondas) | 8 y 9 s | 0 y 0 s |
+| Descargado | 15,5-20,7 MB | 30,4-31,5 MB |
+| Pico de memoria del proceso de la página (PSS) | 105-115 MB | 126-136 MB |
+
+Coste: unos 19 MB más de memoria en la página de media y, si se abandona el vídeo, hasta 12 MB
+descargados sin usar. hls.js 1.7 ya guardaba unos 180 s y no cambia. No ayuda si el servidor va siempre
+por debajo de lo que pide el vídeo, si prohíbe almacenar (`no-store`), en directos, ni con
+reproductores que no usan XMLHttpRequest. No medido en las webs que motivaron el cambio ni en una TV física.
+Prueba: `scripts/test-video-ahead.cjs`. Reversión: quitar la llamada a `VideoAhead.install`.
+
 Para vídeo de 10 bits, el límite de resolución y fotogramas debe venir del mismo
 decodificador que declara el perfil de 10 bits; no combinar capacidades de dos
 decodificadores para anunciar una combinación inexistente.
