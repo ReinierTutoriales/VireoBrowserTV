@@ -24,12 +24,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {app: candidata, api: 36, target: google-tv, part: probe_fullscreen}
-          - {app: publicada, api: 36, target: google-tv, part: probe_fullscreen}
-          - {app: candidata, api: 36, target: google_apis, part: probe_fullscreen fullscreen_video renderer_death}
-          - {app: candidata, api: 36, target: google-tv, part: favorites dlna_orders phones_find_youtube_cast}
-          - {app: candidata, api: 28, target: google_apis, part: fullscreen_video download_of_unknown_size}
-          - {app: candidata, api: 28, target: google_apis, part: favorites cancelling_a_waiting_download}
+          - {app: publicada, api: 28, target: google_apis, part: probe_download}
+          - {app: candidata, api: 28, target: google_apis, part: probe_download favorites}
+          - {app: candidata, api: 36, target: google-tv, part: favorites}
+          - {app: candidata, api: 36, target: google_apis, part: renderer_death}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Get the app
@@ -61,4 +59,4 @@ jobs:
           ram-size: ${{ matrix.api == 28 && '2048M' || '3072M' }}
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
-          script: adb root && sleep 5 && adb wait-for-device && adb install -g app.apk && python3 scripts/test-remote-journeys.py journey-report ${{ matrix.part }}
+          script: (adb root || true) && sleep 8 && adb wait-for-device && adb install -g app.apk && python3 scripts/test-remote-journeys.py journey-report ${{ matrix.part }}

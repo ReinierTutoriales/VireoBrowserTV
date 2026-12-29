@@ -104,7 +104,7 @@ class Site(BaseHTTPRequestHandler):
         elif re.fullmatch(r'/[a-z]', address.path):
             name = address.path[1:].upper()
             cookies.append((name, self.headers.get('Cookie', '')))
-            body, script = {'V': (VIDEO, VIDEO_SCRIPT), 'D': (FILE_LINK, ''), 'T': ('', TICKS), 'W': (TALL, HIDDEN_DIALOG),
+            body, script = {'V': (VIDEO, VIDEO_SCRIPT), 'D': (FILE_LINK, ''), 'E': (FILE_LINK.replace(' download ', ' '), ''), 'T': ('', TICKS), 'W': (TALL, HIDDEN_DIALOG),
                             'G': (TALL, LOCATION), 'M': (TALL, MICROPHONE)}.get(name, ('', ''))
             html = (PAGE % {'name': name, 'body': body, 'script': script}).encode()
             self.send_response(200)
@@ -199,6 +199,8 @@ class Remote(RemoteUi):
                 return root
             # A Compose host is reported as focused together with the control inside it: the last is the control.
             focused = [n for n in root.iter('node') if n.get('focused') == 'true' and n.get('package') == PACKAGE][-1:]
+            if focused and focused[0].get('resource-id', '').startswith('dialog_field_'):
+                close_keyboard()  # It opens again with each field.
             if not focused:
                 key('DPAD_DOWN')
                 continue
@@ -447,6 +449,26 @@ def fullscreen_video(ui):
         expect(ui.find(ui.look(), 'menu_button') is None, 'Back did not close the capsule')
 
 
+def probe_download(ui):
+    """Temporary: why a link with the download attribute asks for nothing on Android 9."""
+    print(adb('shell', 'dumpsys', 'webviewupdate')[:600])
+    for page in 'DE':
+        answer_downloads.set()
+        page_asks[0] = 1
+        open_link(page)
+        since = len(events)
+        adb('logcat', '-c')
+        for _ in range(2):
+            key('DPAD_LEFT')
+            key('DPAD_CENTER')
+            time.sleep(3)
+        screenshot(f'link-{page}')
+        print('PROBE', page, events[since:])
+        for line in adb('logcat', '-d', '-v', 'time').splitlines():
+            if re.search(r'cr_|chromium|vireo|ownload|WebView', line):
+                print('LOG', line[:260])
+
+
 def probe_fullscreen(ui):
     """Temporary: what happens after Back over a fullscreen video."""
     print(adb('shell', 'dumpsys', 'webviewupdate')[:400])
@@ -525,9 +547,15 @@ def favorites(ui):
     ui.menu('favorites')
     ui.wait_for('favorites_add')
     ui.press('favorites_add')
-    close_keyboard()
-    ui.wait_for('dialog_button_-1')
-    ui.press('dialog_button_-1')
+    if int(adb('shell', 'getprop', 'ro.build.version.sdk')) < 30:
+        # uiautomator waits for a still screen there, and the text cursor blinks.
+        close_keyboard()
+        for step in ('DPAD_DOWN', 'DPAD_DOWN', 'DPAD_RIGHT', 'DPAD_CENTER'):
+            key(step)
+            time.sleep(1)
+    else:
+        ui.wait_for('dialog_button_-1')
+        ui.press('dialog_button_-1')
     ui.wait_for('favorite_row_*')
     key('BACK')
     time.sleep(1)
@@ -860,7 +888,7 @@ def a_question_leaves_with_its_page(ui):
     expect(not count('M', 'allowed', since), 'The other tab got the microphone')
 
 
-ONLINE = [cast_orders_reach_only_their_tab, probe_fullscreen]
+ONLINE = [cast_orders_reach_only_their_tab, probe_fullscreen, probe_download]
 JOURNEYS = [reload_on_previewed_tab, home_on_previewed_tab, address_on_previewed_tab, menu_closes_previewed_tab,
             remote_key_on_previewed_tab, background_tabs_are_silent, hidden_window_shows_no_dialog,
             back_returns_only_from_the_capsule, fullscreen_video, download_of_unknown_size, history, favorites,
