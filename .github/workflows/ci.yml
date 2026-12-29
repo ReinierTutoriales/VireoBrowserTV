@@ -285,7 +285,11 @@ jobs:
           # What the system itself changes: an old WebView below, the system's Back and the TV keyboard above.
           - api: 28
             target: google_apis
-            part: fullscreen_video the_remote_works_after_a_pointer back_returns_only_from_the_capsule download_of_unknown_size favorites
+            part: fullscreen_video the_remote_works_after_a_pointer back_returns_only_from_the_capsule favorites
+          - api: 28
+            target: google_apis
+            part: download_of_unknown_size cancelling_a_waiting_download
+            keyboard: true # Only the emulator's own keyboard can hold a key there; it replaces the on-screen one.
           - api: 36
             target: google-tv
             part: fullscreen_video the_remote_works_after_a_pointer back_returns_only_from_the_capsule download_of_unknown_size favorites
@@ -315,6 +319,7 @@ jobs:
           ram-size: 3072M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
+          enable-hw-keyboard: ${{ matrix.keyboard || false }}
           script: (adb root || true) && sleep 8 && adb wait-for-device && adb install -g app.apk && python3 scripts/test-remote-journeys.py journey-report ${{ matrix.part }}
 
   # One stable status for branch protection even when the Android API matrix changes.

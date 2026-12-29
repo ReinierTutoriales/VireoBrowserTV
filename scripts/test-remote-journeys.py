@@ -340,6 +340,16 @@ def android_api():
     return int(adb('shell', 'getprop', 'ro.build.version.sdk'))
 
 
+def hold_ok():
+    if android_api() >= 30:
+        adb('shell', 'input', 'keyevent', '--longpress', 'KEYCODE_DPAD_CENTER')
+        return
+    # The older command releases the key at once; the emulator's own keyboard can hold it.
+    adb('emu', 'event', 'send', 'EV_KEY:28:1')
+    time.sleep(1)
+    adb('emu', 'event', 'send', 'EV_KEY:28:0')
+
+
 def download_page():
     """WebView 69, the one in the Android 9 image, ignores links with the download attribute."""
     return 'D' if android_api() >= 30 else 'E'
@@ -487,7 +497,7 @@ def download_of_unknown_size(ui):
     ui.menu('downloads')
     ui.wait_for('download_row_*')
     ui.go('download_row_*')
-    adb('shell', 'input', 'keyevent', '--longpress', 'KEYCODE_DPAD_CENTER')
+    hold_ok()
     root = ui.wait_for('dialog_item_0', 8)
     expect(count('file', 'asked', since) == 2, 'The app gave up on a slow server and asked again')
     options = [text_of(n) for n in root.iter('node') if 'dialog_item_' in n.get('resource-id', '')]
@@ -508,7 +518,7 @@ def download_of_unknown_size(ui):
     row = ui.find(root, 'download_row_*')
     expect(row is not None, 'The downloads screen did not come back')
     ui.go('download_row_*')
-    adb('shell', 'input', 'keyevent', '--longpress', 'KEYCODE_DPAD_CENTER')
+    hold_ok()
     root = ui.wait_for('dialog_item_0', 8)
     expect(ui.find(root, 'dialog_item_1') is not None, f'The ended download still offers to cancel: {text_of(row)}')
 
@@ -682,7 +692,7 @@ def cancelling_a_waiting_download(ui):
     ui.menu('downloads')
     ui.wait_for('download_row_*')
     ui.go('download_row_*')
-    adb('shell', 'input', 'keyevent', '--longpress', 'KEYCODE_DPAD_CENTER')
+    hold_ok()
     ui.wait_for('dialog_item_0', 8)
     key('DPAD_CENTER')
     try:
