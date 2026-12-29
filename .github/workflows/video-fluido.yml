@@ -24,7 +24,7 @@ defaults:
 jobs:
   medir:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -35,6 +35,7 @@ jobs:
           - { mode: frecuencia, api: 36 }
           - { mode: t4, api: 34 }
           - { mode: t10, api: 34 }
+          - { mode: t10, api: 34, ram: 2048M }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Get the apps
@@ -45,7 +46,7 @@ jobs:
           signer=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)
           gh release download v3.1.15 -p '*x86_64.apk' -O publicada.apk
           printf ' publicada=publicada.apk' > apps.txt
-          gh run download 52547455999 -n vireobrowsertv-release -D nueva
+          gh run download 52549597486 -n vireobrowsertv-release -D nueva
           cp "$(find nueva -name '*x86_64*.apk')" base.apk
           "$signer" sign --ks k.jks --ks-pass pass:android --out nueva.apk base.apk
           printf ' nueva=nueva.apk' >> apps.txt
@@ -55,7 +56,12 @@ jobs:
             zip -q base.apk assets/video_ahead.js
             "$(dirname "$signer")/zipalign" -f -P 16 4 base.apk aligned.apk
             "$signer" sign --ks k.jks --ks-pass pass:android --out mitad.apk aligned.apk
-            printf ' mitad=mitad.apk' >> apps.txt;;
+            printf ' mitad=mitad.apk' >> apps.txt
+            echo '(function () {})();' > assets/video_ahead.js
+            zip -q base.apk assets/video_ahead.js
+            "$(dirname "$signer")/zipalign" -f -P 16 4 base.apk aligned.apk
+            "$signer" sign --ks k.jks --ks-pass pass:android --out sin.apk aligned.apk
+            printf ' sin=sin.apk' >> apps.txt;;
           esac
           npm install --no-save hls.js@1.7.5 hls14@npm:hls.js@1.4 videojs8@npm:video.js@8
           pip install --user --break-system-packages imageio-ffmpeg
@@ -71,7 +77,7 @@ jobs:
           api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
-          ram-size: 4096M
+          ram-size: ${{ matrix.ram || '4096M' }}
           disk-size: 8G
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true

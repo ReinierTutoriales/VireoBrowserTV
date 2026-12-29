@@ -44,6 +44,12 @@ async function slowServer(url, response) {
 // Read from /proc without blocking this process, which is also the video server: `dumpsys meminfo` on the
 // page's process never answered and stopped everything until its 90 s limit.
 const later = (command) => new Promise((ok) => execFile('adb', ['shell', command], { encoding: 'utf8', timeout: 8000 }, (error, out) => ok(out || '')));
+/** Processor ticks (hundredths of a second) spent so far by the app and by its page process. */
+async function cpu() {
+    const out = { app: 0, page: 0 }, lines = await later(`ps -A -o PID,NAME | grep -E '${PACKAGE}|sandboxed_process' | while read id name; do echo "$name $(cat /proc/$id/stat)"; done`);
+    for (const line of lines.split('\n')) { const m = /^(\S+) .*\) \S (.*)/.exec(line.trim()); if (m) { const f = m[2].split(' '); out[m[1].startsWith(PACKAGE) && !m[1].includes('sandboxed') ? 'app' : 'page'] += +f[10] + +f[11]; } }
+    return out;
+}
 async function memory() {
     const out = {}, lines = await later(`ps -A -o PID,NAME | grep -E '${PACKAGE}|sandboxed_process' | while read id name; do echo "$name $(grep '^Pss:' /proc/$id/smaps_rollup)"; done`);
     for (const line of lines.split('\n')) {
@@ -153,7 +159,7 @@ async function slow(list) {
         for (const master of real ? fs.readFileSync('scripts/real-streams.txt', 'utf8').split('\n').filter(Boolean) : ['']) for (const player of ['video.js 8', 'hls.js 1.7']) try {
             const visit = `v${id++}`, src = real ? await variant(master, +list.slice(1)) : `/slow/${visit}/${list}/master.m3u8`, cdp = await connect();
             await cdp.send('Page.navigate', { url: `http://127.0.0.1:${PORT}/play?player=${encodeURIComponent(player)}&src=${encodeURIComponent(src)}` });
-            const begin = Date.now(); let limited = false; let deepest = 0, peak = { page: 0, app: 0 }, last, samples = 0, widest = 0, start = 0, stops = 0, stopped = 0, first = 0;
+            const cpu0 = await cpu(), begin = Date.now(); let limited = false; let deepest = 0, peak = { page: 0, app: 0 }, last, samples = 0, widest = 0, start = 0, stops = 0, stopped = 0, first = 0;
             while (Date.now() - begin < 92000) {
                 if (real && !limited && Date.now() - begin > 20000) { network(300); limited = true; }
                 await sleep(1000); const s = await cdp.eval(SAMPLE); if (!s || s.error) continue;
@@ -164,7 +170,8 @@ async function slow(list) {
                 if (samples % 15 === 0) { const m = await memory(); peak = { page: Math.max(peak.page, m.page || 0), app: Math.max(peak.app, m.app || 0) }; }
             }
             if (real) network(0);
-            print({ test: 'lenta', src, valid: samples > 60 && widest < 6000, samples, widestMs: Math.round(widest), watchedS: Math.round((last?.now - start) / 1000), list, name, round, player, played: Math.round(last?.t || 0), stops, stoppedS: Math.round(stopped), startMs: first, size: last?.size, dropped: last?.dropped, bufferS: deepest, mb: +((visits[visit]?.bytes || 0) / 1e6).toFixed(1), peak, cacheMb: shell(`find /data/data/${PACKAGE} -type d -name 'HTTP Cache' -exec du -sm {} +`).trim().split(/\s/)[0] });
+            const cpu1 = await cpu(), used = (Date.now() - begin) / 1000;
+            print({ test: 'lenta', cpu: { app: +((cpu1.app - cpu0.app) / used).toFixed(1), page: +((cpu1.page - cpu0.page) / used).toFixed(1) }, src, valid: samples > 60 && widest < 6000, samples, widestMs: Math.round(widest), watchedS: Math.round((last?.now - start) / 1000), list, name, round, player, played: Math.round(last?.t || 0), stops, stoppedS: Math.round(stopped), startMs: first, size: last?.size, dropped: last?.dropped, bufferS: deepest, mb: +((visits[visit]?.bytes || 0) / 1e6).toFixed(1), peak, cacheMb: shell(`find /data/data/${PACKAGE} -type d -name 'HTTP Cache' -exec du -sm {} +`).trim().split(/\s/)[0] });
             await cdp.send('Page.navigate', { url: 'about:blank' }); cdp.close(); await sleep(1500);
         } catch (error) { if (real) network(0); print({ test: 'lenta', name, player, failure: String(error).slice(0, 150) }); }
     }
