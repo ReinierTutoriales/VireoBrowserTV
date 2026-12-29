@@ -87,8 +87,7 @@ class YouTubeAdblockControllerTest {
     }
 
     @Test fun compactedInjectedAssetsStayValidForLineCompaction() {
-        val context = RuntimeEnvironment.getApplication()
-        val assets = context.assets
+        val assets = RuntimeEnvironment.getApplication().assets
         for (name in listOf("generic_injects.js", "youtube_adblock.js", "media_policy.js", "video_ahead.js", "video_rate.js", "fullscreen_quiet.js",
             "window_open_decoy.js", "adblock/page_filters.js", "surrogates/gpt.js", "surrogates/google-ima.js",
             "surrogates/adsbygoogle.js", "surrogates/analytics.js", "surrogates/gtm.js")) {
@@ -99,8 +98,7 @@ class YouTubeAdblockControllerTest {
                 val trimmed = line.trimEnd()
                 assertFalse("$name must not use multi-line string continuation", trimmed.endsWith('\\'))
             }
-            // The video scripts as the page gets them: with the size of the device already written.
-            val compacted = if (name.startsWith("video_")) VideoScripts.source(context, name) else InjectedScript.prepare(raw)
+            val compacted = InjectedScript.prepare(raw)
             assertTrue("$name compacted output must not be empty", compacted.isNotEmpty())
             assertTrue("$name compacted output must be shorter than raw source", compacted.length < raw.length)
             assertTrue("$name must remain a self-invoking function expression",

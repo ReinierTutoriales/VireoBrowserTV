@@ -451,24 +451,35 @@ perder 18 y 23 fotogramas en 10 s a ninguno. video.js 8 ya elegía 360p en esa p
 **Vídeo guardado por adelantado (2026-12-29):** hay servidores que envían rápido a ratos y después más
 despacio de lo que el vídeo necesita. video.js 8 guarda poco por delante y se para en ese tramo.
 `video_ahead.js` (lo instala `VideoScripts`) lee los segmentos siguientes de la lista que se reproduce y los
-deja en la caché de disco de WebView, donde los encuentra el reproductor. Límites deliberados: 12 MB por
-delante, porque la caché mínima de WebView es de 20 MB; una petición cada vez, con las mismas cabeceras
+deja en la caché de disco de WebView, donde los encuentra el reproductor. Límites deliberados: 6 MB por
+delante; una petición cada vez, con las mismas cabeceras
 del reproductor y solo mientras este no descarga; cede en cuanto pide otro segmento. Solo vídeo terminado
 (`ENDLIST`, sin `BYTERANGE`) que el servidor permita almacenar, y se detiene ante una respuesta distinta de
 200 o si la caché no conserva lo leído. No abrir descargas en paralelo para superar el límite de un servidor.
 
-| Emulador API 34, 20 s a 40 Mbps y 70 s a 0,3 Mbps, video.js 8 | Antes | Con lectura adelantada |
-|---|---|---|
-| Tiempo parado en 92 s, segmentos de 4 s (dos rondas) | 5 y 5 s | 0 y 0 s |
-| Tiempo parado en 92 s, segmentos de 10 s (dos rondas) | 8 y 9 s | 0 y 0 s |
-| Descargado | 15,5-20,7 MB | 30,4-31,5 MB |
-| Pico de memoria del proceso de la página (PSS) | 105-115 MB | 126-136 MB |
+| Emulador API 34, 20 s a 40 Mbps y 70 s a 0,3 Mbps, video.js 8, seis reproducciones de cada una | Sin adelantar | 6 MB | 12 MB (3.1.15) |
+|---|---|---|---|
+| Reproducciones con parada | 6 de 6 (1-9 s) | 0 de 6 | 0 de 6 |
+| Descargado en 92 s | 18,2-20,7 MB | 22,9-28,4 MB | 29,9-31,2 MB |
+| Pico de memoria del proceso de la página (PSS) | 110-115 MB | 112-117 MB | 128-134 MB |
 
-Coste: unos 19 MB más de memoria en la página de media y, si se abandona el vídeo, hasta 12 MB
-descargados sin usar. hls.js 1.7 ya guardaba unos 180 s y no cambia. No ayuda si el servidor va siempre
-por debajo de lo que pide el vídeo, si prohíbe almacenar (`no-store`), en directos, ni con
-reproductores que no usan XMLHttpRequest. No medido en las webs que motivaron el cambio ni en una TV física.
-Prueba: `scripts/test-video-ahead.cjs`. Reversión: quitar la instalación de `video_ahead.js` en `BrowserWebView`.
+Se eligen 6 MB (criterio del propietario: el menor adelanto que evite las paradas de forma repetible). hls.js 1.7 ya
+guardaba unos 180 s y no se paró en ninguna variante. No ayuda si el servidor va siempre por debajo de lo que pide
+el vídeo, si prohíbe almacenar (`no-store`), en directos, ni con reproductores que no usan XMLHttpRequest. No medido
+en las webs que motivaron el cambio ni en una TV física.
+
+Fallos de la 3.1.15 corregidos el 2026-12-29, y por qué importaban:
+- Las cabeceras del reproductor (una clave, por ejemplo) se enviaban también si el segmento estaba en otro servidor o
+  el servidor redirigía. Con cabeceras propias o credenciales solo se adelanta en el mismo origen y sin redirecciones.
+- El límite se comprobaba entre segmentos, no dentro: con segmentos grandes se superaba. Se mira el tamaño antes y se corta durante la lectura.
+- Seguía leyendo con la página oculta, el vídeo cerrado o una pausa larga. Ahora se detiene; una pausa de menos de un minuto no lo para.
+- No respetaba los filtros que la página recibe del bloqueador (`no-fetch-if`, `no-xhr-if`): lo que bloquean tampoco se adelanta.
+- Las listas de vídeos anteriores se acumulaban en memoria. Se conservan 12.000 segmentos como mucho.
+- Un objeto XMLHttpRequest reutilizado o varios reproductores en la página detenían el adelanto o seguían al vídeo equivocado.
+
+Pruebas: `scripts/test-video-ahead.cjs` y `scripts/test-video-filters.cjs`, que usa un Chromium real y los scripts juntos
+porque ninguno de estos fallos aparecía probándolos por separado. Reversión: quitar la instalación de
+`video_ahead.js` en `BrowserWebView`.
 
 **Página oculta detrás del vídeo (2026-12-29):** en la TV del propietario (Android 14, WebView 159, la 3.1.14)
 la ventana se redibujaba a 60 por segundo durante el vídeo y la app usaba cerca de un núcleo. En el emulador
@@ -491,10 +502,18 @@ fotogramas dos veces y otros tres, y los movimientos lentos se ven a tirones. `v
 fotogramas de los vídeos de diez minutos o más y `VideoFrameRate` pide, solo a pantalla completa, el modo de
 la misma resolución que los muestra por igual (24 a 24 Hz, 25 a 50 Hz; 30 y 60 se quedan en 60). Al salir se
 vuelve al modo normal. Se usa `preferredDisplayModeId`, la vía que Android indica para cambios de modo
-visibles en TV: la pantalla puede quedar en negro uno o dos segundos. Se apaga en Ajustes y no actúa si la
+visibles en TV: la pantalla puede quedar en negro uno o dos segundos. Si el vídeo cambia por otro sin
+frecuencia conocida, es corto o se reproduce a otra velocidad, vuelve al modo normal: la 3.1.15 conservaba la del vídeo anterior. Se apaga en Ajustes y no actúa si la
 TV tiene «Igualar frecuencia de fotogramas» en «Nunca». El cambio de modo no está probado en una TV física.
 Pruebas: `VideoFrameRateTest` y `scripts/test-video-rate.cjs`.
 Fuente: https://developer.android.com/media/optimize/performance/frame-rate
+
+**Cambio de listas del bloqueador (2026-12-29):** al sustituir unas listas por otras, una consulta en curso podía
+encontrar cerrado el motor anterior y dejar pasar la petición. Ya ocurría en la 3.1.14. Ahora repite la consulta con el
+motor nuevo. Cambiando de listas sin parar en el emulador, la 3.1.15 dejó pasar 3.111 de 5.935.937 consultas que debía
+bloquear y el arreglo ninguna de 5.363.111. En uso normal las listas cambian pocas veces al día. Prueba: `AdblockDecisionCacheTest`.
+La caché de decisiones conserva su tamaño: con las listas reales acertó en el 2,9 % y el 1,5 % de las consultas en dos
+visitas, y cada consulta nueva costó 0,24-0,41 ms de media en el emulador.
 
 Para vídeo de 10 bits, el límite de resolución y fotogramas debe venir del mismo
 decodificador que declara el perfil de 10 bits; no combinar capacidades de dos

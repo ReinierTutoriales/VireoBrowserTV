@@ -54,7 +54,7 @@ async function play(chromium, { rules = '', folder = '', act = '' }) {
     await send('Page.enable');
     await send('Runtime.enable');
     const bridge = `window.VireoBrowserTVApp={pageFilters:()=>${JSON.stringify(JSON.stringify({ script: rules }))},hiddenSelectors:()=>'[]'};`;
-    for (const source of [bridge, ...SCRIPTS.map((name) => asset(name).replace('__VIREO_SMALL_DEVICE__', 'false').replace('__VIREO_MEDIA_POLICY__', POLICY))])
+    for (const source of [bridge, ...SCRIPTS.map((name) => asset(name).replace('__VIREO_MEDIA_POLICY__', POLICY))])
         await send('Page.addScriptToEvaluateOnNewDocument', { source });
     await send('Page.navigate', { url: `http://127.0.0.1:${film.address().port}/page` });
     await wait(400);

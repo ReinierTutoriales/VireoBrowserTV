@@ -7,7 +7,7 @@ const settle = () => new Promise((ok) => setTimeout(ok, 160));
 const MB = 1e6;
 const playlist = (count, tail = '#EXT-X-ENDLIST\n') => '#EXTM3U\n' + Array.from({ length: count }, (_, i) => `#EXTINF:4,\nseg${i}.ts?t=1\n`).join('') + tail;
 
-function browser({ size = 3 * MB, status = 200, headers = { 'cache-control': 'max-age=600' }, hang = false, length = true, small = false, answer = headers } = {}) {
+function browser({ size = 1.5 * MB, status = 200, headers = { 'cache-control': 'max-age=600' }, hang = false, length = true, answer = headers } = {}) {
     const document = Object.assign(new EventTarget(), { baseURI: 'https://site.example/embed', hidden: false, videos: [], querySelectorAll() { return this.videos; } });
     const ahead = [];
     class XMLHttpRequest extends EventTarget {
@@ -28,9 +28,8 @@ function browser({ size = 3 * MB, status = 200, headers = { 'cache-control': 'ma
     const context = vm.createContext({ XMLHttpRequest, EventTarget, AbortController, ReadableStream, fetch, performance, URL, setTimeout: (run, ms) => setTimeout(run, ms === 60000 ? 300 : ms), clearTimeout, document });
     context.window = context;
     const native = String(XMLHttpRequest.prototype.open);
-    const script = text.replace('__VIREO_SMALL_DEVICE__', String(small));
-    vm.runInContext(script, context);
-    vm.runInContext(script, context); // A second injection changes nothing.
+    vm.runInContext(text, context);
+    vm.runInContext(text, context); // A second injection changes nothing.
     assert.equal(vm.runInContext('Function.prototype.toString.call(XMLHttpRequest.prototype.open)', context), native, 'Wrapped functions print as the original');
     const get = (url, setup = () => {}) => { const xhr = new context.XMLHttpRequest(); xhr.open('GET', url); setup(xhr); return xhr.begin(); };
     return { ahead, document, context, names: () => ahead.map((a) => a.url), get, list: (text) => get('https://cdn.example/v/720.m3u8').finish(text), segment: (i, setup) => get(`https://cdn.example/v/seg${i}.ts?t=1`, setup) };
@@ -43,18 +42,12 @@ function browser({ size = 3 * MB, status = 200, headers = { 'cache-control': 'ma
     assert.deepEqual(b.names(), [], 'nothing is read before the video is played');
     b.segment(0, (xhr) => { xhr.withCredentials = true; xhr.setRequestHeader('X-Key', 'k'); }).finish();
     await settle();
-    assert.deepEqual(b.names(), ['seg1.ts', 'seg2.ts', 'seg3.ts', 'seg4.ts'], 'the next 12 MB, in order');
+    assert.deepEqual(b.names(), ['seg1.ts', 'seg2.ts', 'seg3.ts', 'seg4.ts'], 'the next 6 MB, in order');
     assert.equal(b.ahead[0].options.headers['X-Key'], 'k', 'the same headers as the player');
     assert.equal(b.ahead[0].options.credentials, 'include');
     b.segment(1).finish();
     await settle();
     assert.deepEqual(b.names().slice(4), ['seg5.ts'], 'it only adds what is missing');
-
-    b = browser({ small: true });
-    b.list(playlist(20));
-    b.segment(0).finish();
-    await settle();
-    assert.deepEqual(b.names(), ['seg1.ts', 'seg2.ts'], 'half on a small device');
 
     // Segments spread over two servers.
     const spread = playlist(20).replace(/seg(\d*[13579])\.ts/g, 'https://other.example/seg$1.ts');
@@ -71,20 +64,20 @@ function browser({ size = 3 * MB, status = 200, headers = { 'cache-control': 'ma
     }
 
     for (const length of [true, false]) {
-        b = browser({ size: 5 * MB, length });
+        b = browser({ size: 2.5 * MB, length });
         b.list(playlist(20));
         b.segment(0).finish();
         await settle();
         b.segment(1).finish();
         await settle();
         const total = b.ahead.reduce((sum, one) => sum + one.read, 0);
-        assert.ok(total <= 17.5 * MB, `two windows of at most 12 MB, one segment apart: ${total}`);
+        assert.ok(total <= 8.75 * MB, `two windows of at most 6 MB, one segment apart: ${total}`);
         assert.deepEqual(b.names(), ['seg1.ts', 'seg2.ts', 'seg3.ts'], 'what does not fit is not started');
-        b = browser({ size: 30 * MB, length });
+        b = browser({ size: 15 * MB, length });
         b.list(playlist(20));
         b.segment(0).finish();
         await settle();
-        assert.ok(b.ahead[0].read <= 12.5 * MB && b.ahead[0].options.signal.aborted, 'a segment larger than the limit is cut');
+        assert.ok(b.ahead[0].read <= 6.5 * MB && b.ahead[0].options.signal.aborted, 'a segment larger than the limit is cut');
     }
 
     b = browser({ hang: true });
@@ -331,6 +324,6 @@ function browser({ size = 3 * MB, status = 200, headers = { 'cache-control': 'ma
     fire('playing');
     await settle();
     assert.equal(b.ahead.length, 6, 'nothing is read after the end');
-    console.log('Video ahead passed: order and 12 MB limit, player first, same headers, live, byte ranges, uncacheable answers, refusals, other servers, background, closed player, old lists, redirections, pauses, late answers, reused requests, other players, filters');
+    console.log('Video ahead passed: order and 6 MB limit, player first, same headers, live, byte ranges, uncacheable answers, refusals, other servers, background, closed player, old lists, redirections, pauses, late answers, reused requests, other players, filters');
     process.exit(0);
 })().catch((error) => { console.error(error); process.exit(1); });

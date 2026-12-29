@@ -9,9 +9,9 @@
     shared.videoAhead = true;
     if (!window.XMLHttpRequest || !window.AbortController || !window.ReadableStream || !window.fetch) return;
     // How much to have read ahead, not a ceiling of traffic: a server that does not say the size of a segment
-    // can send one more piece before it is cut. Kept on disk, not in memory. WebView's smallest web cache is 20 MB: reading further ahead would push
-    // out the segments that are needed first. Reading them costs memory meanwhile: half on a small device.
-    var BYTES = __VIREO_SMALL_DEVICE__ ? 6e6 : 12e6;
+    // can send one more piece before it is cut. Kept on disk, not in memory. Twice as much avoided no more
+    // stops, for more traffic and memory.
+    var BYTES = 6e6;
     // Segments of all the lists kept, other qualities and earlier videos included, and of the longest one
     // accepted: the one being played and a new one always fit. A three-hour film has 2,700 to 5,400.
     var SEGMENTS = 12000, LONGEST = SEGMENTS / 2;
