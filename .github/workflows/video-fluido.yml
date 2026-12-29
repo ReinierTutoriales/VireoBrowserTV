@@ -1,0 +1,60 @@
+name: Medición de vídeo
+
+# Temporary audit branch: plays video in installed APKs on disposable emulators.
+on:
+  push:
+    branches: ['auditoria/video-fluido']
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: video-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PREVIOUS_RUN: '52417383932'
+  CANDIDATE_RUN: ''
+
+jobs:
+  medir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [local, real]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Get the apps
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          keytool -genkeypair -keystore k.jks -storepass android -keypass android -alias a -dname CN=Test -keyalg RSA -validity 2
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)
+          for item in "unida:$PREVIOUS_RUN" "nueva:$CANDIDATE_RUN"; do
+            name=${item%%:*}; run=${item#*:}; [ -n "$run" ] || continue
+            gh run download "$run" -n vireobrowsertv-release -D "$name"
+            "$signer" sign --ks k.jks --ks-pass pass:android --out "$name.apk" "$(find "$name" -name '*x86_64*.apk')"
+            printf ' %s=%s' "$name" "$name.apk" >> apps.txt
+          done
+          npm install --no-save hls.js@1.7.5 hls14@npm:hls.js@1.4 videojs8@npm:video.js@8
+          pip install --user --break-system-packages imageio-ffmpeg
+          [ "${{ matrix.mode }}" = real ] || sh scripts/make-video-streams.sh
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Measure
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          disk-size: 8G
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: adb root && sleep 5 && adb wait-for-device && node scripts/measure-video.cjs ${{ matrix.mode }} $(cat apps.txt)

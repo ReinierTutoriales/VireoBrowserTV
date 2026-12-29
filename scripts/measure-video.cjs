@@ -1,0 +1,116 @@
+// Plays video in the installed app on a disposable, rooted emulator and prints what a viewer notices:
+// stops, dropped frames and the quality chosen. One "@@J" JSON line per playback.
+// Usage: node measure-video.cjs <local|real> <name=apk>...   Blocker on and off alternate on one emulator.
+const { execFileSync } = require('node:child_process');
+const fs = require('node:fs'), http = require('node:http'), path = require('node:path');
+const PACKAGE = 'com.reiniertutoriales.vireobrowsertv', PORT = 8099;
+const START = `am start -W -n ${PACKAGE}/.activity.main.MainActivity`;
+const [, , mode, ...apps] = process.argv;
+const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+const adb = (...args) => {
+    try { return execFileSync('adb', args, { encoding: 'utf8', timeout: 90000, maxBuffer: 1 << 26 }); }
+    catch (error) { return 'ERR ' + String(error.message).slice(0, 200); }
+};
+const shell = (command) => adb('shell', command);
+const print = (value) => console.log('@@J ' + JSON.stringify(value));
+const pid = () => shell(`pidof ${PACKAGE}`).trim().split(' ')[0];
+
+const TYPES = { '.m3u8': 'application/vnd.apple.mpegurl', '.js': 'text/javascript' };
+const PLAYERS = {
+    'hls.js 1.7': ['hls.js/dist/hls.min.js', "h=new Hls({abrEwmaDefaultEstimate:3e7});h.loadSource(src);h.attachMedia(v)"],
+    'hls.js 1.4': ['hls14/dist/hls.min.js', "h=new Hls({abrEwmaDefaultEstimate:3e7});h.loadSource(src);h.attachMedia(v)"],
+    'video.js 8': ['videojs8/dist/video.min.js', "v.className='video-js';h=videojs(v,{html5:{vhs:{overrideNative:true,bandwidth:3e7}}});h.src({src:src,type:'application/x-mpegURL'});h.muted(true);h.play()"],
+};
+// A page as busy as a live site: clock, progress bar, control classes and chat lines that change all the time.
+const BUSY = `const side=document.createElement('div');side.style.cssText='position:absolute;right:0;top:0;width:25vw;height:100vh;overflow:hidden;color:#fff';document.body.append(side);
+let n=0;setInterval(()=>{n++;bar.style.width=n%100+'%';clock.textContent=new Date().toISOString();v.parentNode.className='player state-'+n%7;
+const line=document.createElement('div');line.className='chat-line user-'+n+' badge-'+n%50;line.innerHTML='<span class="name n'+n+'">user</span><span class="msg">message '+n+'</span>';side.prepend(line);if(side.children.length>150)side.lastChild.remove()},100);`;
+http.createServer((request, response) => {
+    const url = new URL(request.url, 'http://x');
+    if (url.pathname === '/play') {
+        const [library, run] = PLAYERS[url.searchParams.get('player')];
+        return response.writeHead(200, { 'content-type': 'text/html', 'cache-control': 'no-store' }).end(`<!doctype html><meta name=viewport content="width=device-width"><body style="margin:0;background:#000">
+<div><video id=v muted autoplay playsinline style="width:100vw;height:100vh"></video></div><div id=bar style="position:absolute;bottom:0;height:6px;background:red"></div><div id=clock style="position:absolute;bottom:9px;color:#fff"></div>
+<script>window.S={waits:0};let h;const v=document.getElementById('v'),src='/s/${url.searchParams.get('list')}.m3u8';v.addEventListener('waiting',()=>S.waits++)</script>
+<script src="/n/${library}"></script><script>${run};${url.searchParams.get('busy') ? BUSY : ''}</script>`);
+    }
+    const file = path.normalize(url.pathname.startsWith('/n/') ? 'node_modules/' + url.pathname.slice(3) : 'streams/' + url.pathname.slice(3));
+    if (!/^(node_modules|streams)\//.test(file) || !fs.existsSync(file)) return response.writeHead(404).end();
+    response.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'video/mp4', 'cache-control': 'max-age=600' });
+    fs.createReadStream(file).pipe(response);
+}).listen(PORT, '127.0.0.1');
+
+async function connect() {
+    adb('forward', 'tcp:9333', `localabstract:webview_devtools_remote_${pid()}`);
+    const pages = (await (await fetch('http://127.0.0.1:9333/json/list')).json()).filter((t) => t.type === 'page');
+    const target = pages.find((t) => /"visible":true/.test(t.description) && /"attached":true/.test(t.description)) || pages[0];
+    const socket = new WebSocket(target.webSocketDebuggerUrl);
+    await new Promise((ok, bad) => { socket.onopen = ok; socket.onerror = bad; });
+    let next = 1; const waiting = new Map();
+    socket.onmessage = (event) => { const m = JSON.parse(event.data); if (m.id) { waiting.get(m.id)?.(m); waiting.delete(m.id); } };
+    const send = (method, params = {}) => new Promise((ok) => {
+        const id = next++, timer = setTimeout(() => ok({ error: 'timeout ' + method }), 15000);
+        waiting.set(id, (m) => { clearTimeout(timer); ok(m.result || { error: JSON.stringify(m.error) }); });
+        socket.send(JSON.stringify({ id, method, params }));
+    });
+    return { send, close: () => socket.close(), eval: async (expression) => { const r = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true, userGesture: true }); return r.result ? r.result.value : { error: JSON.stringify(r).slice(0, 200) }; } };
+}
+const SAMPLE = `(() => { const v = [...document.querySelectorAll('video')].sort((a, b) => b.videoWidth * b.clientWidth - a.videoWidth * a.clientWidth)[0]; if (!v) return null;
+    const q = v.getVideoPlaybackQuality(), b = v.buffered; let ahead = 0; for (let i = 0; i < b.length; i++) if (b.start(i) <= v.currentTime + .1 && b.end(i) > v.currentTime) ahead = b.end(i) - v.currentTime;
+    if (!v.dataset.w) { v.dataset.w = '0'; v.addEventListener('waiting', () => v.dataset.w = +v.dataset.w + 1); }
+    return { t: v.currentTime, now: performance.now(), total: q.totalVideoFrames, dropped: q.droppedVideoFrames, size: v.videoWidth + 'x' + v.videoHeight, ahead: Math.round(ahead), paused: v.paused, waits: +v.dataset.w }; })()`;
+async function play(url, seconds, warm, row) {
+    try {
+        const cdp = await connect();
+        await cdp.send('Performance.enable');
+        await cdp.send('Page.navigate', { url });
+        await sleep(warm);
+        if (mode === 'real') await cdp.eval("document.querySelectorAll('video').forEach((v) => { v.muted = true; v.play().catch(() => {}); })");
+        const task = async () => Object.fromEntries(((await cdp.send('Performance.getMetrics')).metrics || []).map((m) => [m.name, m.value]));
+        const m0 = await task(), first = await cdp.eval(SAMPLE);
+        shell(`dumpsys gfxinfo ${PACKAGE} reset`);
+        await sleep(seconds * 1000);
+        const last = await cdp.eval(SAMPLE), m1 = await task(), gfx = shell(`dumpsys gfxinfo ${PACKAGE}`);
+        const pick = (re) => Number(re.exec(gfx)?.[1]);
+        if (!first || !last || first.error || last.error) print({ ...row, novideo: true, page: await cdp.eval("document.title.slice(0,60)+' | '+document.body.innerText.slice(0,120)") });
+        else print({ ...row, size: last.size, frames: last.total - first.total, dropped: last.dropped - first.dropped, waits: last.waits - first.waits,
+            stoppedMs: Math.round((last.now - first.now) - (last.t - first.t) * 1000), ahead: last.ahead, paused: last.paused,
+            script: Math.round((m1.ScriptDuration - m0.ScriptDuration) * 1000), style: Math.round((m1.RecalcStyleDuration - m0.RecalcStyleDuration) * 1000), task: Math.round((m1.TaskDuration - m0.TaskDuration) * 1000),
+            appFrames: pick(/Total frames rendered: (\d+)/), appP50: pick(/50th percentile: (\d+)/), appP95: pick(/95th percentile: (\d+)/) });
+        await cdp.send('Page.navigate', { url: 'about:blank' });
+        cdp.close();
+    } catch (error) { print({ ...row, failure: String(error).slice(0, 150) }); if (!pid()) { shell(START); await sleep(10000); } }
+}
+async function configure(on, height = 0) {
+    shell(`am force-stop ${PACKAGE}`); await sleep(1000);
+    const dir = `/data/data/${PACKAGE}/shared_prefs/`;
+    const file = dir + shell(`cd ${dir} && grep -l minimal_home_search_migrated *.xml`).trim().split('\n')[0];
+    const xml = shell(`cat ${file}`).split('\n').filter((l) => !/web_engine_debug|"adblock_enabled"|video_max_height|allow_autoplay/.test(l)).join('\n')
+        .replace('</map>', `<boolean name="web_engine_debug" value="true" /><boolean name="adblock_enabled" value="${on}" /><int name="video_max_height" value="${height}" /></map>`);
+    fs.writeFileSync('prefs.xml', xml); adb('push', 'prefs.xml', '/data/local/tmp/prefs.xml'); shell(`cat /data/local/tmp/prefs.xml > ${file}`);
+    shell(START); await sleep(9000);
+}
+const local = (player, list, busy) => `http://127.0.0.1:${PORT}/play?player=${encodeURIComponent(player)}&list=${list}${busy ? '&busy=1' : ''}`;
+(async () => {
+    adb('reverse', `tcp:${PORT}`, `tcp:${PORT}`);
+    print({ codecs: shell('dumpsys media.player | grep -iE "^ *Decoder|hardware-accelerated|c2.goldfish" | head -20').slice(0, 900), webview: /Current WebView package.*/.exec(shell('dumpsys webviewupdate'))?.[0] });
+    for (const app of apps) {
+        const [name, apk] = app.split('=');
+        shell(`pm uninstall ${PACKAGE}`); print({ name, install: adb('install', '-g', apk).trim().slice(-60) });
+        shell(START); await sleep(75000); // The lists download and compile here.
+        if (mode === 'local') {
+            for (const height of [0, 720]) {
+                await configure(true, height);
+                for (const player of Object.keys(PLAYERS)) await play(local(player, 'master'), 5, 9000, { test: 'calidad', name, height, player });
+            }
+            for (let round = 0; round < 3; round++) for (const on of round % 2 ? [false, true] : [true, false]) {
+                await configure(on);
+                for (const busy of [false, true]) await play(local('hls.js 1.7', 'steady', busy), 20, 8000, { test: 'fluidez', name, blocker: on, busy, round });
+            }
+        } else for (let round = 0; round < 2; round++) for (const on of round % 2 ? [false, true] : [true, false]) {
+            await configure(on);
+            for (const url of fs.readFileSync('scripts/video-sites.txt', 'utf8').split('\n').filter(Boolean)) await play(url, 20, 14000, { test: 'web', name, blocker: on, round, url });
+        }
+    }
+    process.exit(0);
+})();
