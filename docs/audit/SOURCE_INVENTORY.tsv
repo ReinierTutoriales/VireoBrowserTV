@@ -440,6 +440,7 @@ app/src/test/java/com/reiniertutoriales/vireobrowsertv/singleton/FaviconNetworkT
 app/src/test/java/com/reiniertutoriales/vireobrowsertv/singleton/FaviconResourceTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireobrowsertv/singleton/IncognitoFaviconTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireobrowsertv/singleton/ShortcutMgrTest.kt	PROPIO
+app/src/test/java/com/reiniertutoriales/vireobrowsertv/utils/FullscreenBackTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireobrowsertv/utils/activemodel/ActiveModelsRetentionTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireobrowsertv/utils/ApkInstallerTest.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireobrowsertv/utils/AppLanguagesTest.kt	PROPIO
