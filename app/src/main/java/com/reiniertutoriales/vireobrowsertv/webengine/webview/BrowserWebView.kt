@@ -80,6 +80,7 @@ open class BrowserWebView(context: Context, internal val engine: WebViewPageEngi
         // The synchronous all-frame bridge exposes filters only, never privileged actions.
         addJavascriptInterface(FilterBridge(engine), InjectedScript.nameOf("VireoBrowserTVApp"))
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) installDownloadMessageListener()
+        VideoAhead.install(this)
         // Before the first navigation, so the first page already sees the codec policy.
         mediaPolicy.refresh()
     }
