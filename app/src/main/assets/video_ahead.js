@@ -106,6 +106,7 @@
                     }
                     segment.size = bytes;
                     segment.time = Math.max(now() - start, 1);
+                    console.warn('PRECARGA ' + (shared.frame = shared.frame || Math.random().toString(36).slice(2, 8)) + ' ' + bytes);
                 } catch (_) {
                     if (!request.abort.signal.aborted) refuse(list, false);
                     return;

@@ -45,6 +45,8 @@ const main = async () => {
         if (valid) { loaded[round]++; for (const k in diff) total[round][k] = (total[round][k] || 0) + diff[k]; }
     } catch (error) { console.log('@@ ' + JSON.stringify({ round, site: new URL(url).host, valid: false, error: String(error).slice(0, 120) })); if (!shell(`pidof ${P}`).trim()) { shell(START); await sleep(10000); } }
     for (const round of [1, 2]) console.log(`@@ visita ${round}: ${loaded[round]} webs válidas ` + JSON.stringify(total[round]));
+    const frames = {}; for (const m of adb('logcat', '-d').matchAll(/PRECARGA (\w+) (\d+)/g)) frames[m[1]] = (frames[m[1]] || 0) + +m[2];
+    console.log('@@ marcos que han adelantado vídeo y sus bytes ' + JSON.stringify(frames));
     const seen = {}; for (const l of adb('logcat', '-d', '-s', 'Contadores:W').split('\n')) { const m = /sinsitio (.*)/.exec(l); if (m) seen[m[1]] = (seen[m[1]] || 0) + 1; }
     Object.entries(seen).sort((a, b) => b[1] - a[1]).slice(0, 40).forEach(([k, n]) => console.log(`@@ sinsitio ${n} ${k}`));
     process.exit(Math.min(loaded[1], loaded[2]) >= 8 ? 0 : 1); // Two thirds of the pages, in both visits.
