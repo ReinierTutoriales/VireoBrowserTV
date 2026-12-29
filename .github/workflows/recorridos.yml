@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  CANDIDATE_RUN: '52428427077'
+  CANDIDATE_RUN: '52433856446'
 
 jobs:
   recorridos:
@@ -24,9 +24,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {app: candidata, api: 28, target: google_apis, part: the_remote_works_after_a_pointer}
-          - {app: publicada, api: 34, target: google_apis, part: the_remote_works_after_a_pointer}
-          - {app: candidata, api: 36, target: google-tv, part: the_remote_works_after_a_pointer}
+          - {app: candidata, api: 28, target: google_apis, part: download_of_unknown_size cancelling_a_waiting_download}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Get the app
