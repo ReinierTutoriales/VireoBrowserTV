@@ -200,9 +200,11 @@ async function back() {
         }
         const mem = memory();
         // On a page the Back key opens the capsule (contract N08); its Back button, focused then, returns.
+        // A D-pad key first: Back alone does not take Android out of touch mode, where the button gets no focus.
+        shell('input keyevent 20'); await sleep(700);
         shell('input keyevent 4'); await sleep(1500);
         const at = focused();
-        if (at !== 'back_button') { print({ site, failure: 'capsule Back not focused: ' + at, ids: [...new Set((shell('cat /data/local/tmp/ui.xml').match(/<node [^>]*>/g) || []).map((n) => (/ focused="true"/.test(n) ? '*' : '') + (idOf(n) || /class="([^"]*)"/.exec(n)[1])))].slice(0, 40) }); continue; }
+        if (at !== 'back_button') { print({ site, failure: 'capsule Back not focused: ' + at, touch: /mInTouchMode=\w+|touchMode\w*=\w+/i.exec(shell('dumpsys window'))?.[0], ids: [...new Set((shell('cat /data/local/tmp/ui.xml').match(/<node [^>]*>/g) || []).map((n) => (/ focused="true"/.test(n) ? '*' : '') + (idOf(n) || /class="([^"]*)"/.exec(n)[1])))].slice(0, 40) }); continue; }
         const seen = {}, reasons = new Set(), started = Date.now();
         const off = cdp.on(({ method, params }) => {
             const at = Date.now() - started;
