@@ -655,5 +655,9 @@ app/src/main/java/com/reiniertutoriales/vireobrowsertv/activity/main/ConnectionW
 app/src/main/java/com/reiniertutoriales/vireobrowsertv/webengine/webview/WebViewNetwork.kt	PROPIO
 app/src/test/java/com/reiniertutoriales/vireobrowsertv/activity/main/ConnectionWarmupTest.kt	PROPIO
 app/src/main/assets/video_ahead.js	PROPIO
-app/src/main/java/com/reiniertutoriales/vireobrowsertv/webengine/webview/VideoAhead.kt	PROPIO
+app/src/main/java/com/reiniertutoriales/vireobrowsertv/webengine/webview/VideoScripts.kt	PROPIO
 scripts/test-video-ahead.cjs	PROPIO
+app/src/main/assets/video_rate.js	PROPIO
+app/src/main/java/com/reiniertutoriales/vireobrowsertv/utils/VideoFrameRate.kt	PROPIO
+scripts/test-video-rate.cjs	PROPIO
+app/src/test/java/com/reiniertutoriales/vireobrowsertv/utils/VideoFrameRateTest.kt	PROPIO

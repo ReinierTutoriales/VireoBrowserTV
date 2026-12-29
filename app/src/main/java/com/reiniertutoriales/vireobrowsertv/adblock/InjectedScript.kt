@@ -6,7 +6,7 @@ import java.util.concurrent.ConcurrentHashMap
 /** Prepares the scripts that pages receive: smaller, and without a text that identifies the browser. */
 internal object InjectedScript {
     // Handles the scripts share through `window`. A page can list them even when not enumerable.
-    private val HANDLES = Regex("\\b(?:__vireo\\w+|[vV]ireoBrowserTV\\w+|VIREOBROWSERTV_\\w+|VireoDownload)\\b")
+    private val HANDLES = Regex("\\b(?:__vireo\\w+|[vV]ireoBrowserTV\\w+|VIREOBROWSERTV_\\w+|VireoDownload|VireoVideo)\\b")
     private val names = ConcurrentHashMap<String, String>()
     private val random = SecureRandom()
 

@@ -88,6 +88,7 @@ jobs:
           node scripts/test-youtube-adblock.cjs
           node scripts/test-media-policy.cjs
           node scripts/test-video-ahead.cjs
+          node scripts/test-video-rate.cjs
           node scripts/test-window-open-decoy.cjs
           node scripts/test-adblock-surrogates.cjs
           node scripts/test-page-filters.cjs

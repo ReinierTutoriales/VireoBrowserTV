@@ -79,8 +79,11 @@ open class BrowserWebView(context: Context, internal val engine: WebViewPageEngi
         }
         // The synchronous all-frame bridge exposes filters only, never privileged actions.
         addJavascriptInterface(FilterBridge(engine), InjectedScript.nameOf("VireoBrowserTVApp"))
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) installDownloadMessageListener()
-        VideoAhead.install(this)
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            installDownloadMessageListener()
+            installVideoRateListener()
+        }
+        VideoScripts.install(this, "video_ahead.js")
         // Before the first navigation, so the first page already sees the codec policy.
         mediaPolicy.refresh()
     }
@@ -100,6 +103,17 @@ open class BrowserWebView(context: Context, internal val engine: WebViewPageEngi
                 if (engine.view === this) reply.postMessage(it)
             }
         }
+    }
+
+    /** The only thing a page can say here is a number, checked again before the screen changes. */
+    @SuppressLint("RequiresFeature")
+    private fun installVideoRateListener() {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return
+        WebViewCompat.addWebMessageListener(this, InjectedScript.nameOf("VireoVideo"), setOf("*")) { _, message, _, _, _ ->
+            val rate = message.data?.toFloatOrNull() ?: return@addWebMessageListener
+            if (!destroyed.get() && engine.view === this) engine.onVideoFrameRate(rate)
+        }
+        VideoScripts.install(this, "video_rate.js")
     }
 
     override fun loadUrl(url: String) {
@@ -140,6 +154,7 @@ open class BrowserWebView(context: Context, internal val engine: WebViewPageEngi
         if (url != ASSET_BASE) certificateWarningLoaded = false
         chromeClient.cancelFileChooser()
         currentOriginalUrl = url.toUri()
+        engine.forgetVideoFrameRate()
         // Refresh cached policy before the fallback injection, so a changed setting
         // cannot inject the previous document policy on older WebView providers.
         mediaPolicy.refresh()

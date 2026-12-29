@@ -143,6 +143,7 @@
     <string name="settings_search_engine_address">Dirección de búsqueda ([query] se sustituye por lo que buscas)</string>
     <string name="settings_home_page">Página de inicio</string>
     <string name="settings_home_page_address">Dirección de la página de inicio</string>
+    <string name="settings_match_frame_rate">Ajustar la pantalla a los fotogramas del vídeo</string>
     <string name="settings_keep_screen_on">Mantener la pantalla encendida</string>
     <string name="settings_stick_moves_pointer">Mover el puntero con el joystick</string>
     <string name="settings_pointer_speed">Velocidad máxima del puntero</string>

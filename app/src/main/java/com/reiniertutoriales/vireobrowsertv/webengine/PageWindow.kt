@@ -63,6 +63,8 @@ interface PageWindow {
     // Fullscreen
 
     fun onEnterFullscreen()
+    /** The film shown in fullscreen has [rate] frames per second. */
+    fun onVideoFrameRate(rate: Float)
     /** Fullscreen is over and page input restored; [restoreControls] brings back the browser's controls. */
     fun onExitFullscreen(restoreControls: Boolean)
 

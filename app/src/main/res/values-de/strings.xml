@@ -140,6 +140,7 @@
     <string name="settings_search_engine_address">Suchadresse ([query] wird durch deine Suche ersetzt)</string>
     <string name="settings_home_page">Startseite</string>
     <string name="settings_home_page_address">Adresse der Startseite</string>
+    <string name="settings_match_frame_rate">Bildschirm im Vollbild an das Video anpassen</string>
     <string name="settings_keep_screen_on">Bildschirm eingeschaltet lassen</string>
     <string name="settings_stick_moves_pointer">Zeiger mit dem Stick bewegen</string>
     <string name="settings_pointer_speed">Höchstgeschwindigkeit des Zeigers</string>
