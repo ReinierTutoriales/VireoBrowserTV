@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  CANDIDATE_RUN: '52395145347'
+  CANDIDATE_RUN: '52407338150'
 
 jobs:
   recorridos:
@@ -23,10 +23,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [publicada, candidata]
+        app: [candidata]
+        api: [28, 36]
         part:
-          - dlna_orders
-          - phones_find_youtube_cast
+          - reload_on_previewed_tab home_on_previewed_tab address_on_previewed_tab menu_closes_previewed_tab
+          - remote_key_on_previewed_tab background_tabs_are_silent hidden_window_shows_no_dialog leaving_and_process_death renderer_death
+          - back_returns_only_from_the_capsule fullscreen_video download_of_unknown_size history
+          - favorites settings_survive_a_restart private_mode cancelling_a_waiting_download
+          - dlna_orders phones_find_youtube_cast permissions_are_answered a_question_leaves_with_its_page
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Get the app
@@ -51,11 +55,11 @@ jobs:
       - name: Journeys
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
-          api-level: 34
-          target: google_apis
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.api == 36 && 'google-tv' || 'google_apis' }}
           arch: x86_64
           profile: tv_1080p
-          ram-size: 3072M
+          ram-size: ${{ matrix.api == 28 && '2048M' || '3072M' }}
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
           script: adb root && sleep 5 && adb wait-for-device && adb install -g app.apk && python3 scripts/test-remote-journeys.py journey-report ${{ matrix.part }}
