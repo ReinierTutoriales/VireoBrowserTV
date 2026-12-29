@@ -3,7 +3,7 @@ name: Medición de vídeo
 # Temporary audit branch: plays video in installed APKs on disposable emulators.
 on:
   push:
-    branches: ['auditoria/video-fluido']
+    branches: ['auditoria/video-redibujo']
 
 permissions:
   contents: read
@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [sonda]
+        mode: [redibujo]
         device: [{ api: 34, target: google_apis }, { api: 36, target: google_apis }]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -36,6 +36,9 @@ jobs:
           signer=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)
           gh release download v3.1.14 -p '*x86_64.apk' -O publicada.apk
           printf ' publicada=publicada.apk' > apps.txt
+          gh run download 52426417817 -n vireobrowsertv-release -D nueva
+          "$signer" sign --ks k.jks --ks-pass pass:android --out nueva.apk "$(find nueva -name '*x86_64*.apk')"
+          printf ' nueva=nueva.apk' >> apps.txt
           npm install --no-save hls.js@1.7.5 hls14@npm:hls.js@1.4 videojs8@npm:video.js@8
           pip install --user --break-system-packages imageio-ffmpeg
           [ "${{ matrix.mode }}" = real ] || sh scripts/make-video-streams.sh
