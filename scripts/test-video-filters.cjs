@@ -21,6 +21,7 @@ const answer = (name) => (request, response) => {
     if (file === 'page') return response.writeHead(200, { 'content-type': 'text/html' }).end('<!doctype html><video></video>');
     if (file.endsWith('.m3u8')) return response.writeHead(200, { ...cors, 'content-type': 'application/vnd.apple.mpegurl' })
         .end('#EXTM3U\n' + ['s0', 's1', 'preroll/s2', 's3', 's4'].map((s) => `#EXTINF:4,\n${s}.ts`).join('\n') + '\n#EXT-X-ENDLIST\n');
+    if (file === 'favicon.ico') return response.writeHead(404).end(); // The browser's own, whenever it likes.
     asked.push({ server: name, file, key: request.headers['x-key'] });
     if (name === 'film' && file.startsWith('moved/') && file !== 'moved/s0.ts') return response.writeHead(302, { ...cors, location: `http://127.0.0.1:${other.address().port}/${file}` }).end();
     setTimeout(() => response.writeHead(200, { ...cors, 'cache-control': 'max-age=600' }).end(Buffer.alloc(100000)), file.startsWith('late/') ? 300 : 0);
@@ -57,7 +58,10 @@ async function play(chromium, { rules = '', folder = '', act = '' }) {
     for (const source of [bridge, ...SCRIPTS.map((name) => asset(name).replace('__VIREO_MEDIA_POLICY__', POLICY))])
         await send('Page.addScriptToEvaluateOnNewDocument', { source });
     await send('Page.navigate', { url: `http://127.0.0.1:${film.address().port}/page` });
-    await wait(400);
+    for (let ready = false; !ready;) {
+        await wait(100);
+        ready = (await send('Runtime.evaluate', { expression: "location.pathname === '/page' && document.readyState === 'complete'" })).result.value;
+    }
     assert.deepEqual(chromium.errors, [], 'every script runs');
     asked = [];
     const { exceptionDetails } = await send('Runtime.evaluate', { awaitPromise: true, expression: `(async () => {
@@ -65,7 +69,8 @@ async function play(chromium, { rules = '', folder = '', act = '' }) {
         const video = document.querySelector('video');
         ${act || `await get('/list.m3u8'); await get('/s0.ts');`} })()` });
     assert.equal(exceptionDetails, undefined);
-    await wait(900);
+    let count;
+    do { count = asked.length; await wait(900); } while (asked.length !== count); // A busy machine takes longer.
     await chromium.send('Target.disposeBrowserContext', { browserContextId });
     return asked.map((a) => a.file);
 }
