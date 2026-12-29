@@ -1,7 +1,7 @@
 // Plays video in the installed app on a disposable, rooted emulator and prints what a viewer notices:
 // stops, dropped frames and the quality chosen. One "@@J" JSON line per playback.
 // Usage: node measure-video.cjs <local|real> <name=apk>...   Blocker on and off alternate on one emulator.
-const { execFileSync } = require('node:child_process');
+const { execFile, execFileSync } = require('node:child_process');
 const fs = require('node:fs'), http = require('node:http'), path = require('node:path');
 const PACKAGE = 'com.reiniertutoriales.vireobrowsertv', PORT = 8099;
 const START = `am start -W -n ${PACKAGE}/.activity.main.MainActivity`;
@@ -41,13 +41,15 @@ async function slowServer(url, response) {
     }
     response.end();
 }
-function memory() {
-    const out = {};
-    for (const line of shell('ps -A -o PID,NAME').split('\n')) {
-        const [id, name] = line.trim().split(/\s+/);
-        if (!name || !(name.startsWith(PACKAGE) || name.includes('sandboxed_process'))) continue;
-        const total = /TOTAL PSS:\s+(\d+)/.exec(shell(`dumpsys meminfo ${id}`)), kind = name.startsWith(PACKAGE) ? 'app' : 'page';
-        out[kind] = (out[kind] || 0) + (total ? Math.round(total[1] / 1024) : 0);
+// Read from /proc without blocking this process, which is also the video server: `dumpsys meminfo` on the
+// page's process never answered and stopped everything until its 90 s limit.
+const later = (command) => new Promise((ok) => execFile('adb', ['shell', command], { encoding: 'utf8', timeout: 8000 }, (error, out) => ok(out || '')));
+async function memory() {
+    const out = {}, lines = await later(`ps -A -o PID,NAME | grep -E '${PACKAGE}|sandboxed_process' | while read id name; do echo "$name $(grep '^Pss:' /proc/$id/smaps_rollup)"; done`);
+    for (const line of lines.split('\n')) {
+        const found = /^(\S+) Pss:\s+(\d+)/.exec(line.trim()); if (!found) continue;
+        const kind = found[1].startsWith(PACKAGE) ? 'app' : 'page';
+        out[kind] = (out[kind] || 0) + Math.round(found[2] / 1024);
     }
     return out;
 }
@@ -133,16 +135,16 @@ async function slow(list) {
         for (const player of ['video.js 8', 'hls.js 1.7']) try {
             const visit = `v${id++}`, cdp = await connect();
             await cdp.send('Page.navigate', { url: `http://127.0.0.1:${PORT}/play?player=${encodeURIComponent(player)}&src=/slow/${visit}/${list}/master.m3u8` });
-            const begin = Date.now(); let deepest = 0, peak = { page: 0, app: 0 }, last, stops = 0, stopped = 0, first = 0;
+            const begin = Date.now(); let deepest = 0, peak = { page: 0, app: 0 }, last, samples = 0, widest = 0, start = 0, stops = 0, stopped = 0, first = 0;
             while (Date.now() - begin < 92000) {
                 await sleep(1000); const s = await cdp.eval(SAMPLE); if (!s || s.error) continue;
-                deepest = Math.max(deepest, s.ahead);
+                deepest = Math.max(deepest, s.ahead); samples++; start ||= s.now; if (last) widest = Math.max(widest, s.now - last.now);
                 if (s.t > 0.2 && !first) first = Date.now() - begin;
                 if (last && last.t > 0.2 && s.t - last.t < (s.now - last.now) / 2000) { stopped += (s.now - last.now) / 1000 - (s.t - last.t); if (!last.stuck) stops++; s.stuck = true; }
                 last = s;
-                if (Math.round((Date.now() - begin) / 1000) % 15 === 0) { const m = memory(); peak = { page: Math.max(peak.page, m.page || 0), app: Math.max(peak.app, m.app || 0) }; }
+                if (samples % 15 === 0) { const m = await memory(); peak = { page: Math.max(peak.page, m.page || 0), app: Math.max(peak.app, m.app || 0) }; }
             }
-            print({ test: 'lenta', list, name, round, player, played: Math.round(last?.t || 0), stops, stoppedS: Math.round(stopped), startMs: first, size: last?.size, dropped: last?.dropped, bufferS: deepest, mb: +(visits[visit].bytes / 1e6).toFixed(1), peak, cacheMb: shell(`find /data/data/${PACKAGE} -type d -name 'HTTP Cache' -exec du -sm {} +`).trim().split(/\s/)[0] });
+            print({ test: 'lenta', valid: samples > 60 && widest < 6000, samples, widestMs: Math.round(widest), watchedS: Math.round((last?.now - start) / 1000), list, name, round, player, played: Math.round(last?.t || 0), stops, stoppedS: Math.round(stopped), startMs: first, size: last?.size, dropped: last?.dropped, bufferS: deepest, mb: +(visits[visit].bytes / 1e6).toFixed(1), peak, cacheMb: shell(`find /data/data/${PACKAGE} -type d -name 'HTTP Cache' -exec du -sm {} +`).trim().split(/\s/)[0] });
             await cdp.send('Page.navigate', { url: 'about:blank' }); cdp.close(); await sleep(1500);
         } catch (error) { print({ test: 'lenta', name, player, failure: String(error).slice(0, 150) }); }
     }
