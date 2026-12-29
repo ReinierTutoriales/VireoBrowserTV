@@ -567,8 +567,11 @@ sobre todo contenido, permisos de cookies y muros de pago.
 Comparación con la 3.1.14 dentro de la aplicación (emulador x86_64, API 36, las dos versiones alternadas; los
 archivos de vídeo no se descargan). Son lecturas de emulador, no de una TV:
 
-- 33 webs mostraron su contenido con las dos versiones, sin avisos de bloqueador. Amazon, Reddit, As y Weather
-  rechazan al emulador también con la 3.1.14. Goal y Flashscore lo cierran y siguen sin comparar.
+- 37 webs mostraron su contenido con las dos versiones, sin avisos de bloqueador. Amazon, Reddit, As y Weather
+  rechazan al emulador también con la 3.1.14. Goal y Flashscore cerraban el emulador de API 36 con
+  `swiftshader_indirect`; con `swangle_indirect`, o en API 34, se leyeron cuatro veces con cada versión.
+- La Vanguardia llega a veces casi vacía, con etiquetas `esi:include` que su servidor no procesó, y Neowin pide
+  verificación en la primera visita. Ocurre con las dos versiones.
 - En las 23 webs válidas de la primera tanda, sin contar las que perdían funciones: 3.159 peticiones frente a 3.255
   y 79 MB frente a 85. El tiempo de scripts y de carga varía demasiado entre lecturas para sacar conclusiones.
 - Pico de memoria al descargar y compilar las listas con 1,5 GB de RAM (API 30), dos lecturas: 296 y 294 MB frente a
