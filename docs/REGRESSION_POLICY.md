@@ -422,6 +422,15 @@ del propietario.
 «Automática» no limita la resolución al tamaño de la ventana o del viewport: la
 interfaz de muchas TV 4K se dibuja a 1080p y ese límite ocultaba 1440p y 2160p
 (retirado por decisión del propietario, 2026-11-03).
+**Listas HLS (2026-12-29):** video.js 8 y hls.js 1.4 eligen la calidad leyendo la lista HLS, sin
+consultar el tamaño al navegador, y hls.js 1.7 solo pregunta por encima de 1080p o de 30 fotogramas:
+en las pruebas elegían 1080p60 o 4K con un límite de 1080p30, y el ajuste de 720 no les afectaba.
+`media_policy.js` les entrega la lista maestra (XMLHttpRequest y `Response.text`) sin las calidades que
+superan el mismo límite. Si todas lo superan queda la menor; los códecs bloqueados y las variantes
+sin resolución o solo de audio no se tocan, ni tampoco los segmentos. «Sin límite» y YouTube
+quedan fuera. Sin efecto: listas leídas como `ArrayBuffer`, en un worker o por el reproductor HLS propio
+de WebView, y las que no declaran `FRAME-RATE`, que se tratan como de 30. dash.js 4 tampoco comunica
+los fotogramas y conserva 1080p60. Prueba: `scripts/test-media-policy.cjs`.
 Para vídeo de 10 bits, el límite de resolución y fotogramas debe venir del mismo
 decodificador que declara el perfil de 10 bits; no combinar capacidades de dos
 decodificadores para anunciar una combinación inexistente.
