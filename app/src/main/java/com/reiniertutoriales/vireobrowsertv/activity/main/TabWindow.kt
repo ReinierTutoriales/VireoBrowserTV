@@ -340,7 +340,7 @@ internal class TabWindow(private val browser: MainActivity, private val tab: Bro
             hide(WindowInsetsCompat.Type.systemBars())
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            fullscreenBack = FullscreenBack(window) { browser.backPresses.sendSystemBack() }
+            fullscreenBack = FullscreenBack(window.onBackInvokedDispatcher) { browser.backPresses.sendSystemBack() }
         }
         browser.isFullscreen = true
     }

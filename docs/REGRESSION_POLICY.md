@@ -248,7 +248,7 @@ Pruebas: `RendererRecoveryTest`, `BrowserNavigationTest` y el recorrido `rendere
 Desde Android 16 Atrás llega por el despachador del sistema, y WebView registra ahí su propia salida de pantalla
 completa: el navegador creía que la había cerrado la página. Visto en el emulador (API 36), también con la 3.1.14, las
 cuatro veces de cuatro. Mientras hay vídeo, el navegador registra ahora la suya con más prioridad.
-Pruebas: `BrowserNavigationTest` y el recorrido `fullscreen_video` en Android 16.
+Pruebas: `FullscreenBackTest` y el recorrido `fullscreen_video` en Android 16.
 
 **Recorridos con el mando.** Las auditorías leían código y se les escapaban fallos de uso. La CI abre ahora el
 APK minificado en un emulador (API 34), pulsa teclas reales y compara lo que pasa con lo que recibe un servidor
