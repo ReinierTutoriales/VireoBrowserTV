@@ -254,7 +254,6 @@ async function compare() {
     const start = `am start -W -n ${PACKAGE}/.activity.main.MainActivity`;
     const sites = fs.readFileSync(sitesFile, 'utf8').split('\n').map((l) => l.trim()).filter(Boolean);
     const order = [['nueva', 'app.apk', true], ['anterior', 'previous.apk', true]];
-    if (Number(process.env.TURN) >= 2) order.reverse();
     let planned = 0, completed = 0;
     for (let round = 0; round < 2; round++) for (const [name, apk, on] of round % 2 ? order.slice().reverse() : order) {
         shell(`pm uninstall ${PACKAGE}`); adb('install', '-g', apk);
