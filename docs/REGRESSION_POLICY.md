@@ -586,7 +586,53 @@ porque la WebView del emulador no tiene la API. Segunda visita, mínimo y máxim
 La primera visita no mejora y la carga completa no muestra una ganancia clara. En disco, contando el código
 compilado, pasa de unos 38 MB a entre 158 y 189 MB.
 
-Pendiente: ejercitar la API de caché con WebView 151 o posterior, y medir memoria y tiempos en una TV.
+La API se probó con la aplicación en marcha en un emulador API 34 con una compilación de Chromium WebView
+162 ([52424062594](https://github.com/ReinierTutoriales/VireoBrowserTV/actions/runs/52424062594), rama
+`auditoria/cache-ampliada`). Una página local descarga 90 archivos de 1 MB:
+
+- La segunda visita, en un proceso nuevo, no descarga ninguno; la 3.1.14 vuelve a descargar 78.
+- Con unos 670 MB libres vuelve al tamaño de WebView, y al recuperar el espacio se amplía otra vez.
+- El modo privado usa su propia caché, que no se amplía ni lee la normal.
+- En esa versión el tamaño de WebView ya no es fijo: la 3.1.14 ocupó 19 MB en el primer arranque y 73 en el
+  segundo. Donde WebView elija más, la ganancia será menor.
+
+Esa compilación lleva aserciones que las publicadas no ejecutan. Una cierra la aplicación, también la 3.1.14,
+si una página necesita WebView antes de que acabe su arranque asíncrono (`StartupTasksRunner`). La prueba lo evita
+con `--webview-run-startup-tasks-sync`. En el código de WebView, la línea que sigue a esa aserción ya trata el caso.
+
+### Lo que WebView usa ya sin que la aplicación lo active
+
+Con WebView 145 y 13 webs, unas 1820 peticiones de red por ronda: 22 % por HTTP/3, 75 % por HTTP/2 y cuatro
+peticiones por HTTP/1.1. Salvo 21 por ronda, las conexiones usan TLS 1.3 o QUIC, casi siempre con intercambio de
+claves poscuántico (X25519MLKEM768). Las respuestas comprimidas llegan en Brotli, gzip y Zstandard. El servidor de
+cada web elige entre ellos; el DNS privado es un ajuste de Android.
+
+### Descartado tras medirlo
+
+| Idea | Resultado | Decisión |
+|---|---|---|
+| Atrás instantáneo (`BackForwardCache` de WebView, apagado de serie) | Ocho de nueve webs vuelven sin recargar, en unos 50 ms; sin él, el primer contenido tarda 357–422 ms. El proceso de la página pasa de 235–259 MB a 357–369 MB ([52420451745](https://github.com/ReinierTutoriales/VireoBrowserTV/actions/runs/52420451745)) | No se activa: unos 110 MB más, con las TV de poca memoria como límite, por unas décimas de segundo |
+| Probar HTTP/3 desde la primera visita | Las mismas peticiones por HTTP/3 (389–395 frente a 394–399 por ronda) y sin ventaja: el primer contenido mejora en 6 de 14 webs y la carga en 8 ([52425287905](https://github.com/ReinierTutoriales/VireoBrowserTV/actions/runs/52425287905)) | No se añade `Profile.preferQuicFor`. El Chromium actual ya lo intenta de serie |
+
+Cargar páginas enteras por adelantado no se ha medido ni se usa: gasta memoria y habría que demostrar antes que
+esas peticiones pasan por el bloqueador.
+
+### Todo junto frente a la 3.1.14
+
+`integracion/revision-conjunta` (`af77a18d`: bloqueador, seguridad, repaso y conexión anticipada, sin la caché
+ampliada) abierta igual que arriba con el mando, con el bloqueador activo y WebView 145. Siete webs, medianas de 41
+y 42 cargas ([52425287905](https://github.com/ReinierTutoriales/VireoBrowserTV/actions/runs/52425287905)):
+
+| | 3.1.14 | Unión |
+|---|---|---|
+| Primera respuesta | 363 ms | 136 ms |
+| Primer contenido visible | 908 ms | 552 ms |
+| Carga completa | 2203 ms | 1799 ms |
+
+El primer contenido mejora en las siete. La carga completa mejora en seis; Speedtest pasa de 1813 a 1932 ms. La
+Vanguardia quedó fuera: respondió con una página casi vacía a las dos versiones.
+
+Pendiente: medir memoria y tiempos en una TV.
 
 ## Segunda auditoría de código (2026-12-23)
 
