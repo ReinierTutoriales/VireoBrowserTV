@@ -283,6 +283,7 @@ async function compare() {
         print({ step: 'memory', name, round, memory: memory() });
     }
     print({ step: 'coverage', planned, completed });
+    return completed >= planned * 0.8 ? 0 : 1;
 }
 // What still leaves the app on many sites: every request that reached the network, the CNAME of each
 // host, and whether the page talks about ad blockers.
@@ -319,7 +320,7 @@ async function leaks() {
     const list = Object.entries(names); for (let i = 0; i < list.length; i += 60) print({ step: 'cname', names: list.slice(i, i + 60) });
 }
 (async () => {
-    if (process.env.MODE === 'compare') { await compare(); process.exit(0); }
+    if (process.env.MODE === 'compare') { process.exit(await compare()); }
     if (process.env.MODE === 'leaks') { await leaks(); process.exit(0); }
     const start = `am start -W -n ${PACKAGE}/.activity.main.MainActivity`;
     print({ step: 'first start', out: shell(start).replace(/\s+/g, ' ') });
