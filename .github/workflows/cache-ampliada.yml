@@ -1,0 +1,54 @@
+name: Caché web en WebView reciente
+
+# Runs the published app and the candidate on a disposable emulator with a Chromium build of WebView 151 or
+# newer, the first that lets the app choose the size of the web cache.
+on:
+  push:
+    branches: ['auditoria/cache-ampliada']
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: cache-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  comprobar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Get the app and WebView
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v3.1.14 -p '*x86_64.apk' -O app.apk
+          gh run download 52412119610 -n vireobrowsertv-release -D candidate
+          keytool -genkeypair -keystore k.jks -storepass android -keypass android -alias a -dname CN=Test -keyalg RSA -validity 2
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)
+          "$signer" sign --ks k.jks --ks-pass pass:android --out candidate.apk "$(find candidate -name '*x86_64*.apk')"
+          curl -fsS -o webview.zip https://storage.googleapis.com/chromium-browser-snapshots/AndroidDesktop_x64/1783284/chrome-android-desktop.zip
+          unzip -oqj webview.zip '*/SystemWebView.apk' -d webview
+          rm webview.zip
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Check
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          target: default
+          arch: x86_64
+          ram-size: 4096M
+          disk-size: 8G
+          emulator-options: -no-window -gpu software -no-snapshot -noaudio -no-boot-anim -writable-system
+          disable-animations: true
+          script: sh scripts/replace-webview.sh webview/SystemWebView.apk && node scripts/check-web-cache.cjs app.apk candidate.apk
