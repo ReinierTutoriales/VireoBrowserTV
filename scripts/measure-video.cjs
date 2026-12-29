@@ -56,11 +56,12 @@ async function memory() {
 http.createServer((request, response) => {
     const url = new URL(request.url, 'http://x');
     if (url.pathname.startsWith('/slow/')) return slowServer(url, response);
+    if (url.pathname === '/beat') { print({ page: url.searchParams.get('n'), t: url.searchParams.get('t'), size: url.searchParams.get('size') }); return response.writeHead(204).end(); }
     if (url.pathname === '/play') {
         const [library, run] = PLAYERS[url.searchParams.get('player')];
         return response.writeHead(200, { 'content-type': 'text/html', 'cache-control': 'no-store' }).end(`<!doctype html><meta name=viewport content="width=device-width"><body style="margin:0;background:#000">
 <div><video id=v muted autoplay playsinline style="width:100vw;height:100vh"></video></div><div id=bar style="position:absolute;bottom:0;height:6px;background:red"></div><div id=clock style="position:absolute;bottom:9px;color:#fff"></div>
-<script>window.S={waits:0};let h;const v=document.getElementById('v'),src='${url.searchParams.get('src') || '/s/' + url.searchParams.get('list') + '.m3u8'}';v.addEventListener('waiting',()=>S.waits++)</script>
+<script>window.S={waits:0};let h;const v=document.getElementById('v'),src='${url.searchParams.get('src') || '/s/' + url.searchParams.get('list') + '.m3u8'}';v.addEventListener('waiting',()=>S.waits++);${url.searchParams.get('beat') ? "let n=0;setInterval(()=>{const m=document.querySelector('video');fetch('/beat?n='+(n+=2)+'&t='+m.currentTime.toFixed(1)+'&size='+m.videoWidth)},2000)" : ''}</script>
 <script src="/n/${library}"></script><script>${run};${url.searchParams.get('busy') ? BUSY : ''}</script>`);
     }
     const file = path.normalize(url.pathname.startsWith('/n/') ? 'node_modules/' + url.pathname.slice(3) : 'streams/' + url.pathname.slice(3));
@@ -184,16 +185,13 @@ async function slow(list) {
     if (mode === 'sonda') {
         // The probe the owner runs on the TV, without root, against what the page itself reports.
         const [, apk] = apps[0].split('=');
-        adb('install', '-g', apk); shell(START); await sleep(45000); await configure(true);
-        adb('unroot'); await sleep(8000); adb('wait-for-device'); adb('reverse', `tcp:${PORT}`, `tcp:${PORT}`);
+        print({ install: adb('install', '-g', apk).trim().slice(-60), user: shell('id').slice(0, 40) }); shell(START); await sleep(45000);
+        adb('reverse', `tcp:${PORT}`, `tcp:${PORT}`);
         adb('push', 'scripts/medir-video.sh', '/data/local/tmp/medir-video.sh');
-        const cdp = await connect();
-        await cdp.send('Page.navigate', { url: `http://127.0.0.1:${PORT}/play?player=video.js%208&src=/slow/sonda/t10/master.m3u8` });
-        await sleep(4000);
+        // As on the TV: an address opened by the system, no root and no debugging.
+        print({ open: shell(`am start -a android.intent.action.VIEW -d 'http://127.0.0.1:${PORT}/play?beat=1&player=video.js%208&src=/slow/sonda/t10/master.m3u8' ${PACKAGE}`) });
+        await sleep(6000);
         const done = new Promise((ok) => execFile('adb', ['shell', 'sh /data/local/tmp/medir-video.sh 85'], { encoding: 'utf8', timeout: 200000 }, (error, out) => ok(out + (error || ''))));
-        let running = true; done.then(() => running = false);
-        const begin = Date.now(); let last;
-        while (running) { const s = await cdp.eval(SAMPLE); if (s && last) print({ page: ((Date.now() - begin) / 1000).toFixed(1), played: +(s.t - last.t).toFixed(1), size: s.size, ahead: s.ahead }); last = s; await sleep(2000); }
         print({ probe: await done });
         print({ layers: await later('dumpsys SurfaceFlinger --list'), user: await later('id') });
         process.exit(0);

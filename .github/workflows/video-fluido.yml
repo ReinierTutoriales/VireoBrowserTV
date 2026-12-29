@@ -54,4 +54,4 @@ jobs:
           disk-size: 8G
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
-          script: adb root && sleep 5 && adb wait-for-device && node scripts/measure-video.cjs ${{ matrix.mode }} $(cat apps.txt)
+          script: node scripts/measure-video.cjs ${{ matrix.mode }} $(cat apps.txt)
