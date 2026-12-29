@@ -477,11 +477,11 @@ de la web que se mueva, aunque el vídeo a pantalla completa lo tape. `fullscree
 con `visibility` mientras dura la pantalla completa: no cambia tamaños ni posiciones, no toca lo que hay
 dentro del reproductor y deja visibles los diálogos y menús que se abren encima.
 
-| Emulador, vídeo de 24 a pantalla completa y algo moviéndose detrás | Antes | Con la página oculta |
+| Emulador, vídeo de 24 a pantalla completa y algo moviéndose detrás, dos rondas alternadas | 3.1.14 | Compilación de 5318cfc5 |
 |---|---|---|
-| Redibujados por segundo, API 34 | 58-60 | 23-25 (34 si lo mueve JavaScript) |
-| Redibujados por segundo, API 36 | 58-59 | 23-24 |
-| Procesador de la app, de un núcleo | 27-40 % | 13-18 % |
+| Redibujados por segundo, API 34 | 59-60 | 24 (34 si lo mueve JavaScript) |
+| Redibujados por segundo, API 36 | 59-60 | 24 |
+| Procesador de la app, de un núcleo | 22-34 % | 10-13 % |
 
 No actúa si el vídeo no está a pantalla completa ni sobre lo que se mueve dentro del propio reproductor.
 Prueba: `scripts/test-fullscreen-quiet.cjs`.
