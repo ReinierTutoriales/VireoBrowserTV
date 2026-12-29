@@ -1,7 +1,8 @@
 // Loads real pages in the installed app on a disposable, rooted emulator and prints "@@J" JSON lines.
 // Variants differ only in Chromium switches, so the same APK is compared with itself.
 // MODE=anticipo compares two APKs instead: the second one opens the connection while a Home card has focus.
-// Usage: MODE=cache|atras|anticipo node measure-network-speed.cjs <apk> [<candidate apk>]
+// MODE=red lists the protocols, TLS and compression in use, and compares trying HTTP/3 on the first visit.
+// Usage: MODE=cache|atras|anticipo|red node measure-network-speed.cjs <apk> [<candidate apk>]
 const { execFileSync, execSync } = require('node:child_process');
 const fs = require('node:fs');
 const WebSocket = globalThis.WebSocket || require('ws');
@@ -11,7 +12,7 @@ const SITES = ['https://www.infobae.com/', 'https://www.marca.com/', 'https://ww
     'https://www.bbc.com/', 'https://www.xataka.com/', 'https://www.theguardian.com/international', 'https://www.cnn.com/', 'https://www.20minutos.es/',
     'https://github.com/', 'https://www.lavanguardia.com/', 'https://www.speedtest.net/', 'https://www.clarin.com/', 'https://www.nytimes.com/'];
 const CACHE = 'WebViewCacheSizeLimitDerivedFromAppCacheQuota:WebViewCacheSizeLimitMinimum/134217728';
-const VARIANTS = MODE === 'cache' ? { normal: '', cache128: CACHE } : MODE === 'anticipo' ? { publicada: '', anticipo: '' } : { normal: '', bfcache: 'WebViewBackForwardCache,BackForwardCache' };
+const VARIANTS = MODE === 'red' ? { normal: '', quic: 'TryQuicByDefault' } : MODE === 'cache' ? { normal: '', cache128: CACHE } : MODE === 'anticipo' ? { publicada: '', anticipo: '' } : { normal: '', bfcache: 'WebViewBackForwardCache,BackForwardCache' };
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const adb = (...args) => {
     try { return execFileSync('adb', args, { encoding: 'utf8', timeout: 90000, maxBuffer: 1 << 26 }); }
@@ -69,7 +70,8 @@ async function prepare(flags, apk = process.argv[2]) {
     shell(`${START} -d https://example.com/`); await sleep(75000); // The filter lists download and compile here.
 }
 async function load(cdp, site) {
-    const requests = new Map(), hops = []; let bytes = 0;
+    const requests = new Map(), hops = [], used = {}; let bytes = 0;
+    const count = (key) => { used[key] = (used[key] || 0) + 1; };
     const off = cdp.on(({ method, params }) => {
         if (method === 'Network.requestWillBeSent' && /^https?:/.test(params.request.url)) {
             // A redirect reuses the id: its hop was a request of its own.
@@ -78,7 +80,12 @@ async function load(cdp, site) {
         }
         const r = requests.get(params?.requestId);
         if (method === 'Network.requestServedFromCache' && r) r.cached = true;
-        if (method === 'Network.responseReceived' && r) { r.ip = !!params.response.remoteIPAddress; r.cached ||= params.response.fromDiskCache; }
+        if (method === 'Network.responseReceived' && r) { r.ip = !!params.response.remoteIPAddress; r.cached ||= params.response.fromDiskCache;
+            if (r.ip && !r.cached) {
+                const tls = params.response.securityDetails, encoding = Object.entries(params.response.headers).find(([name]) => /^content-encoding$/i.test(name));
+                count(params.response.protocol); if (tls) { count(tls.protocol); count(tls.keyExchangeGroup); } if (encoding) count(encoding[1]);
+            }
+        }
         if (method === 'Network.loadingFinished' && r) bytes += params.encodedDataLength;
     });
     const nav = await cdp.send('Page.navigate', { url: site }); await sleep(11000); off();
@@ -87,7 +94,29 @@ async function load(cdp, site) {
     // Without a painted page with text the row is a failure, never a zero that improves a sum.
     if (!t || !t.fcp || t.text < 200) return { failure: 'no page: ' + JSON.stringify(t || null) };
     const all = [...requests.values(), ...hops];
-    return { ...t, kb: Math.round(bytes / 1024), net: all.filter((r) => r.ip && !r.cached).length, cached: all.filter((r) => r.cached).length };
+    return { ...t, used, kb: Math.round(bytes / 1024), net: all.filter((r) => r.ip && !r.cached).length, cached: all.filter((r) => r.cached).length };
+}
+async function network() {
+    let cdp = await connect(); const rows = [];
+    await cdp.send('Network.clearBrowserCache');
+    for (const site of SITES) {
+        let r;
+        try { r = await load(cdp, site); if (/timeout/.test(r.failure || '')) throw new Error(r.failure); }
+        catch (error) { r = { failure: String(error).slice(0, 100) }; try { cdp.close(); } catch { } cdp = await revive(); }
+        rows.push(r); print({ site, ...r });
+    }
+    cdp.close();
+    return rows;
+}
+function compareNetwork(results) {
+    const valid = SITES.map((_, i) => i).filter((i) => results.every((r) => !r.rows[i].failure));
+    print({ coverage: `${valid.length}/${SITES.length}`, excluded: SITES.filter((_, i) => !valid.includes(i)) });
+    for (const { name, round, rows } of results) {
+        const r = valid.map((i) => rows[i]), used = {};
+        for (const row of r) for (const [key, n] of Object.entries(row.used)) used[key] = (used[key] || 0) + n;
+        print({ SUMMARY: 'red', name, round, fcp: median(r.map((x) => x.fcp)), dcl: median(r.map((x) => x.dcl)), load: median(r.map((x) => x.load)), net: r.reduce((n, x) => n + x.net, 0), used });
+    }
+    return valid.length >= SITES.length * 0.7;
 }
 async function cache() {
     let cdp = await connect(); const rows = [[], []];
@@ -245,16 +274,17 @@ function compareBack(results) {
     print({ netem: nic, out: execSync(`sudo tc qdisc add dev ${nic} root netem delay 40ms limit 20000 2>&1; tc qdisc show dev ${nic}`, { encoding: 'utf8' }) });
     print({ webview: shell('dumpsys webviewupdate').split('\n').slice(0, 4).join(' '), storage: shell('df -h /data | tail -1').trim() });
     const names = Object.keys(VARIANTS), results = []; let complete = true;
-    for (let round = 0; round < (MODE === 'cache' ? 3 : 2); round++) for (const name of round % 2 ? names.slice().reverse() : names) {
+    for (let round = 0; round < (MODE === 'cache' || MODE === 'red' ? 3 : 2); round++) for (const name of round % 2 ? names.slice().reverse() : names) {
         try {
             await prepare(VARIANTS[name], MODE === 'anticipo' && name === 'anticipo' ? process.argv[3] : process.argv[2]);
             if (MODE === 'cache') {
                 const rows = await cache(); results.push({ name, round, rows, disk: cacheDisk() });
-            } else if (MODE === 'anticipo') results.push({ name, round, rows: await cards() });
+            } else if (MODE === 'red') results.push({ name, round, rows: await network() });
+            else if (MODE === 'anticipo') results.push({ name, round, rows: await cards() });
             else results.push({ name, round, rows: await back() });
         } catch (error) { complete = false; print({ name, round, failure: String(error.stack || error).slice(0, 400), log: shell('logcat -d -t 40 *:E').slice(-1500) }); }
     }
     // Always print what there is; an interrupted round leaves sockets open, so end the process explicitly.
-    const covered = MODE === 'cache' ? compareCache(results) >= SITES.length * 0.7 : MODE === 'anticipo' ? compareCards(results) : compareBack(results);
+    const covered = MODE === 'cache' ? compareCache(results) >= SITES.length * 0.7 : MODE === 'anticipo' ? compareCards(results) : MODE === 'red' ? compareNetwork(results) : compareBack(results);
     process.exit(complete && covered ? 0 : 1);
 })();
