@@ -38,13 +38,15 @@ PAGE = '''<!doctype html><meta name=viewport content="width=device-width"><title
 <body style="margin:0;background:#246;color:#fff;font:40px sans-serif">Pagina %(name)s%(body)s<script>
 function say(what){fetch('/event?page=%(name)s&what='+what+'&t='+Date.now(),{cache:'no-store'})}
 addEventListener('pageshow',function(){say('show')});</script>%(script)s'''
-VIDEO = '''<div id=box style="position:fixed;inset:0"><video id=v muted style="width:100%;height:100%"></video></div>'''
+VIDEO = '''<div id=box style="position:fixed;top:0;right:0;bottom:0;left:0"><video id=v muted style="width:100%;height:100%"></video></div>'''
 VIDEO_SCRIPT = '''<script>
 var c=document.createElement('canvas'),g=c.getContext('2d'),n=0;c.width=320;c.height=180;
 setInterval(function(){g.fillStyle='hsl('+(n+=5)+',80%,50%)';g.fillRect(0,0,320,180)},100);
 v.srcObject=c.captureStream(10);v.play();
-box.onclick=function(){if(!document.fullscreenElement)v.requestFullscreen()};
-document.addEventListener('fullscreenchange',function(){say(document.fullscreenElement?'full':'window')});</script>'''
+// WebView before 71 only knows the prefixed names.
+function full(){return document.fullscreenElement||document.webkitFullscreenElement}
+box.onclick=function(){if(!full())(v.requestFullscreen||v.webkitRequestFullscreen).call(v)};
+document.addEventListener(v.requestFullscreen?'fullscreenchange':'webkitfullscreenchange',function(){say(full()?'full':'window')});</script>'''
 TICKS = "<script>setInterval(function(){say('tick')},500)</script>"
 # The window it opens is blank, so the browser keeps it hidden while it finds out whether it is an ad.
 HIDDEN_DIALOG = '''<script>document.body.onclick=function(){
@@ -56,7 +58,7 @@ function(){say('allowed')},function(e){say(e.code==1?'denied':'allowed')},{timeo
 MICROPHONE = '''<script>document.body.onclick=function(){say('asked');navigator.mediaDevices.getUserMedia({audio:true}).then(
 function(){say('allowed')},function(e){say(e.name=='NotAllowedError'?'denied':'allowed')})}</script>'''
 TALL = '<div style="height:90vh"></div>'
-FILE_LINK = '<a id=f href="/file.bin" download style="position:fixed;inset:0;background:#363">Descargar</a>'
+FILE_LINK = '<a id=f href="/file.bin" download style="position:fixed;top:0;right:0;bottom:0;left:0;background:#363">Descargar</a>'
 
 
 class Site(BaseHTTPRequestHandler):
@@ -102,7 +104,7 @@ class Site(BaseHTTPRequestHandler):
         elif re.fullmatch(r'/[a-z]', address.path):
             name = address.path[1:].upper()
             cookies.append((name, self.headers.get('Cookie', '')))
-            body, script = {'V': (VIDEO, VIDEO_SCRIPT), 'D': (FILE_LINK, ''), 'T': ('', TICKS), 'W': (TALL, HIDDEN_DIALOG),
+            body, script = {'V': (VIDEO, VIDEO_SCRIPT), 'D': (FILE_LINK, ''), 'E': (FILE_LINK.replace(' download ', ' '), ''), 'T': ('', TICKS), 'W': (TALL, HIDDEN_DIALOG),
                             'G': (TALL, LOCATION), 'M': (TALL, MICROPHONE)}.get(name, ('', ''))
             html = (PAGE % {'name': name, 'body': body, 'script': script}).encode()
             self.send_response(200)
@@ -197,6 +199,8 @@ class Remote(RemoteUi):
                 return root
             # A Compose host is reported as focused together with the control inside it: the last is the control.
             focused = [n for n in root.iter('node') if n.get('focused') == 'true' and n.get('package') == PACKAGE][-1:]
+            if focused and focused[0].get('resource-id', '').startswith('dialog_field_'):
+                close_keyboard()  # It opens again with each field.
             if not focused:
                 key('DPAD_DOWN')
                 continue
@@ -318,7 +322,7 @@ def enable(ui, section, switch, description):
 
 def lan_service(description):
     """Address of the app's server that serves [description], or None."""
-    uid = adb('shell', 'stat', '-c', '%u', f'/data/data/{PACKAGE}')
+    uid = re.search(r'(?:userId|appId)=(\d+)', adb('shell', 'dumpsys', 'package', PACKAGE))[1]
     rows = [line.split() for line in adb('shell', 'cat', '/proc/net/tcp', '/proc/net/tcp6').splitlines()]
     ports = {int(row[1].rsplit(':', 1)[1], 16) for row in rows if len(row) > 7 and row[3] == '0A' and row[7] == uid}
     for port in ports:
@@ -330,6 +334,23 @@ def lan_service(description):
 
 def end_renderer():
     adb('shell', 'pkill', '-9', '-f', 'sandboxed_process', check=False)
+
+
+def android_api():
+    return int(adb('shell', 'getprop', 'ro.build.version.sdk'))
+
+
+def download_page():
+    """WebView 69, the one in the Android 9 image, ignores links with the download attribute."""
+    return 'D' if android_api() >= 30 else 'E'
+
+
+def close_keyboard():
+    """The keyboard of a TV takes the D-pad while it is open."""
+    time.sleep(1.5)
+    if 'mInputShown=true' in adb('shell', 'dumpsys', 'input_method'):
+        key('BACK')
+        time.sleep(1)
 
 
 # Journeys
@@ -440,7 +461,7 @@ def fullscreen_video(ui):
 def download_of_unknown_size(ui):
     answer_downloads.clear()
     page_asks[0] = 1
-    open_link('D')
+    open_link(download_page())
     since = len(events)
     ui.click_page('file', 'asked', since)
     wait(lambda: count('file', 'asked', since) > 1, 15, 'The press on the link started no download')
@@ -490,8 +511,15 @@ def favorites(ui):
     ui.menu('favorites')
     ui.wait_for('favorites_add')
     ui.press('favorites_add')
-    ui.wait_for('dialog_button_-1')
-    ui.press('dialog_button_-1')
+    if android_api() < 30:
+        # uiautomator waits for a still screen there, and the text cursor blinks.
+        close_keyboard()
+        for step in ('DPAD_DOWN', 'DPAD_DOWN', 'DPAD_RIGHT', 'DPAD_CENTER'):
+            key(step)
+            time.sleep(1)
+    else:
+        ui.wait_for('dialog_button_-1')
+        ui.press('dialog_button_-1')
     ui.wait_for('favorite_row_*')
     key('BACK')
     time.sleep(1)
@@ -626,7 +654,7 @@ def renderer_death(ui):
 def cancelling_a_waiting_download(ui):
     answer_downloads.clear()
     page_asks[0] = 1
-    open_link('D')
+    open_link(download_page())
     since = len(events)
     ui.click_page('file', 'asked', since)
     wait(lambda: count('file', 'asked', since) > 1, 15, 'The press on the link started no download')
