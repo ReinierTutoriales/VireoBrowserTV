@@ -1,3 +1,21 @@
+# VireoBrowserTV 3.1.15
+
+- Vídeo: a pantalla completa, la app deja de dibujar lo que la web mueve detrás del vídeo y gasta menos procesador.
+- Vídeo: los reproductores HLS guardan por adelantado los siguientes tramos cuando el servidor lo permite, para aguantar mejor un servidor lento. También respetan el límite de calidad elegido en Ajustes.
+- Vídeo: en vídeos de diez minutos o más a pantalla completa, la TV cambia a la frecuencia de la película si la admite (por ejemplo, 24 Hz). La pantalla puede quedar en negro uno o dos segundos. Se desactiva en Ajustes, en «Ajustar la pantalla a los fotogramas del vídeo».
+- Mando: los botones de la cápsula, el menú y las teclas asignadas actúan sobre la pestaña que se ve seleccionada. En Android 16, cerrar un vídeo con Atrás vuelve a mostrar la cápsula.
+- Pestañas: si una página cierra el motor web dos veces en menos de un minuto, deja de recargarse sola. Aparece un aviso para reintentar o volver a Inicio, y la dirección se conserva.
+- Descargas: se espera a los servidores que tardan en responder, y una descarga de tamaño desconocido ya no aparece como guardada antes de terminar.
+- Velocidad: la conexión con un sitio se abre cuando su acceso recibe el foco, antes de pulsar OK. Con WebView 151 o posterior y espacio libre suficiente, la caché web sube a 128 MB.
+- Bloqueador: la lista principal de uBlock Origin vuelve a actualizarse; la 3.1.14 la rechazaba entera. Se añade la lista de rastreo de AdGuard y se corrigen reglas que rompían funciones de ABC y ESPN.
+- Bloqueador: los avisos de clic que las páginas envían al pulsar un enlace ya no salen, y las webs tienen más difícil detectar el bloqueo.
+- Seguridad: la dirección muestra siempre el sitio real, una web solo puede abrir otra aplicación después de una pulsación y las descargas sin cifrar desde páginas seguras piden confirmación.
+- Permisos e incógnito: un permiso denegado se recuerda hasta recargar la página, la ubicación no se pregunta dos veces y el incógnito deja menos rastro en el teclado y en Recientes.
+
+Tras actualizar, la caché de reglas del bloqueador se reconstruye una vez.
+
+Compatible con Android 7.0 o superior. El modo incógnito requiere Android 9 o superior.
+
 # VireoBrowserTV 3.1.14
 
 - Interfaz: diseño nuevo al estilo de Google TV. El control con foco se ve claro con el texto oscuro, los botones y las pestañas son redondeados y todo crece un poco al enfocarlo.
