@@ -1,0 +1,59 @@
+name: Medición del cambio de pestaña
+
+# Temporary audit branch: never merged.
+on:
+  push:
+    branches: ['auditoria/cambio-de-pestana']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: pestanas
+  cancel-in-progress: true
+env:
+  CANDIDATE_RUN: ''
+defaults:
+  run:
+    shell: bash # With pipefail.
+jobs:
+  medir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: 34, target: google_apis, ram: 3072M }
+          - { api: 34, target: google_apis, ram: 2048M }
+          - { api: 36, target: google-tv, ram: 3072M }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Get the apps
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v3.1.15 -p '*x86_64.apk' -O publicada.apk
+          printf ' publicada=publicada.apk' > apps.txt
+          if [ -n "$CANDIDATE_RUN" ]; then
+            keytool -genkeypair -keystore k.jks -storepass android -keypass android -alias a -dname CN=Test -keyalg RSA -validity 2
+            signer=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)
+            gh run download "$CANDIDATE_RUN" -n vireobrowsertv-release -D nueva
+            "$signer" sign --ks k.jks --ks-pass pass:android --out nueva.apk "$(find nueva -name '*x86_64*.apk')"
+            printf ' nueva=nueva.apk' >> apps.txt
+          fi
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Measure
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.target }}
+          arch: x86_64
+          profile: tv_1080p
+          ram-size: ${{ matrix.ram }}
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: (adb root || true) && sleep 8 && adb wait-for-device && python3 scripts/medir-pestanas.py $(cat apps.txt)
