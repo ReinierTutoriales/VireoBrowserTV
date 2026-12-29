@@ -4,7 +4,7 @@ const vm = require('node:vm');
 const { asset } = require('./injected-asset.cjs');
 const template = asset('media_policy.js');
 
-function page(config, host = 'www.youtube.com') {
+function page(config, host = 'www.youtube.com', prepare = () => {}) {
     const context = vm.createContext({assert, Promise, location: {hostname: host}});
     vm.runInContext(`
         window = globalThis;
@@ -26,6 +26,7 @@ function page(config, host = 'www.youtube.com') {
         var nativeText = [MediaSource.isTypeSupported, HTMLMediaElement.prototype.canPlayType, MediaCapabilities.prototype.decodingInfo]
             .map((f) => Function.prototype.toString.call(f));
     `, context);
+    prepare(context);
     vm.runInContext(template.replace('__VIREO_MEDIA_POLICY__', JSON.stringify(config)), context);
     return context;
 }
@@ -150,5 +151,43 @@ function page(config, host = 'www.youtube.com') {
     info = await vm.runInContext(`navigator.mediaCapabilities.decodingInfo({video: {contentType: 'video/mp4; codecs="avc1.640028"', width: 1920, height: 1080}})`, c);
     assert.equal(info.smooth, undefined, 'outside known hardware the WebView answer is untouched');
 
-    console.log('Media policy passed: VP9/VP8/AV1 rejection, audio kept, hardware-aware mode, hardware size/rate/10-bit limits, resolution cap, YouTube cap, single injection');
+    // Players that never ask about sizes (video.js, hls.js before 1.5) read them from the HLS
+    // playlist: it arrives without the streams the TV does not decode in hardware.
+    const stream = (size, fps, codecs, uri) => `#EXT-X-STREAM-INF:BANDWIDTH=1000,RESOLUTION=${size}` +
+        (fps ? `,FRAME-RATE=${fps}` : '') + (codecs ? `,CODECS="${codecs}"` : '') + `\r\n${uri}\r\n`;
+    const head = '#EXTM3U\r\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="es",URI="audio.m3u8"\r\n';
+    const hd30 = stream('1920x1080', '30.000', 'avc1.640028,mp4a.40.2', 'hd30.m3u8');
+    const hd60 = stream('1920x1080', '59.940', 'avc1.64002a,mp4a.40.2', 'hd60.m3u8');
+    const uhd = stream('3840x2160', '', '', 'uhd.m3u8');
+    const sd = stream('640x360', '', 'avc1.4d401e', 'sd.m3u8');
+    const av1 = stream('640x360', '30', 'av01.0.01M.08', 'av1.m3u8');
+    const audioOnly = '#EXT-X-STREAM-INF:BANDWIDTH=64,CODECS="mp4a.40.2"\r\naudio-only.m3u8\r\n';
+    const network = (context) => vm.runInContext(`
+        body = '';
+        XMLHttpRequest = class { get readyState() { return 4; } get response() { return body; } get responseText() { return body; } };
+        Response = class { constructor(url, type) { this.url = url; this.headers = {get: () => type}; } text() { return Promise.resolve(body); } };
+        nativeNetwork = [Object.getOwnPropertyDescriptor(XMLHttpRequest.prototype, 'response').get, Response.prototype.text].map(String);
+    `, context);
+    const limited = async (config, body, host = 'example.com') => {
+        const context = page(config, host, network);
+        context.body = body;
+        const xhr = vm.runInContext('var x = new XMLHttpRequest(); [x.response, x.responseText, x.responseText]', context);
+        const fetched = [await vm.runInContext(`new Response('https://cdn.example/master.m3u8?t=1', '').text()`, context),
+            await vm.runInContext(`new Response('https://cdn.example/play', 'application/vnd.apple.mpegurl').text()`, context)];
+        assert.equal(new Set([...xhr, ...fetched]).size, 1, 'XMLHttpRequest and fetch give the same playlist');
+        assert.deepEqual([...vm.runInContext(`[Object.getOwnPropertyDescriptor(XMLHttpRequest.prototype, 'response').get, Response.prototype.text].map(String)`, context)],
+            [...context.nativeNetwork], 'Wrapped network functions print as the original');
+        return xhr[0];
+    };
+    const tv = {block: ['av1'], maxHeight: 0, hw: {avc: {h30: 1080, h60: 720, t30: 0, t60: 0}}};
+    assert.equal(await limited(tv, head + sd + hd30 + hd60 + uhd + audioOnly), head + sd + hd30 + audioOnly, '1080p60 and 4K need another TV');
+    assert.equal(await limited({...tv, maxHeight: 720}, head + sd + hd30 + hd60), head + sd, 'the chosen quality applies');
+    assert.equal(await limited(tv, head + sd + hd30), head + sd + hd30, 'nothing above the limits: untouched');
+    assert.equal(await limited(tv, head + uhd + hd60), head + hd60, 'the smallest stays when all are above');
+    assert.equal(await limited(tv, head + av1 + hd60 + audioOnly), head + av1 + hd60 + audioOnly, 'a blocked codec or audio alone is not a video to play');
+    assert.equal(await limited({block: ['av1'], maxHeight: 0}, head + hd60 + uhd), head + hd60 + uhd, '«Sin límite» keeps every stream');
+    assert.equal(await limited(tv, '#EXTM3U\n#EXTINF:4,\nuhd-3840x2160.ts\n'), '#EXTM3U\n#EXTINF:4,\nuhd-3840x2160.ts\n', 'segments are never touched');
+    assert.equal(await limited(tv, head + sd + uhd, 'm.youtube.com'), head + sd + uhd, 'YouTube is left to its own player');
+
+    console.log('Media policy passed: VP9/VP8/AV1 rejection, audio kept, hardware-aware mode, hardware size/rate/10-bit limits, resolution cap, YouTube cap, HLS playlists, single injection');
 })().catch(error => { console.error(error); process.exit(1); });
