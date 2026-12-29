@@ -485,46 +485,6 @@ def fullscreen_video(ui):
         expect(ui.find(ui.look(), 'menu_button') is None, 'Back did not close the capsule')
 
 
-def probe_hold(ui):
-    """Temporary: what holding OK does on a download in Android 9."""
-    answer_downloads.clear()
-    page_asks[0] = 1
-    open_link(download_page())
-    ui.click_page('file', 'asked', len(events))
-    if android_api() < 30:
-        allow_in_android(ui)
-    time.sleep(3)
-    ui.menu('downloads')
-    ui.wait_for('download_row_*')
-    ui.go('download_row_*')
-    def center(): adb('shell', 'input', 'keyevent', '--longpress', 'KEYCODE_DPAD_CENTER')
-    def enter():
-        print('EMU', adb('emu', 'event', 'send', 'EV_KEY:28:1'))
-        time.sleep(1)
-        adb('emu', 'event', 'send', 'EV_KEY:28:0')
-    def root():
-        device = adb('shell', 'getevent', '-pl')
-        node = [part.split()[0] for part in device.split('add device ')[1:] if 'KEY_ENTER' in part]
-        print('NODES', node)
-        path = node[0] if node[0].startswith('/dev') else node[0]
-        path = re.search(r'/dev/input/event\d+', device[device.index('KEY_ENTER') - 4000 if device.index('KEY_ENTER') > 4000 else 0:device.index('KEY_ENTER')][::1]) and re.findall(r'/dev/input/event\d+', device[:device.index('KEY_ENTER')])[-1]
-        print('PATH', path)
-        adb('shell', f'sendevent {path} 1 28 1; sendevent {path} 0 0 0; sleep 1; sendevent {path} 1 28 0; sendevent {path} 0 0 0')
-    for press in (center, enter, root):
-        adb('logcat', '-c')
-        press()
-        for step in range(3):
-            screenshot(f'{press.__name__}{step}')
-        print('PROBE', press.__name__, [n.get('resource-id') for n in ui.look().iter('node') if 'dialog' in n.get('resource-id', '')])
-        print('FOCUS', re.findall(r'mCurrentFocus=.*', adb('shell', 'dumpsys', 'window')))
-        for line in adb('logcat', '-d', '-v', 'time').splitlines():
-            if re.search(r'KeyEvent|vireo|WindowManager|ActivityManager', line):
-                print('LOG', line[:220])
-        if 'dialog_item' in str([n.get('resource-id') for n in ui.look().iter('node')]):
-            key('BACK')
-            time.sleep(1)
-
-
 def download_of_unknown_size(ui):
     answer_downloads.clear()
     page_asks[0] = 1
@@ -923,7 +883,7 @@ def a_question_leaves_with_its_page(ui):
     expect(not count('M', 'allowed', since), 'The other tab got the microphone')
 
 
-ONLINE = [cast_orders_reach_only_their_tab, probe_hold]
+ONLINE = [cast_orders_reach_only_their_tab]
 JOURNEYS = [reload_on_previewed_tab, home_on_previewed_tab, address_on_previewed_tab, menu_closes_previewed_tab,
             remote_key_on_previewed_tab, background_tabs_are_silent, hidden_window_shows_no_dialog,
             back_returns_only_from_the_capsule, the_remote_works_after_a_pointer, fullscreen_video, download_of_unknown_size, history, favorites,
