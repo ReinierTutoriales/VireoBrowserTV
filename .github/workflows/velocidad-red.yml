@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [red]
+        mode: [red, anticipo]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Get the app
@@ -29,7 +29,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release download v3.1.14 -p '*x86_64.apk' -O app.apk
-          gh run download 52382927743 -n vireobrowsertv-release -D candidate
+          gh run download 52417383932 -n vireobrowsertv-release -D candidate
           keytool -genkeypair -keystore k.jks -storepass android -keypass android -alias a -dname CN=Test -keyalg RSA -validity 2
           signer=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)
           "$signer" sign --ks k.jks --ks-pass pass:android --out candidate.apk "$(find candidate -name '*x86_64*.apk')"
