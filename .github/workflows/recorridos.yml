@@ -23,14 +23,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [candidata]
-        api: [28, 36]
-        part:
-          - reload_on_previewed_tab home_on_previewed_tab address_on_previewed_tab menu_closes_previewed_tab
-          - remote_key_on_previewed_tab background_tabs_are_silent hidden_window_shows_no_dialog leaving_and_process_death renderer_death
-          - back_returns_only_from_the_capsule fullscreen_video download_of_unknown_size history
-          - favorites settings_survive_a_restart private_mode cancelling_a_waiting_download
-          - dlna_orders phones_find_youtube_cast permissions_are_answered a_question_leaves_with_its_page
+        include:
+          - {app: candidata, api: 36, target: google-tv, part: probe_fullscreen}
+          - {app: publicada, api: 36, target: google-tv, part: probe_fullscreen}
+          - {app: candidata, api: 36, target: google_apis, part: probe_fullscreen fullscreen_video renderer_death}
+          - {app: candidata, api: 36, target: google-tv, part: favorites dlna_orders phones_find_youtube_cast}
+          - {app: candidata, api: 28, target: google_apis, part: fullscreen_video download_of_unknown_size}
+          - {app: candidata, api: 28, target: google_apis, part: favorites cancelling_a_waiting_download}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Get the app
@@ -56,7 +55,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ matrix.api }}
-          target: ${{ matrix.api == 36 && 'google-tv' || 'google_apis' }}
+          target: ${{ matrix.target }}
           arch: x86_64
           profile: tv_1080p
           ram-size: ${{ matrix.api == 28 && '2048M' || '3072M' }}

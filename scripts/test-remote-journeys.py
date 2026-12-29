@@ -38,13 +38,15 @@ PAGE = '''<!doctype html><meta name=viewport content="width=device-width"><title
 <body style="margin:0;background:#246;color:#fff;font:40px sans-serif">Pagina %(name)s%(body)s<script>
 function say(what){fetch('/event?page=%(name)s&what='+what+'&t='+Date.now(),{cache:'no-store'})}
 addEventListener('pageshow',function(){say('show')});</script>%(script)s'''
-VIDEO = '''<div id=box style="position:fixed;inset:0"><video id=v muted style="width:100%;height:100%"></video></div>'''
+VIDEO = '''<div id=box style="position:fixed;top:0;right:0;bottom:0;left:0"><video id=v muted style="width:100%;height:100%"></video></div>'''
 VIDEO_SCRIPT = '''<script>
 var c=document.createElement('canvas'),g=c.getContext('2d'),n=0;c.width=320;c.height=180;
 setInterval(function(){g.fillStyle='hsl('+(n+=5)+',80%,50%)';g.fillRect(0,0,320,180)},100);
 v.srcObject=c.captureStream(10);v.play();
-box.onclick=function(){if(!document.fullscreenElement)v.requestFullscreen()};
-document.addEventListener('fullscreenchange',function(){say(document.fullscreenElement?'full':'window')});</script>'''
+// WebView before 71 only knows the prefixed names.
+function full(){return document.fullscreenElement||document.webkitFullscreenElement}
+box.onclick=function(){if(!full())(v.requestFullscreen||v.webkitRequestFullscreen).call(v)};
+document.addEventListener(v.requestFullscreen?'fullscreenchange':'webkitfullscreenchange',function(){say(full()?'full':'window')});</script>'''
 TICKS = "<script>setInterval(function(){say('tick')},500)</script>"
 # The window it opens is blank, so the browser keeps it hidden while it finds out whether it is an ad.
 HIDDEN_DIALOG = '''<script>document.body.onclick=function(){
@@ -56,7 +58,7 @@ function(){say('allowed')},function(e){say(e.code==1?'denied':'allowed')},{timeo
 MICROPHONE = '''<script>document.body.onclick=function(){say('asked');navigator.mediaDevices.getUserMedia({audio:true}).then(
 function(){say('allowed')},function(e){say(e.name=='NotAllowedError'?'denied':'allowed')})}</script>'''
 TALL = '<div style="height:90vh"></div>'
-FILE_LINK = '<a id=f href="/file.bin" download style="position:fixed;inset:0;background:#363">Descargar</a>'
+FILE_LINK = '<a id=f href="/file.bin" download style="position:fixed;top:0;right:0;bottom:0;left:0;background:#363">Descargar</a>'
 
 
 class Site(BaseHTTPRequestHandler):
@@ -318,7 +320,7 @@ def enable(ui, section, switch, description):
 
 def lan_service(description):
     """Address of the app's server that serves [description], or None."""
-    uid = adb('shell', 'stat', '-c', '%u', f'/data/data/{PACKAGE}')
+    uid = re.search(r'(?:userId|appId)=(\d+)', adb('shell', 'dumpsys', 'package', PACKAGE))[1]
     rows = [line.split() for line in adb('shell', 'cat', '/proc/net/tcp', '/proc/net/tcp6').splitlines()]
     ports = {int(row[1].rsplit(':', 1)[1], 16) for row in rows if len(row) > 7 and row[3] == '0A' and row[7] == uid}
     for port in ports:
@@ -330,6 +332,14 @@ def lan_service(description):
 
 def end_renderer():
     adb('shell', 'pkill', '-9', '-f', 'sandboxed_process', check=False)
+
+
+def close_keyboard():
+    """The keyboard of a TV takes the D-pad while it is open."""
+    time.sleep(1.5)
+    if 'mInputShown=true' in adb('shell', 'dumpsys', 'input_method'):
+        key('BACK')
+        time.sleep(1)
 
 
 # Journeys
@@ -437,6 +447,31 @@ def fullscreen_video(ui):
         expect(ui.find(ui.look(), 'menu_button') is None, 'Back did not close the capsule')
 
 
+def probe_fullscreen(ui):
+    """Temporary: what happens after Back over a fullscreen video."""
+    print(adb('shell', 'dumpsys', 'webviewupdate')[:400])
+    open_link('V')
+    for turn in range(4):
+        since = len(events)
+        ui.click_page('V', 'full', since)
+        time.sleep(1.5)
+        adb('logcat', '-c')
+        print(f'TURN {turn}')
+        key('BACK')
+        for step in range(5):
+            screenshot(f'turn{turn}-{step}')
+        time.sleep(1)
+        root = ui.look()
+        print('PROBE', turn, events[since:], 'capsule', ui.find(root, 'menu_button') is not None)
+        log = adb('logcat', '-d', '-v', 'time')
+        for line in log.splitlines():
+            if re.search(r'Back|cr_|chromium|Fullscreen|InsetsController|ViewRootImpl|vireobrowser', line):
+                print('LOG', line[:230])
+        if ui.find(root, 'menu_button') is not None:
+            key('BACK')
+            time.sleep(1.5)
+
+
 def download_of_unknown_size(ui):
     answer_downloads.clear()
     page_asks[0] = 1
@@ -490,6 +525,7 @@ def favorites(ui):
     ui.menu('favorites')
     ui.wait_for('favorites_add')
     ui.press('favorites_add')
+    close_keyboard()
     ui.wait_for('dialog_button_-1')
     ui.press('dialog_button_-1')
     ui.wait_for('favorite_row_*')
@@ -824,7 +860,7 @@ def a_question_leaves_with_its_page(ui):
     expect(not count('M', 'allowed', since), 'The other tab got the microphone')
 
 
-ONLINE = [cast_orders_reach_only_their_tab]
+ONLINE = [cast_orders_reach_only_their_tab, probe_fullscreen]
 JOURNEYS = [reload_on_previewed_tab, home_on_previewed_tab, address_on_previewed_tab, menu_closes_previewed_tab,
             remote_key_on_previewed_tab, background_tabs_are_silent, hidden_window_shows_no_dialog,
             back_returns_only_from_the_capsule, fullscreen_video, download_of_unknown_size, history, favorites,
