@@ -52,6 +52,9 @@ async function install(apk) {
 const main = (row) => Object.entries(row.caches).filter(([dir]) => !/incognito/i.test(dir)).reduce((n, [, mb]) => Math.max(n, mb), 0);
 const hidden = (row) => Object.entries(row.caches).filter(([dir]) => /incognito/i.test(dir)).reduce((n, [, mb]) => Math.max(n, mb), 0);
 (async () => {
+    // This Chromium build checks assertions that a published WebView leaves out, and one of them fails when a
+    // page needs WebView while its asynchronous start is still running (StartupTasksRunner). Start it in one go.
+    shell("echo '_ --webview-run-startup-tasks-sync' > /data/local/tmp/webview-command-line; chmod 644 /data/local/tmp/webview-command-line");
     adb('reverse', `tcp:${PORT}`, `tcp:${PORT}`);
     print({ webview: /Current WebView package.*/.exec(shell('dumpsys webviewupdate'))?.[0], freeMb: freeMb() });
     const [published, candidate] = process.argv.slice(2), rows = {};
