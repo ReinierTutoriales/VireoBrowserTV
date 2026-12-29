@@ -19,6 +19,8 @@ READ = """(() => { const v = [...document.querySelectorAll('video')].filter((x) 
   for (let i = 0; i < b.length; i++) if (b.start(i) <= v.currentTime + 0.2 && b.end(i) > v.currentTime) ahead = b.end(i) - v.currentTime;
   return [v.clientWidth * v.clientHeight, v.currentTime, performance.now(), q.totalVideoFrames, q.droppedVideoFrames, ahead,
     v.videoWidth, v.videoHeight, v.paused ? 1 : 0, v.seeking ? 1 : 0, v.readyState, v.playbackRate]; })()"""
+# What else the page moves on its own: running animations.
+MOVING = "document.getAnimations ? document.getAnimations().filter((a) => a.playState === 'running').length : 0"
 
 
 def adb(*command):
@@ -46,6 +48,7 @@ class Page:
             raise OSError("la app rechaza la conexión")
         self.next, self.frames = 1, {}
         self.call("Runtime.enable")
+        self.call("Performance.enable")
         self.call("Target.setAutoAttach", {"autoAttach": True, "waitForDebuggerOnStart": False, "flatten": True})
 
     def fill(self):
@@ -108,6 +111,15 @@ class Page:
         elif kind == "Target.attachedToTarget" and params["targetInfo"]["type"] == "iframe":
             self.call("Runtime.enable", session=params["sessionId"])
 
+    def work(self):
+        """Style recalculations and main thread seconds so far, and the animations running now."""
+        values = {m["name"]: m["value"] for m in self.call("Performance.getMetrics").get("metrics", [])}
+        moving = 0
+        for session, context in list(self.frames):
+            answer = self.call("Runtime.evaluate", {"expression": MOVING, "contextId": context, "returnByValue": True}, session)
+            moving += answer.get("result", {}).get("value") or 0
+        return values.get("RecalcStyleCount", 0), values.get("TaskDuration", 0), moving
+
     def video(self):
         best = None
         for session, context in list(self.frames):
@@ -152,17 +164,17 @@ def main():
     say("app " + "".join(re.findall(r"versionName=\S+", adb("shell", "dumpsys", "package", PKG))[:1]))
     say("webview " + "".join(re.findall(r"Current WebView package.*", adb("shell", "dumpsys", "webviewupdate"))[:1]))
     say("pantalla " + " ".join(re.findall(r"renderFrameRate [\d.]+", adb("shell", "dumpsys", "display"))[:1]))
-    say("s;avance_s;fps;perdidos;guardado_s;calidad;estado;kbps;ram_libre_mb;fps_app")
-    page, last, begin, previous = None, None, time.time(), (time.time(), device())
+    say("s;avance_s;fps;perdidos;guardado_s;calidad;estado;kbps;ram_libre_mb;fps_app;estilos_s;pagina_%;animaciones")
+    page, last, begin, previous, before = None, None, time.time(), (time.time(), device()), None
     stalls, errors, watched, frames, lost = [], 0, 0.0, 0, 0
     while time.time() - begin < seconds:
         time.sleep(1)
         try:
             page = page or connect()
-            found = page.video()
+            found, work = page.video(), page.work()
             errors = 0
         except (OSError, ValueError, KeyError) as error:
-            page, last, errors = None, None, errors + 1
+            page, last, before, errors = None, None, None, errors + 1
             say(f"{time.time() - begin:.1f};sin conexión: {error}")
             if errors == 1:
                 say("comprueba que la depuración de páginas está activada en la app")
@@ -171,11 +183,13 @@ def main():
         now, state = time.time(), device()
         kbps = max(0, state[0] - previous[1][0]) * 8 / 1000 / (now - previous[0])
         drawn = max(0, state[2] - previous[1][2]) / (now - previous[0])
-        previous = (now, state)
+        lapse = now - previous[0]
+        extra = f"{state[1]};{drawn:.0f};" + (f"{max(0, work[0] - before[0]) / lapse:.0f};{max(0, work[1] - before[1]) * 100 / lapse:.0f};{work[2]}" if before else ";;")
+        previous, before = (now, state), work
         second = now - begin
         if not found:
             last = None
-            say(f"{second:.1f};;;;;;sin vídeo;{kbps:.0f};{state[1]};{drawn:.0f}")
+            say(f"{second:.1f};;;;;;sin vídeo;{kbps:.0f};{extra}")
             continue
         where, (_, at, clock, total, dropped, ahead, width, height, paused, seeking, ready, rate) = found
         if last and last[0] == where and total >= last[3] and clock > last[2]:
@@ -188,7 +202,7 @@ def main():
                 watched, frames, lost = watched + passed, frames + new, lost + missed
             if name == "PARADO":
                 stalls.append((second, passed - max(0, advance), last[5], ahead))
-            say(f"{second:.1f};{advance:.2f};{new / passed:.1f};{missed};{ahead:.1f};{width}x{height};{name};{kbps:.0f};{state[1]};{drawn:.0f}")
+            say(f"{second:.1f};{advance:.2f};{new / passed:.1f};{missed};{ahead:.1f};{width}x{height};{name};{kbps:.0f};{extra}")
         last = (where, at, clock, total, dropped, ahead)
     empty = [s for s in stalls if min(s[2], s[3]) < 1]
     say("resumen")
