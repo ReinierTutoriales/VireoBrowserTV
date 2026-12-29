@@ -2,13 +2,13 @@
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const { asset } = require('./injected-asset.cjs');
-const script = asset('video_ahead.js');
+const text = asset('video_ahead.js');
 const settle = () => new Promise((ok) => setTimeout(ok, 160));
 const MB = 1e6;
 const playlist = (count, tail = '#EXT-X-ENDLIST\n') => '#EXTM3U\n' + Array.from({ length: count }, (_, i) => `#EXTINF:4,\nseg${i}.ts?t=1\n`).join('') + tail;
 
-function browser({ size = 3 * MB, status = 200, headers = { 'cache-control': 'max-age=600' }, hang = false, length = true, memory = 2 } = {}) {
-    const document = Object.assign(new EventTarget(), { baseURI: 'https://site.example/embed', hidden: false });
+function browser({ size = 3 * MB, status = 200, headers = { 'cache-control': 'max-age=600' }, hang = false, length = true, small = false } = {}) {
+    const document = Object.assign(new EventTarget(), { baseURI: 'https://site.example/embed', hidden: false, videos: [], querySelectorAll() { return this.videos; } });
     const ahead = [];
     class XMLHttpRequest extends EventTarget {
         responseType = ''; withCredentials = false; status = 0; responseText = '';
@@ -25,9 +25,10 @@ function browser({ size = 3 * MB, status = 200, headers = { 'cache-control': 'ma
         const read = async () => entry.read >= size ? { done: true } : (entry.read += MB / 2, { done: false, value: { length: MB / 2 } });
         return { status, headers: new Headers(length ? { 'content-length': size } : {}), body: { getReader: () => ({ read }) } };
     };
-    const context = vm.createContext({ XMLHttpRequest, EventTarget, AbortController, ReadableStream, fetch, performance, URL, setTimeout, document, navigator: { deviceMemory: memory } });
+    const context = vm.createContext({ XMLHttpRequest, EventTarget, AbortController, ReadableStream, fetch, performance, URL, setTimeout: (run, ms) => setTimeout(run, ms === 60000 ? 300 : ms), clearTimeout, document });
     context.window = context;
     const native = String(XMLHttpRequest.prototype.open);
+    const script = text.replace('__VIREO_SMALL_DEVICE__', String(small));
     vm.runInContext(script, context);
     vm.runInContext(script, context); // A second injection changes nothing.
     assert.equal(vm.runInContext('Function.prototype.toString.call(XMLHttpRequest.prototype.open)', context), native, 'Wrapped functions print as the original');
@@ -49,11 +50,11 @@ function browser({ size = 3 * MB, status = 200, headers = { 'cache-control': 'ma
     await settle();
     assert.deepEqual(b.names().slice(4), ['seg5.ts'], 'it only adds what is missing');
 
-    b = browser({ memory: 1 });
+    b = browser({ small: true });
     b.list(playlist(20));
     b.segment(0).finish();
     await settle();
-    assert.deepEqual(b.names(), ['seg1.ts', 'seg2.ts'], 'half with 1 GB of memory');
+    assert.deepEqual(b.names(), ['seg1.ts', 'seg2.ts'], 'half on a small device');
 
     // Segments spread over two servers.
     const spread = playlist(20).replace(/seg(\d*[13579])\.ts/g, 'https://other.example/seg$1.ts');
@@ -106,7 +107,7 @@ function browser({ size = 3 * MB, status = 200, headers = { 'cache-control': 'ma
     assert.equal(b.ahead.length, 2);
 
     b = browser();
-    const long = (name) => playlist(3000).replaceAll('seg', name);
+    const long = (name) => playlist(4500).replaceAll('seg', name);
     b.list(playlist(20));
     b.segment(0).finish();
     await settle();
@@ -154,6 +155,52 @@ function browser({ size = 3 * MB, status = 200, headers = { 'cache-control': 'ma
     b.segment(1).finish();
     await settle();
     assert.deepEqual(b.names(), ['seg1.ts'], 'a refusal ends it');
-    console.log('Video ahead passed: order and 12 MB limit, player first, same headers, live, byte ranges, uncacheable answers, refusals, other servers, background, closed player, old lists');
+    b.get('https://cdn.example/w/list.m3u8').finish(playlist(20).replaceAll('seg', 'next'));
+    b.get('https://cdn.example/w/next0.ts?t=1').finish();
+    await settle();
+    assert.deepEqual(b.names(), ['seg1.ts', 'next1.ts'], 'for that video, not for the next one of the page');
+
+    b = browser();
+    b.list(playlist(15000));
+    b.segment(0).finish();
+    await settle();
+    assert.deepEqual(b.names(), [], 'a list without a reasonable end is not kept');
+
+    b = browser();
+    b.list(playlist(20));
+    b.segment(0).finish();
+    await settle();
+    assert.equal(b.ahead[0].options.redirect, 'follow');
+    b.segment(1, (xhr) => xhr.setRequestHeader('X-Key', 'k')).finish();
+    await settle();
+    assert.equal(b.ahead.at(-1).options.redirect, 'error', 'a key does not follow a redirection');
+
+    b = browser();
+    const fire = (type) => b.document.dispatchEvent(new Event(type)), wait = () => new Promise((ok) => setTimeout(ok, 350));
+    b.list(playlist(20));
+    b.document.videos = [{ paused: true }];
+    fire('pause');
+    b.segment(0).finish();
+    await settle();
+    assert.equal(b.ahead.length, 4, 'a short pause goes on filling');
+    await wait();
+    b.segment(1).finish();
+    await settle();
+    assert.equal(b.ahead.length, 4, 'a long one does not');
+    b.document.videos[0].paused = false;
+    fire('playing');
+    await settle();
+    assert.equal(b.ahead.length, 5, 'until it is played again');
+    b.document.videos.push({ paused: true });
+    fire('pause');
+    await wait();
+    b.segment(2).finish();
+    await settle();
+    assert.equal(b.ahead.length, 6, 'another video on pause does not count');
+    fire('ended');
+    fire('playing');
+    await settle();
+    assert.equal(b.ahead.length, 6, 'nothing is read after the end');
+    console.log('Video ahead passed: order and 12 MB limit, player first, same headers, live, byte ranges, uncacheable answers, refusals, other servers, background, closed player, old lists, redirections, pauses');
     process.exit(0);
 })().catch((error) => { console.error(error); process.exit(1); });
