@@ -68,6 +68,9 @@ http.createServer((request, response) => {
 }).listen(PORT, '127.0.0.1');
 
 async function connect() {
+    for (let i = 0; ; i++) try { return await attach(); } catch (error) { if (i > 8) throw error; await sleep(4000); }
+}
+async function attach() {
     adb('forward', 'tcp:9333', `localabstract:webview_devtools_remote_${pid()}`);
     const pages = (await (await fetch('http://127.0.0.1:9333/json/list')).json()).filter((t) => t.type === 'page');
     const target = pages.find((t) => /"visible":true/.test(t.description) && /"attached":true/.test(t.description)) || pages[0];

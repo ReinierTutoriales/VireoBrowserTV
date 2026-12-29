@@ -15,7 +15,7 @@ concurrency:
 
 env:
   PREVIOUS_RUN: '52417383932'
-  CANDIDATE_RUN: '52422249167'
+  CANDIDATE_RUN: '52426417817'
 
 jobs:
   medir:
@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [diag]
+        mode: [diag, t4, t10]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Get the apps
