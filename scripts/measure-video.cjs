@@ -189,6 +189,29 @@ async function slow(list) {
         }
         process.exit(0);
     }
+    if (mode === 'frecuencia') {
+        const [name, apk] = apps.at(-1).split('=');
+        shell(`pm uninstall ${PACKAGE}`); print({ install: adb('install', '-g', apk).trim().slice(-60) }); shell(START); await sleep(45000); await configure(true);
+        const cdp = await connect(); let from = 0;
+        const said = () => { const all = [...adb('logcat', '-d', '-s', 'WebViewPageEngine:I').matchAll(/Video in fullscreen: (\S+)/g)].map((m) => m[1]), now = all.slice(from); from = all.length; return now; };
+        const step = async (label, expression, wait) => { const value = expression ? await cdp.eval(expression) : null; await sleep(wait); print({ test: 'frecuencia', name, label, value: value ?? undefined, said: said(),
+            state: await cdp.eval("[document.hidden, !!document.fullscreenElement, v.duration, v.playbackRate, v.currentTime.toFixed(1), v.paused].join(' ')") }); };
+        const enter = "v.requestFullscreen().then(() => 'dentro', (e) => String(e))";
+        await cdp.send('Page.navigate', { url: local('hls.js 1.7', 'long') }); await sleep(20000);
+        await step('ventana', '', 1000);
+        await step('entra en pantalla completa', enter, 5000);
+        await step('a 1,5x', 'v.playbackRate = 1.5', 3000);
+        await step('a 1x', 'v.playbackRate = 1', 3000);
+        await step('sale', "document.exitFullscreen().then(() => 'fuera')", 3000);
+        await step('entra otra vez', enter, 4000);
+        await step('video corto en el mismo reproductor', "h.loadSource('/s/clip.m3u8'); v.play().then(() => 'ok', String)", 9000);
+        await step('sale con el corto', "document.exitFullscreen().then(() => 'fuera')", 3000);
+        await step('entra con el corto', enter, 5000);
+        await step('vuelve la pelicula', "h.loadSource('/s/long.m3u8'); v.play().then(() => 'ok', String)", 15000);
+        await step('sale', "document.exitFullscreen().then(() => 'fuera')", 3000);
+        shell('input keyevent HOME'); await step('en segundo plano', '', 4000);
+        process.exit(0);
+    }
     if (mode === 'redibujo') {
         // What redraws the window and what it costs: ticks of each process and of the app's busiest threads.
         const ticks = () => {
@@ -202,7 +225,7 @@ async function slow(list) {
         for (const app of [...apps, ...[...apps].reverse()]) {
             const [name, apk] = app.split('=');
             shell(`pm uninstall ${PACKAGE}`); adb('install', '-g', apk); shell(START); await sleep(45000); await configure(true);
-            for (const [label, query, full, pause] of [['solo video', '', 1], ['giro', 't', 1], ['color', 'p', 1], ['js', 'js', 1], ['marco', 'marco', 1], ['animate', 'waapi', 1]].map(([l, q, ...r]) => [l, 'video=1&move=' + q, ...r])) try {
+            for (const [label, query, full, pause] of [['solo video', '', 1, 0], ['giro', 't', 1, 0], ['js', 'js', 1, 0]].map(([l, q, ...r]) => [l, 'video=1&move=' + q, ...r])) try {
                 const cdp = await connect(); await cdp.send('Page.navigate', { url: `http://127.0.0.1:${PORT}/site?${query}` }); await sleep(7000);
                 
                 const state = full ? await cdp.eval("document.getElementById('f').requestFullscreen().then(() => 'dentro', (e) => String(e))") : '';

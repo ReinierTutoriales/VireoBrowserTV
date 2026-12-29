@@ -3,7 +3,7 @@ name: Medición de vídeo
 # Temporary audit branch: plays video in installed APKs on disposable emulators.
 on:
   push:
-    branches: ['auditoria/video-redibujo']
+    branches: ['auditoria/video-estabilidad']
 
 permissions:
   contents: read
@@ -20,12 +20,17 @@ env:
 jobs:
   medir:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        mode: [redibujo]
-        device: [{ api: 34, target: google_apis }, { api: 36, target: google_apis }]
+        include:
+          - { mode: redibujo, api: 34 }
+          - { mode: redibujo, api: 36 }
+          - { mode: frecuencia, api: 34 }
+          - { mode: frecuencia, api: 36 }
+          - { mode: t4, api: 34 }
+          - { mode: t10, api: 34 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Get the apps
@@ -34,11 +39,20 @@ jobs:
         run: |
           keytool -genkeypair -keystore k.jks -storepass android -keypass android -alias a -dname CN=Test -keyalg RSA -validity 2
           signer=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)
-          gh release download v3.1.14 -p '*x86_64.apk' -O publicada.apk
+          gh release download v3.1.15 -p '*x86_64.apk' -O publicada.apk
           printf ' publicada=publicada.apk' > apps.txt
-          gh run download 52454638380 -n vireobrowsertv-release -D nueva
-          "$signer" sign --ks k.jks --ks-pass pass:android --out nueva.apk "$(find nueva -name '*x86_64*.apk')"
+          gh run download 52542623734 -n vireobrowsertv-release -D nueva
+          cp "$(find nueva -name '*x86_64*.apk')" base.apk
+          "$signer" sign --ks k.jks --ks-pass pass:android --out nueva.apk base.apk
           printf ' nueva=nueva.apk' >> apps.txt
+          case "${{ matrix.mode }}" in t*)
+            mkdir -p assets; unzip -p base.apk assets/video_ahead.js | sed 's/navigator.deviceMemory <= 1/true/' > assets/video_ahead.js
+            grep -c 'true ? 6e6' assets/video_ahead.js
+            zip -q base.apk assets/video_ahead.js
+            "$(dirname "$signer")/zipalign" -f -P 16 4 base.apk aligned.apk
+            "$signer" sign --ks k.jks --ks-pass pass:android --out mitad.apk aligned.apk
+            printf ' mitad=mitad.apk' >> apps.txt;;
+          esac
           npm install --no-save hls.js@1.7.5 hls14@npm:hls.js@1.4 videojs8@npm:video.js@8
           pip install --user --break-system-packages imageio-ffmpeg
           [ "${{ matrix.mode }}" = real ] || sh scripts/make-video-streams.sh
@@ -50,8 +64,8 @@ jobs:
       - name: Measure
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
-          api-level: ${{ matrix.device.api }}
-          target: ${{ matrix.device.target }}
+          api-level: ${{ matrix.api }}
+          target: google_apis
           arch: x86_64
           ram-size: 4096M
           disk-size: 8G

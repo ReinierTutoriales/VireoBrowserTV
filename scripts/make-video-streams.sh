@@ -6,6 +6,7 @@ mkdir -p streams; cd streams
 make() { "$FF" -v error -y -f lavfi -i "testsrc2=size=$2:rate=$3" -t "$4" -c:v libx264 -preset ultrafast -pix_fmt yuv420p -b:v "$5" -maxrate "$5" -bufsize "$5" -g $(($3 * 2)) -sc_threshold 0 -hls_time 2 -hls_playlist_type vod -hls_segment_type fmp4 -hls_fmp4_init_filename "$1-init.mp4" -hls_segment_filename "$1-%d.m4s" "$1.m3u8"; }
 make a 640x360 30 20 600k; make b 1280x720 30 20 2000k; make c 1920x1080 30 20 4000k; make d 1920x1080 60 20 6000k; make e 3840x2160 30 20 12000k
 make steady 1280x720 30 60 2500k; make film 1280x720 24 60 2000k
+make long 640x360 24 640 200k; make clip 640x360 60 120 300k
 { echo '#EXTM3U'
   echo '#EXT-X-STREAM-INF:BANDWIDTH=700000,RESOLUTION=640x360,FRAME-RATE=30.000,CODECS="avc1.42c01e"'; echo a.m3u8
   echo '#EXT-X-STREAM-INF:BANDWIDTH=2200000,RESOLUTION=1280x720,FRAME-RATE=30.000,CODECS="avc1.42c01f"'; echo b.m3u8
