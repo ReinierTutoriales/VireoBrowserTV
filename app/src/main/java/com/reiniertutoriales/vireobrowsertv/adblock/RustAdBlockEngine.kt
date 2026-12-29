@@ -34,7 +34,7 @@ class RustAdBlockEngine(private val resources: () -> String) : ContentBlockerEng
     }
 }
 
-private class RustContentBlocker(private var handle: Long) : ContentBlocker {
+private class RustContentBlocker(@Volatile private var handle: Long) : ContentBlocker {
     // Queries share the read lock; release() waits for them before freeing native memory.
     private val lifecycle = ReentrantReadWriteLock()
 
@@ -74,6 +74,8 @@ private class RustContentBlocker(private var handle: Long) : ContentBlocker {
     override fun serialize(file: File): Boolean = lifecycle.read {
         handle != 0L && RustAdblock.nativeSerialize(handle, file.path)
     }
+
+    override val isReleased: Boolean get() = handle == 0L
 
     override fun release() = lifecycle.write {
         val current = handle
