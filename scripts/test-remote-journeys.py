@@ -336,6 +336,15 @@ def end_renderer():
     adb('shell', 'pkill', '-9', '-f', 'sandboxed_process', check=False)
 
 
+def android_api():
+    return int(adb('shell', 'getprop', 'ro.build.version.sdk'))
+
+
+def download_page():
+    """WebView 69, the one in the Android 9 image, ignores links with the download attribute."""
+    return 'D' if android_api() >= 30 else 'E'
+
+
 def close_keyboard():
     """The keyboard of a TV takes the D-pad while it is open."""
     time.sleep(1.5)
@@ -449,55 +458,10 @@ def fullscreen_video(ui):
         expect(ui.find(ui.look(), 'menu_button') is None, 'Back did not close the capsule')
 
 
-def probe_download(ui):
-    """Temporary: why a link with the download attribute asks for nothing on Android 9."""
-    print(adb('shell', 'dumpsys', 'webviewupdate')[:600])
-    for page in 'DE':
-        answer_downloads.set()
-        page_asks[0] = 1
-        open_link(page)
-        since = len(events)
-        adb('logcat', '-c')
-        for _ in range(2):
-            key('DPAD_LEFT')
-            key('DPAD_CENTER')
-            time.sleep(3)
-        screenshot(f'link-{page}')
-        print('PROBE', page, events[since:])
-        for line in adb('logcat', '-d', '-v', 'time').splitlines():
-            if re.search(r'cr_|chromium|vireo|ownload|WebView', line):
-                print('LOG', line[:260])
-
-
-def probe_fullscreen(ui):
-    """Temporary: what happens after Back over a fullscreen video."""
-    print(adb('shell', 'dumpsys', 'webviewupdate')[:400])
-    open_link('V')
-    for turn in range(4):
-        since = len(events)
-        ui.click_page('V', 'full', since)
-        time.sleep(1.5)
-        adb('logcat', '-c')
-        print(f'TURN {turn}')
-        key('BACK')
-        for step in range(5):
-            screenshot(f'turn{turn}-{step}')
-        time.sleep(1)
-        root = ui.look()
-        print('PROBE', turn, events[since:], 'capsule', ui.find(root, 'menu_button') is not None)
-        log = adb('logcat', '-d', '-v', 'time')
-        for line in log.splitlines():
-            if re.search(r'Back|cr_|chromium|Fullscreen|InsetsController|ViewRootImpl|vireobrowser', line):
-                print('LOG', line[:230])
-        if ui.find(root, 'menu_button') is not None:
-            key('BACK')
-            time.sleep(1.5)
-
-
 def download_of_unknown_size(ui):
     answer_downloads.clear()
     page_asks[0] = 1
-    open_link('D')
+    open_link(download_page())
     since = len(events)
     ui.click_page('file', 'asked', since)
     wait(lambda: count('file', 'asked', since) > 1, 15, 'The press on the link started no download')
@@ -547,7 +511,7 @@ def favorites(ui):
     ui.menu('favorites')
     ui.wait_for('favorites_add')
     ui.press('favorites_add')
-    if int(adb('shell', 'getprop', 'ro.build.version.sdk')) < 30:
+    if android_api() < 30:
         # uiautomator waits for a still screen there, and the text cursor blinks.
         close_keyboard()
         for step in ('DPAD_DOWN', 'DPAD_DOWN', 'DPAD_RIGHT', 'DPAD_CENTER'):
@@ -690,7 +654,7 @@ def renderer_death(ui):
 def cancelling_a_waiting_download(ui):
     answer_downloads.clear()
     page_asks[0] = 1
-    open_link('D')
+    open_link(download_page())
     since = len(events)
     ui.click_page('file', 'asked', since)
     wait(lambda: count('file', 'asked', since) > 1, 15, 'The press on the link started no download')
@@ -888,7 +852,7 @@ def a_question_leaves_with_its_page(ui):
     expect(not count('M', 'allowed', since), 'The other tab got the microphone')
 
 
-ONLINE = [cast_orders_reach_only_their_tab, probe_fullscreen, probe_download]
+ONLINE = [cast_orders_reach_only_their_tab]
 JOURNEYS = [reload_on_previewed_tab, home_on_previewed_tab, address_on_previewed_tab, menu_closes_previewed_tab,
             remote_key_on_previewed_tab, background_tabs_are_silent, hidden_window_shows_no_dialog,
             back_returns_only_from_the_capsule, fullscreen_video, download_of_unknown_size, history, favorites,
