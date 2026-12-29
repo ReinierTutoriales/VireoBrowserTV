@@ -17,6 +17,14 @@ y `native/adblock-jni/Cargo.lock`. No se conserva una cola de cambios del fork.
 - Los informes fechados de `docs/audit/` son evidencia histórica, no instrucciones
   ni una cola de parches para aplicar.
 
+## Orden de trabajo (petición del propietario, 2026-12-29)
+
+- Una entrega es una sola rama, con un commit por causa. Primero se estabiliza y se integra; la limpieza va después y aparte.
+- Una auditoría es una lista de sospechas. Solo se cambia código cuando un fallo se reproduce, y se añade la prueba que lo detecta.
+- Las ramas `auditoria/*` y `medicion/*` son temporales: su conclusión se anota en la [política de regresión](REGRESSION_POLICY.md)
+  y la rama se borra al integrar la entrega.
+- No se añaden informes nuevos a `docs/audit/`. Los informes sin uso se retiraron el 2026-12-29 y siguen en el historial de Git.
+
 ## Prioridades
 
 1. Mantener el inventario y los avisos de componentes coherentes con el árbol actual.
