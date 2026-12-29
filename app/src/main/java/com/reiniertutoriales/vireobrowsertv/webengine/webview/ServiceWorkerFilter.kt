@@ -48,7 +48,9 @@ internal class ServiceWorkerFilter(context: Context, private val policy: () -> P
         val url = request.url
         if (url.scheme != "https" && url.scheme != "http") return null
         val headers = request.requestHeaders.orEmpty()
-        val site = AdblockRequestClassifier.serviceWorkerContext(headers) ?: return null
+        total.incrementAndGet()
+        val site = AdblockRequestClassifier.serviceWorkerContext(headers)
+        if (site == null) { unknown.incrementAndGet(); Log.w("Contadores", "sinsitio ${request.method} $url ${headers.keys}"); return null }
         if (!rules.blocksAds(site)) return null
         val method = request.method ?: "GET"
         val type = AdblockRequestClassifier.classify(url, headers, mainFrame = false, method = method)
@@ -60,6 +62,9 @@ internal class ServiceWorkerFilter(context: Context, private val policy: () -> P
 
     companion object {
         private const val TAG = "ServiceWorkerFilter"
+        private val total = java.util.concurrent.atomic.AtomicInteger()
+        private val unknown = java.util.concurrent.atomic.AtomicInteger()
+        fun report() = "sw=${total.get()} swsinsitio=${unknown.get()}"
 
         /** Read on WebView's worker threads; null lets every request through. */
         @Volatile var policy: Policy? = null

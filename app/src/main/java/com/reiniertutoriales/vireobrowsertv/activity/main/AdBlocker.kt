@@ -710,7 +710,8 @@ class AdBlocker @JvmOverloads constructor(
         return ask { current ->
             // LruCache is internally synchronized: cached answers never wait for a native match that
             // another WebView thread is running.
-            key?.let { current.decisions.get(it) } ?: try {
+            key?.let { current.decisions.get(it) }?.also { hits.incrementAndGet() } ?: try {
+                misses.incrementAndGet()
                 // adblock-rust is Sync: no lock here. It serializes checks internally, which the
                 // decision cache above keeps off the path of repeated requests.
                 current.blocker.verdict(url, type, baseUri, normalizedMethod)
@@ -733,6 +734,19 @@ class AdBlocker @JvmOverloads constructor(
             val current = installedClient ?: return null
             val answer = query(current)
             if (!current.blocker.isReleased || installedClient === current) return answer
+        }
+    }
+
+    private val hits = java.util.concurrent.atomic.AtomicInteger()
+    private val misses = java.util.concurrent.atomic.AtomicInteger()
+    init {
+        kotlin.concurrent.thread(isDaemon = true) {
+            while (true) {
+                Thread.sleep(3000)
+                val cache = installedClient?.decisions
+                Log.w("Contadores", "hits=${hits.get()} misses=${misses.get()} bytes=${cache?.size()} evicted=${cache?.evictionCount()} " +
+                    com.reiniertutoriales.vireobrowsertv.webengine.webview.ServiceWorkerFilter.report())
+            }
         }
     }
 
