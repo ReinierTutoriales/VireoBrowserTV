@@ -5,7 +5,7 @@ const { execFileSync } = require('node:child_process');
 const { randomBytes } = require('node:crypto');
 const http = require('node:http');
 const PACKAGE = 'com.reiniertutoriales.vireobrowsertv', FILES = 90, PORT = 8099, FILL = '/data/local/tmp/fill';
-const MAIN = '.activity.main.MainActivity', PRIVATE = '.activity.main.IncognitoModeMainActivity';
+const MAIN = '.activity.main.MainActivity', PRIVATE = '.activity.PrivateBrowserActivity';
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const adb = (...args) => {
     try { return execFileSync('adb', args, { encoding: 'utf8', timeout: 120000, maxBuffer: 1 << 26 }); }
@@ -55,7 +55,7 @@ const hidden = (row) => Object.entries(row.caches).filter(([dir]) => /incognito/
     await visit('publicada 1'); rows.published = await visit('publicada 2');
     await install(candidate);
     rows.first = await visit('candidata 1'); rows.second = await visit('candidata 2');
-    rows.private = await visit('privado 1', PRIVATE); 
+    rows.private = await visit('privado 1', PRIVATE);
     shell(`fallocate -l ${freeMb() - 600}M ${FILL}`);
     await visit('poco espacio 1'); rows.low = await visit('poco espacio 2');
     shell(`rm -f ${FILL}`);
