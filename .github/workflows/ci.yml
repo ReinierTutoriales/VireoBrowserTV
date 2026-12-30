@@ -263,7 +263,7 @@ jobs:
           emulator-options: ${{ matrix.api == '37.0' && '-no-window -gpu software -no-snapshot -noaudio -no-boot-anim' || '-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim' }}
           disable-animations: true
           pre-emulator-launch-script: bash scripts/check-startup-avd.sh ${{ matrix.api }}
-          script: bash scripts/check-startup-avd.sh ${{ matrix.api }} && bash scripts/test-release-startup.sh candidate.apk baseline-test.apk
+          script: bash scripts/check-startup-avd.sh ${{ matrix.api }} && bash scripts/run-on-emulator.sh bash scripts/test-release-startup.sh candidate.apk baseline-test.apk
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -328,7 +328,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
           enable-hw-keyboard: ${{ matrix.keyboard || false }}
-          script: (adb root || true) && sleep 8 && adb wait-for-device && adb install -g app.apk && python3 scripts/test-remote-journeys.py journey-report ${{ matrix.part }}
+          script: (adb root || true) && sleep 8 && adb wait-for-device && adb install -g app.apk && bash scripts/run-on-emulator.sh python3 scripts/test-remote-journeys.py journey-report ${{ matrix.part }}
 
   # One stable status for branch protection even when the Android API matrix changes.
   ci-gate:

@@ -555,6 +555,7 @@ scripts/check-release-target.sh	PROPIO
 scripts/check-source-inventory.py	PROPIO
 scripts/injected-asset.cjs	PROPIO
 scripts/install-emulator-image.sh	PROPIO
+scripts/run-on-emulator.sh	PROPIO
 scripts/integrate-dependencies.sh	PROPIO
 scripts/update-dependencies.py	PROPIO
 scripts/check-startup-avd.sh	PROPIO
