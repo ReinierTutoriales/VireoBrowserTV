@@ -318,8 +318,10 @@ jobs:
       - name: Download the emulator image
         run: bash scripts/install-emulator-image.sh ${{ matrix.api }} ${{ matrix.target }}
       - name: Use the app with the remote
+        id: remote
+        continue-on-error: true
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
-        with:
+        with: &remote
           api-level: ${{ matrix.api }}
           target: ${{ matrix.target }}
           arch: x86_64
@@ -328,7 +330,15 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
           enable-hw-keyboard: ${{ matrix.keyboard || false }}
-          script: (adb root || true) && sleep 8 && adb wait-for-device && adb install -g app.apk && bash scripts/run-on-emulator.sh python3 scripts/test-remote-journeys.py journey-report ${{ matrix.part }}
+          script: (adb root || true) && sleep 8 && adb wait-for-device && adb install -g app.apk && touch app-installed && bash scripts/run-on-emulator.sh python3 scripts/test-remote-journeys.py journey-report ${{ matrix.part }}
+      # The emulator sometimes loses its connection right after starting. Nothing of the app has run by then.
+      - name: Start the emulator again if it was lost before the app was installed
+        if: steps.remote.outcome == 'failure' && hashFiles('app-installed') == ''
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with: *remote
+      - name: Keep the failure of the app
+        if: steps.remote.outcome == 'failure' && hashFiles('app-installed') != ''
+        run: exit 1
 
   # One stable status for branch protection even when the Android API matrix changes.
   ci-gate:
