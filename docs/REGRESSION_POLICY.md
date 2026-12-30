@@ -884,3 +884,18 @@ Revisado sin cambios: errores TLS siempre cancelados, Safe Browsing, acceso a ar
 terceros con los valores restrictivos de WebView, puente JavaScript de solo lectura, `intent:` sin componente ni
 permisos de URI, nombres de descarga, firma y suma de las actualizaciones, acciones de CI fijadas por SHA y
 receptores DIAL y DLNA frente a otras webs.
+
+## Qué comprueba la CI y cuándo repite (2026-12-30)
+
+Entre el 29 y el 30 de diciembre la CI quedó en rojo varias veces por el emulador o por GitHub y no por la
+aplicación, y cada integración repetía en `master` las mismas pruebas que ya habían pasado en el PR.
+
+| Contrato | Motivo | Prueba |
+| --- | --- | --- |
+| Los emuladores se ejecutan salvo en dos casos: el PR solo cambia documentos, o el commit de `master` tiene exactamente los mismos archivos que un PR integrado cuyo último `ci-gate` pasó. Si no se puede decidir, se ejecutan. La compilación y sus pruebas se ejecutan siempre | Repetir las mismas pruebas sobre los mismos archivos no comprueba nada nuevo y añade otra ocasión de fallo ajeno | `scripts/test-ci-scope.py` |
+| `ci-gate` acepta emuladores omitidos solo si lo decidió el trabajo `scope` | Un trabajo omitido por otro motivo no cuenta como comprobado | Condición de `ci-gate` en `ci.yml` |
+| Si el emulador deja de responder, se repite una vez el recorrido; si sigue sin responder o se pierde antes de dar un resultado, se arranca otro emulador una sola vez. Vale también para la publicación | El emulador de Android 16 se desconectó al arrancar y el de Android 9 tardó más de 25 s en borrar datos, en ambos casos sin abrir la aplicación | `scripts/test-emulator-faults.py` |
+| Una comprobación incumplida, un cierre o un bloqueo de la aplicación nunca se repite. Lo repetido queda escrito en el registro (`repeated`) | Repetir hasta que pase ocultaría un fallo real | `scripts/test-emulator-faults.py` |
+
+Límite: una aplicación que dejara sin respuesta al sistema entero, sin registrar cierre ni bloqueo, se repetiría
+una vez antes de quedar en rojo.

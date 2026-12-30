@@ -911,6 +911,56 @@ def crashes():
            [line for line in main.splitlines() if f'ANR in {PACKAGE}' in line]
 
 
+def emulator_fault(error):
+    """The connection with the emulator failed; what the app did wrong is an AssertionError or a crash."""
+    if isinstance(error, subprocess.TimeoutExpired):
+        return True
+    return isinstance(error, subprocess.CalledProcessError) and bool(re.search(
+        r"device offline|device '[^']*' not found|no devices/emulators found|error: closed", error.stderr or ''))
+
+
+def on_the_emulator(action):
+    """Outside a journey nothing is being checked, so a slow or lost emulator only means trying again."""
+    for attempt in range(3):
+        try:
+            return action()
+        except subprocess.SubprocessError as error:
+            if attempt == 2 or not emulator_fault(error):
+                raise
+            print(f'The emulator did not answer, trying again: {error}', flush=True)
+            time.sleep(10)
+
+
+def prepare():
+    adb('reverse', f'tcp:{PORT}', f'tcp:{PORT}')
+    adb('shell', 'pm', 'clear', PACKAGE)
+    adb('shell', 'pm', 'grant', PACKAGE, 'android.permission.POST_NOTIFICATIONS', check=False)
+    adb('logcat', '-b', 'all', '-c', check=False)
+    time.sleep(1)
+
+
+def crashed():
+    try:
+        return bool(crashes())
+    except subprocess.SubprocessError:
+        return False
+
+
+def explain(name, report, error):
+    screenshot(name)
+    if not isinstance(error, AssertionError):
+        traceback.print_exception(error)
+    try:
+        for line in crashes():
+            print(line)
+    except subprocess.SubprocessError as silent:
+        print(f'No crash log: {silent}')
+    for tree in report.glob(f'{name}-screen.xml'):
+        nodes = ET.fromstring(tree.read_text()).iter('node')
+        print('On the screen:', [(n.get('resource-id', '').rsplit(':id/', 1)[-1], n.get('focused') == 'true')
+                                 for n in nodes if n.get('resource-id') and n.get('package') == PACKAGE])
+
+
 def main():
     report = Path(sys.argv[1])
     report.mkdir(parents=True, exist_ok=True)
@@ -918,41 +968,43 @@ def main():
         [j for j in ONLINE if j.__name__ in sys.argv[2:]]
     server = ThreadingHTTPServer(('127.0.0.1', PORT), Site)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    failed = []
+    failed, lost = [], []
     # A freshly started emulator still brings its launcher to the front once: let that pass first.
-    launch()
+    on_the_emulator(launch)
     time.sleep(12)
-    key('HOME')
+    on_the_emulator(lambda: key('HOME'))
     time.sleep(5)
     for journey in chosen:
         name = journey.__name__
         started = time.monotonic()
-        try:
-            adb('reverse', f'tcp:{PORT}', f'tcp:{PORT}')
-            adb('shell', 'pm', 'clear', PACKAGE)
-            adb('shell', 'pm', 'grant', PACKAGE, 'android.permission.POST_NOTIFICATIONS', check=False)
-            adb('logcat', '-b', 'all', '-c', check=False)
-            time.sleep(1)
-            journey(Remote(report, PACKAGE, name))
-            expect(not crashes(), f'The app crashed: {crashes()}')
-            result = 'OK'
-        except Exception as error:
-            result = f'FAILED {type(error).__name__}: {error}'
-            failed.append(name)
-            screenshot(name)
-            if not isinstance(error, AssertionError):
-                traceback.print_exc()
-            for line in crashes():
-                print(line)
-            for tree in report.glob(f'{name}-screen.xml'):
-                nodes = ET.fromstring(tree.read_text()).iter('node')
-                print('On the screen:', [(n.get('resource-id', '').rsplit(':id/', 1)[-1], n.get('focused') == 'true')
-                                         for n in nodes if n.get('resource-id') and n.get('package') == PACKAGE])
+        for attempt in (1, 2):
+            try:
+                on_the_emulator(prepare)
+                journey(Remote(report, PACKAGE, name))
+                expect(not crashes(), f'The app crashed: {crashes()}')
+                result = 'OK'
+                break
+            except Exception as error:
+                result = f'FAILED {type(error).__name__}: {error}'
+                blamed = emulator_fault(error) and not crashed()
+                if blamed and attempt == 1:
+                    print(f'JOURNEY {name}: repeated, the emulator stopped answering: {error}', flush=True)
+                    continue
+                (lost if blamed else failed).append(name)
+                explain(name, report, error)
+                break
         print(f'JOURNEY {name} ({time.monotonic() - started:.0f} s): {result}', flush=True)
-        key('HOME')
-    print(f'{len(chosen) - len(failed)} of {len(chosen)} journeys passed')
-    return 1 if failed else 0
+        on_the_emulator(lambda: key('HOME'))
+    print(f'{len(chosen) - len(failed) - len(lost)} of {len(chosen)} journeys passed')
+    if lost and not failed:
+        Path('emulator-fault').touch()
+    return 1 if failed or lost else 0
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except subprocess.SubprocessError as fault:
+        if emulator_fault(fault):
+            Path('emulator-fault').touch()
+        raise

@@ -24,6 +24,7 @@ for attempt in $(seq 1 8); do
 done
 if [ "$root_ready" != 1 ]; then
   echo "Emulator adbd never became available as root" >&2
+  touch emulator-fault
   exit 1
 fi
 adb shell getprop ro.build.version.sdk > "$report/android-api.txt"

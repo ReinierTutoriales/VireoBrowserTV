@@ -27,7 +27,7 @@ jobs:
     if: github.ref == 'refs/heads/master'
     environment: release
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       VERSION: ${{ inputs.version }}
       GH_TOKEN: ${{ github.token }}
@@ -80,14 +80,31 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - name: Download the emulator image
+        run: bash scripts/install-emulator-image.sh 34 google_apis
       - name: Verify signed release startup before publication
+        id: startup
+        continue-on-error: true
+        timeout-minutes: 15
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
-        with:
+        with: &startup
           api-level: 34
           target: google_apis
           arch: x86_64
           disable-animations: true
           script: bash scripts/run-on-emulator.sh bash scripts/test-release-startup.sh "$(find app/build/outputs/apk/generic/release -name '*x86_64*.apk' -type f)" baseline.apk
+      # Only without a verdict on the app: the emulator was lost or never answered (scripts/run-on-emulator.sh).
+      - name: Close an emulator that failed
+        if: steps.startup.outcome == 'failure' && hashFiles('app-verdict') == ''
+        run: pkill -9 qemu-system || true; adb kill-server || true
+      - name: Repeat on another emulator
+        if: steps.startup.outcome == 'failure' && hashFiles('app-verdict') == ''
+        timeout-minutes: 15
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with: *startup
+      - name: Keep the failure of the app
+        if: steps.startup.outcome == 'failure' && hashFiles('app-verdict') != ''
+        run: exit 1
       - name: Upload signed startup evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
